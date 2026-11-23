@@ -1,5 +1,5 @@
 /** The settings administration changes from the screens, one JSON value per key. */
-export const SETTING_KEYS = ["official_rate", "company_profile", "late_interest"] as const;
+export const SETTING_KEYS = ["official_rate", "company_profile", "late_interest", "inventory"] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 
 /**

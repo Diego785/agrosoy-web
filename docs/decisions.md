@@ -79,6 +79,12 @@ as each movement, with `CHECK (quantity >= 0)`.
 **Why:** two users confirming deliveries of the last units at the same moment must not both
 succeed. A constraint is the only check that holds under concurrency.
 
+**As built (23 November 2026):** two balances, `warehouse_stock` (warehouse × lot) and
+`technician_stock` (technician × lot, for withdrawals, D44), each with its check. A balance row is
+created at zero and then moved, because Postgres checks an upserted row before it sees the row
+already exists; a shortage is reported as `INSUFFICIENT_STOCK` and writes nothing. A trigger keeps
+`stock_movements` append-only, as `ledger_entries` is.
+
 ## D8 · Authentication with Better Auth, sessions in Postgres
 
 **Decision:** Better Auth 1.7 (username and admin plugins) with sessions in our database and
@@ -856,3 +862,22 @@ permissions, each with its role's default (D3):
 of 7 November 2026 found that the keeper also sells and that other technicians take product. Who may
 take product out waits on the manager's answer (D44); as a permission, that answer is a setting in
 Usuarios → Permisos, not a change to the code.
+
+## D51 · Inventory starts on a day administration sets; unknown lots are "S/L"
+
+**Decision:**
+
+- Inventory runs from **"Inventario desde"**, a day administration sets. A note dated before it
+  never moves stock (D18, D29), so the paper notes typed in for go-live don't take stock twice;
+  each warehouse's first approved count is its opening stock. Until the day is set nothing moves.
+  Moving it later only changes what is confirmed from then on.
+- A **lot** is a presentation's code and, when known, its expiry. Codes are compared without case,
+  spaces, hyphens, dots or slashes ("f 22" is "F-22"); a lot found without an expiry takes the first
+  one given. Stock whose lot nobody knows goes under **"S/L"** (sin lote), so a count never gets
+  stuck on a missing code.
+- The kardex can hold stock at a warehouse or with a technician (D44); each has its own balance per
+  lot, never below zero (D7).
+
+**Why:** go-live stock comes from a physical count (proposal, section 11), not from replaying old
+notes, and Agrosoil sets the day it starts counting. Old stock on the shelves often has no readable
+lot, and the proposal tracks stock per lot from the first day.

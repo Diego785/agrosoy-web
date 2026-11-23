@@ -1,3 +1,5 @@
+import type { Quantity } from "@/shared/domain/quantity";
+import type { LotRecord, StockMovement, StockPosting, StockSource } from "../domain/stock";
 import type { WarehouseRecord } from "../domain/warehouse";
 
 export type Warehouse = {
@@ -18,6 +20,30 @@ export interface WarehouseRepository {
   findById(id: string): Promise<Warehouse | undefined>;
   /** Active ones first, then by name. */
   list(): Promise<Warehouse[]>;
+}
+
+export type Lot = { id: string; presentationId: string; code: string; expiresOn: string | null };
+
+export interface LotRepository {
+  /**
+   * The presentation's lot with that code, created if it is new. A lot found without an expiry takes
+   * the one given; one found with an expiry keeps it.
+   */
+  findOrCreate(lot: LotRecord, createdBy: string): Promise<Lot>;
+  findById(id: string): Promise<Lot | undefined>;
+}
+
+/** The kardex and the balances it keeps (D6, D7). The database rejects edits to the kardex. */
+export interface StockLedger {
+  /**
+   * Writes the movements and moves each location's balance in one go. INSUFFICIENT_STOCK, with
+   * nothing written, when a balance would go below zero.
+   */
+  append(postings: readonly StockPosting[], createdBy: string): Promise<void>;
+  movementsOf(source: StockSource): Promise<StockMovement[]>;
+  /** What a warehouse holds of a lot now. */
+  warehouseQuantity(warehouseId: string, lotId: string): Promise<Quantity>;
+  warehouseHasStock(warehouseId: string): Promise<boolean>;
 }
 
 /** A person who can keep a warehouse: keepers, and technicians, since a keeper often also sells. */

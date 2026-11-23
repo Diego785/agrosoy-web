@@ -14,3 +14,11 @@ export function violatedUniqueConstraint(error: unknown): string | undefined {
   const pgError = postgresErrorOf(error);
   return pgError?.code === UNIQUE_VIOLATION ? pgError.constraint : undefined;
 }
+
+const CHECK_VIOLATION = "23514";
+
+/** Name of the check constraint that rejected the write, if that is what happened. */
+export function violatedCheckConstraint(error: unknown): string | undefined {
+  const pgError = postgresErrorOf(error);
+  return pgError?.code === CHECK_VIOLATION ? pgError.constraint : undefined;
+}

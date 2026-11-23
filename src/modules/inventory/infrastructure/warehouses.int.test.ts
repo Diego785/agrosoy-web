@@ -17,6 +17,7 @@ import {
   warehouseFormOptions,
   type WarehouseDeps,
 } from "../application/warehouse-use-cases";
+import { drizzleStockLedger } from "./drizzle-stock-ledger";
 import { drizzleWarehouseRepository } from "./drizzle-warehouse-repository";
 import { inventoryLookups } from "./inventory-lookups";
 
@@ -25,6 +26,7 @@ const admin = actorWithRole("admin");
 const deps = (): WarehouseDeps => ({
   warehouses: drizzleWarehouseRepository(testDb),
   lookups: inventoryLookups(testDb),
+  stock: drizzleStockLedger(testDb),
   audit: drizzleAuditTrail(testDb),
 });
 

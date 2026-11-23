@@ -14,6 +14,8 @@ export const ERROR_CODES = [
   "FORBIDDEN",
   "INVALID_CREDENTIALS",
   "INVALID_FILE",
+  /** A movement would leave a warehouse, or a technician, with less than nothing of a lot (D7). */
+  "INSUFFICIENT_STOCK",
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

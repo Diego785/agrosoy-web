@@ -18,7 +18,8 @@ export function WarehouseStatusButton({ warehouse }: { warehouse: Warehouse }) {
   function change(active: boolean) {
     startWorking(async () => {
       const result = await setWarehouseActiveAction(warehouse.id, active);
-      if (!result.ok) return void toast.error(errorMessage(result.error));
+      if (!result.ok)
+        return void toast.error(result.error.fieldErrors?.root?.[0] ?? errorMessage(result.error));
       toast.success(active ? `${warehouse.name} reactivado` : `${warehouse.name} desactivado`);
       router.push(WAREHOUSES_PATH);
     });

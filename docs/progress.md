@@ -31,8 +31,11 @@ up without re-reading the whole history.
 - **Week 4, step 1 (D50):** Inventario → Almacenes: create, edit, deactivate and reactivate a
   warehouse with its zone and keeper (a keeper or a technician). Five inventory permissions with
   their roles' defaults (`inventory.view`, `inventory.manage`, `inventory.withdraw`,
-  `inventory.count`, `purchases.manage`); the change log names the warehouse. Migration 0030. Next:
-  step 2, lots, kardex and balances.
+  `inventory.count`, `purchases.manage`); the change log names the warehouse. Migration 0030.
+- **Week 4, step 2 (D51, D7 as built):** lots per presentation ("S/L" when unknown), the append-only
+  kardex and its balances per warehouse and per technician, never below zero (`INSUFFICIENT_STOCK`),
+  the "Inventario desde" setting, and a warehouse can't be deactivated while it holds stock.
+  Migration 0031. No screens yet: they come with step 3. Next: step 3, stock and kardex pages.
 
 ## 2026-11-20 (branch `feature/week-3`)
 

@@ -87,6 +87,8 @@ tables and docs, and the Spanish column in the user interface.
 | Presentación             | `presentation`                                    | Container with content and unit, e.g. 20 L can, 50-unit bag.                       |
 | Unidad de venta          | `sale_unit`: `per_unit_measure` / `per_container` | Price per liter or kilo, or per container (frasco, bolsa, sobre).                  |
 | Lote / vencimiento       | `lot` / `expires_on`                              | Tracked per warehouse.                                                             |
+| S/L (sin lote)           | `NO_LOT_CODE`                                     | The lot of stock whose code nobody knows (D51).                                    |
+| Inventario desde         | `inventory.startsOn`                              | The day inventory starts; earlier notes never move stock (D51).                    |
 | Kardex                   | `stock_movement`                                  | Every stock change, with document, user and date.                                  |
 | Traspaso entre almacenes | `warehouse_transfer`                              | Two steps: shipped by origin, received by destination.                             |
 | En tránsito              | `in_transit`                                      | Shipped but not yet received.                                                      |

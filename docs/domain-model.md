@@ -226,12 +226,18 @@ The **ledger** is an append-only table of entries:
   get its own. Product moves between them often (meeting of 7 November 2026). Administration creates
   them in Inventario → Almacenes, each with an optional zone and keeper (a keeper or a technician),
   and deactivates them instead of deleting them.
-- **Stock movements** (the kardex) are append-only: warehouse, lot, signed quantity, kind
-  (`purchase_receipt`, `delivery`, `return`, `transfer_out`, `transfer_in`, `count_adjustment`,
-  `opening`), source document, user and time.
-- **Stock balances** per warehouse + lot are a projection updated in the same transaction as the
-  movement, with a database check that the quantity is never negative. That check, not
-  application code, is what stops two people from selling the same last can at once.
+- **Lots (D51):** a presentation's code and, when known, its expiry; "S/L" holds stock whose lot
+  nobody knows. Codes are compared without case, spaces, hyphens, dots or slashes.
+- **Stock movements** (the kardex) are append-only: a warehouse or a technician (D44), lot, signed
+  quantity, kind (`opening`, `purchase_receipt`, `delivery`, `return`, `transfer_out`,
+  `transfer_in`, `withdrawal`, `withdrawal_return`, `count_adjustment`), source document, date,
+  user and time. A void writes the opposite movements, dated the day of the void.
+- **Stock balances** per warehouse × lot and per technician × lot are a projection updated in the
+  same transaction as the movement, with a database check that the quantity is never negative.
+  That check, not application code, is what stops two people from selling the same last can at
+  once (D7).
+- **"Inventario desde" (D51):** nothing moves stock before the day administration sets; notes dated
+  before it never do.
 - **Warehouse transfer:** the origin ships (`transfer_out`, product shows as in transit), the
   destination receives (`transfer_in`) and reports differences. Unconfirmed after 3 days → alert.
 - **Stock count:** administration opens a count; the keeper enters what is physically there

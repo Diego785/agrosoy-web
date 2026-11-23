@@ -5,10 +5,21 @@ import { assertCan } from "@/shared/application/permissions";
 import { validateInput } from "@/shared/application/validate-input";
 import { DomainError } from "@/shared/domain/domain-error";
 import { warehouseRecord, type WarehouseRecord } from "../domain/warehouse";
-import type { InventoryLookups, KeeperCandidate, Warehouse, WarehouseRepository } from "./inventory-ports";
+import type {
+  InventoryLookups,
+  KeeperCandidate,
+  StockLedger,
+  Warehouse,
+  WarehouseRepository,
+} from "./inventory-ports";
 import { warehouseSchema } from "./inventory-schemas";
 
-export type WarehouseDeps = { warehouses: WarehouseRepository; lookups: InventoryLookups; audit: AuditTrail };
+export type WarehouseDeps = {
+  warehouses: WarehouseRepository;
+  lookups: InventoryLookups;
+  stock: StockLedger;
+  audit: AuditTrail;
+};
 
 /** Every warehouse, deactivated ones last; every role sees them, as they see the stock (proposal, M1). */
 export async function listWarehouses(
@@ -86,9 +97,12 @@ export async function updateWarehouse(
   });
 }
 
-/** Warehouses are deactivated, never deleted: they stop being offered, and their history stays. */
+/**
+ * Warehouses are deactivated, never deleted: they stop being offered, and their history stays. One
+ * that still holds stock is emptied first, so no product is left where nobody can move it.
+ */
 export async function setWarehouseActive(
-  deps: Pick<WarehouseDeps, "warehouses" | "audit">,
+  deps: Pick<WarehouseDeps, "warehouses" | "stock" | "audit">,
   actor: Actor,
   warehouseId: unknown,
   active: boolean,
@@ -96,6 +110,13 @@ export async function setWarehouseActive(
   assertCan(actor, "inventory.manage");
   const warehouse = await findWarehouse(deps.warehouses, warehouseId);
   if (warehouse.isActive === active) return;
+  if (!active && (await deps.stock.warehouseHasStock(warehouse.id))) {
+    throw new DomainError("VALIDATION_FAILED", {
+      fieldErrors: {
+        root: ["Todavía tiene stock: pásalo a otro almacén o ajústalo con un conteo antes de desactivarlo."],
+      },
+    });
+  }
   await deps.warehouses.setActive(warehouse.id, active);
   await deps.audit.record({
     actorId: actor.id,
