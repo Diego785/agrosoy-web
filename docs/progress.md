@@ -27,7 +27,12 @@ up without re-reading the whole history.
   "Registró un descuento a" / "Anuló un descuento de".
 - **Week 4 mapped** (roadmap, "Week 4 in detail"): ten steps from warehouses and permissions to the
   deploy, the defaults the week decides, what Agrosoil supplies and what waits for week 5. The
-  developer asked to finish the whole week before anything reaches staging. Next: step 1.
+  developer asked to finish the whole week before anything reaches staging.
+- **Week 4, step 1 (D50):** Inventario → Almacenes: create, edit, deactivate and reactivate a
+  warehouse with its zone and keeper (a keeper or a technician). Five inventory permissions with
+  their roles' defaults (`inventory.view`, `inventory.manage`, `inventory.withdraw`,
+  `inventory.count`, `purchases.manage`); the change log names the warehouse. Migration 0030. Next:
+  step 2, lots, kardex and balances.
 
 ## 2026-11-20 (branch `feature/week-3`)
 

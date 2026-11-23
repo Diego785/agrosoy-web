@@ -79,6 +79,10 @@ const ACTION_LABELS: Record<string, string> = {
   "collections.record_charge": "Registró un cargo a",
   "collections.void_charge": "Anuló un cargo de",
   "collections.record_discount": "Registró un descuento a",
+  "inventory.create_warehouse": "Creó el almacén",
+  "inventory.update_warehouse": "Editó el almacén",
+  "inventory.deactivate_warehouse": "Desactivó el almacén",
+  "inventory.reactivate_warehouse": "Reactivó el almacén",
   "collections.void_discount": "Anuló un descuento de",
   "collections.record_opening_balance": "Registró el saldo inicial de",
   "collections.void_opening_balance": "Anuló el saldo inicial de",
@@ -206,6 +210,7 @@ const AREA_LABELS: Record<string, string> = {
   catalog: "Catálogo",
   sales: "Boletas",
   collections: "Cobros",
+  inventory: "Inventario",
   migration: "Importación",
   settings: "Empresa",
 };

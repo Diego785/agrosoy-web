@@ -9,6 +9,8 @@ describe("effectivePermissions", () => {
       "catalog.view",
       "notes.view",
       "notes.manage",
+      "inventory.view",
+      "inventory.withdraw",
     ]);
   });
 
@@ -19,7 +21,15 @@ describe("effectivePermissions", () => {
         { role: "sales_technician", permission: "statements.view", granted: false },
         { role: "warehouse_keeper", permission: "customers.manage", granted: true },
       ]),
-    ).toEqual(["customers.view", "imports.manage", "catalog.view", "notes.view", "notes.manage"]);
+    ).toEqual([
+      "customers.view",
+      "imports.manage",
+      "catalog.view",
+      "notes.view",
+      "notes.manage",
+      "inventory.view",
+      "inventory.withdraw",
+    ]);
   });
 
   it("never takes anything away from administration", () => {

@@ -221,10 +221,11 @@ The **ledger** is an append-only table of entries:
 
 ## Inventory (M8)
 
-- **Warehouses:** the large ones are Cuatro Cañadas (zona este) and San Pedro (zona norte); San
-  Pablo and Chiquitos are small, with a keeper who is the only one taking product; Yapacaní will get
-  its own. Product moves between them often (meeting of 7 November 2026); the list is confirmed when
-  week 4 starts.
+- **Warehouses (D50):** the large ones are Cuatro Cañadas (zona este) and San Pedro (zona norte);
+  San Pablo and Chiquitos are small, with a keeper who is the only one taking product; Yapacaní will
+  get its own. Product moves between them often (meeting of 7 November 2026). Administration creates
+  them in Inventario → Almacenes, each with an optional zone and keeper (a keeper or a technician),
+  and deactivates them instead of deleting them.
 - **Stock movements** (the kardex) are append-only: warehouse, lot, signed quantity, kind
   (`purchase_receipt`, `delivery`, `return`, `transfer_out`, `transfer_in`, `count_adjustment`,
   `opening`), source document, user and time.

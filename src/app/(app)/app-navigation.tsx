@@ -11,6 +11,7 @@ import {
   UserCogIcon,
   UsersRoundIcon,
   WalletIcon,
+  WarehouseIcon,
   type LucideIcon,
 } from "lucide-react";
 import { getCurrentUser, requireActor } from "@/modules/identity/presentation/current-user";
@@ -40,6 +41,10 @@ const NAVIGATION: readonly { title?: string; items: readonly NavigationItem[] }[
       { label: "Precios", href: "/prices", icon: TagsIcon, permission: "catalog.view" },
       { label: "Campañas", href: "/campaigns", icon: SproutIcon, permission: "catalog.view" },
     ],
+  },
+  {
+    title: "Inventario",
+    items: [{ label: "Almacenes", href: "/warehouses", icon: WarehouseIcon, permission: "inventory.view" }],
   },
   {
     title: "Cobranzas",

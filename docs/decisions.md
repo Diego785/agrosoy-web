@@ -835,3 +835,24 @@ está cobrando 300 dólares de interés, pero el cliente, bueno, quiere negociar
 háganme un descuento del 50 % del interés". Rare, but possible. A price adjustment would have lowered
 capital instead of interest, so the payments' split and the next months' interest would have been
 wrong.
+
+## D50 · Warehouses have a zone and a keeper; inventory has permissions of its own
+
+**Decision:** administration creates each warehouse in Inventario → Almacenes with its name, an
+optional zone and an optional **keeper**. The keeper can be a warehouse keeper or a sales
+technician, because the keeper often also sells; a deactivated zone or keeper stays on the
+warehouses that had it. Warehouses are deactivated, never deleted. Inventory brings five
+permissions, each with its role's default (D3):
+
+| Permission           | What it allows                                                    | Default roles                       |
+| -------------------- | ----------------------------------------------------------------- | ----------------------------------- |
+| `inventory.view`     | Warehouses, stock and kardex                                      | every role                          |
+| `inventory.manage`   | Warehouses and keepers, opening and approving counts, start date  | administration, management          |
+| `inventory.withdraw` | Taking product out of a warehouse under a technician's name (D44) | every role                          |
+| `inventory.count`    | Entering what a count finds                                       | keepers, administration, management |
+| `purchases.manage`   | Suppliers and purchases                                           | administration, management          |
+
+**Why:** the proposal lets technicians and keepers see every warehouse's stock (M1), and the meeting
+of 7 November 2026 found that the keeper also sells and that other technicians take product. Who may
+take product out waits on the manager's answer (D44); as a permission, that answer is a setting in
+Usuarios → Permisos, not a change to the code.
