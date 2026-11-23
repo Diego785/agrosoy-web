@@ -108,7 +108,7 @@ export type InterestDecision = {
 
 /** What late-payment interest reads to work out its proposals, and where decisions are kept. */
 export interface LateInterestRepository {
-  /** Every customer's ledger in the order it happened, interest charges flagged. */
+  /** Every customer's ledger in the order it happened, interest and discounts on it flagged. */
   entries(): Promise<InterestEntry[]>;
   campaigns(): Promise<(CampaignRef & { dueOn: string })[]>;
   extensions(): Promise<{ customerId: string; campaignId: string; dueOn: string }[]>;
@@ -159,7 +159,10 @@ export interface PaymentRepository {
 export interface ChargeRepository {
   insert(charge: ChargeRecord, createdBy: string): Promise<{ id: string }>;
   findById(id: string): Promise<ChargeView | undefined>;
-  list(query: DocumentQuery): Promise<{ items: ChargeView[]; total: number }>;
+  /** Only the given concepts: charges and discounts are listed on pages of their own. */
+  list(
+    query: DocumentQuery & { concepts: readonly ChargeConcept[] },
+  ): Promise<{ items: ChargeView[]; total: number }>;
   markVoided(id: string, reason: string, actorId: string): Promise<void>;
 }
 
@@ -198,4 +201,6 @@ export interface CollectionLookups {
   confirmedNote(id: string): Promise<{ customerId: string; campaignId: string } | undefined>;
   /** What the customer owes per campaign, from the ledger. */
   balances(customerId: string): Promise<CampaignBalance[]>;
+  /** The customer's ledger in the order it happened, in one campaign if given, interest flagged (D45, D49). */
+  debtEntries(customerId: string, campaignId?: string): Promise<InterestEntry[]>;
 }

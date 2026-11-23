@@ -7,31 +7,48 @@ import { Money } from "@/shared/domain/money";
 import type { DbExecutor } from "@/shared/infrastructure/db/client";
 import { violatedUniqueConstraint } from "@/shared/infrastructure/db/postgres-errors";
 import type { LateInterestRepository } from "../application/collection-ports";
-import { proposalKey } from "../domain/interest";
+import { proposalKey, type InterestEntry } from "../domain/interest";
+import { INTEREST_CONCEPTS } from "../domain/payment";
 import { charges, LATE_INTEREST_KEY, lateInterestDecisions } from "./collections.tables";
+
+/**
+ * Ledger entries in the order they happened, interest and discounts on it flagged (D45, D49): every
+ * customer's, or one customer's, in one campaign if given.
+ */
+export async function interestEntries(
+  executor: DbExecutor,
+  of?: { customerId: string; campaignId?: string },
+): Promise<InterestEntry[]> {
+  const rows = await executor
+    .select({
+      id: ledgerEntries.id,
+      customerId: ledgerEntries.customerId,
+      campaignId: ledgerEntries.campaignId,
+      date: ledgerEntries.entryDate,
+      kind: ledgerEntries.kind,
+      amount: ledgerEntries.amount,
+      reversesEntryId: ledgerEntries.reversesEntryId,
+      isInterest: sql<boolean>`coalesce(${inArray(charges.concept, [...INTEREST_CONCEPTS])}, false)`,
+    })
+    .from(ledgerEntries)
+    .leftJoin(charges, and(eq(ledgerEntries.sourceType, "charge"), eq(charges.id, ledgerEntries.sourceId)))
+    .where(
+      of
+        ? and(
+            eq(ledgerEntries.customerId, of.customerId),
+            of.campaignId ? eq(ledgerEntries.campaignId, of.campaignId) : undefined,
+          )
+        : undefined,
+    )
+    .orderBy(asc(ledgerEntries.entryDate), asc(ledgerEntries.createdAt), asc(ledgerEntries.id));
+  return rows.map((row) => ({ ...row, amount: Money.parse(row.amount) }));
+}
 
 /** Reads the ledger, campaigns and extensions late-payment interest works from (D38). */
 export function drizzleLateInterestRepository(executor: DbExecutor): LateInterestRepository {
   return {
-    async entries() {
-      const rows = await executor
-        .select({
-          id: ledgerEntries.id,
-          customerId: ledgerEntries.customerId,
-          campaignId: ledgerEntries.campaignId,
-          date: ledgerEntries.entryDate,
-          kind: ledgerEntries.kind,
-          amount: ledgerEntries.amount,
-          reversesEntryId: ledgerEntries.reversesEntryId,
-          isInterest: sql<boolean>`coalesce(${charges.concept} = 'interest', false)`,
-        })
-        .from(ledgerEntries)
-        .leftJoin(
-          charges,
-          and(eq(ledgerEntries.sourceType, "charge"), eq(charges.id, ledgerEntries.sourceId)),
-        )
-        .orderBy(asc(ledgerEntries.entryDate), asc(ledgerEntries.createdAt), asc(ledgerEntries.id));
-      return rows.map((row) => ({ ...row, amount: Money.parse(row.amount) }));
+    entries() {
+      return interestEntries(executor);
     },
 
     campaigns() {

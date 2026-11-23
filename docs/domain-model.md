@@ -181,6 +181,10 @@ Rules:
   notarized contract, legal fees, other) and a reason, in an open campaign. A price adjustment can
   also lower the debt. Interest also comes from the proposals of D38. Payments and charges are
   voided with a reason, never deleted.
+- **Discount (D49):** administration takes off part of the interest or of the capital a customer
+  owes in a campaign, in US$ or as a percent, never more than was owed on its day. Stored as a charge
+  that only credits (`interest_discount`, `capital_discount`) and listed in Cobros → Descuentos. A
+  discount on interest leaves capital, and the next months' interest, as they were.
 - **Who records payments:** administration only. It checks that a transfer arrived and that cash
   reached the office before recording them (meeting of 7 November 2026).
 - A payment in bolivianos stores both amounts: `usd = bob ÷ rate`, rounded half up to the cent.

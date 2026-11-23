@@ -78,6 +78,8 @@ const ACTION_LABELS: Record<string, string> = {
   "collections.void_payment": "Anuló el recibo N.º",
   "collections.record_charge": "Registró un cargo a",
   "collections.void_charge": "Anuló un cargo de",
+  "collections.record_discount": "Registró un descuento a",
+  "collections.void_discount": "Anuló un descuento de",
   "collections.record_opening_balance": "Registró el saldo inicial de",
   "collections.void_opening_balance": "Anuló el saldo inicial de",
   "collections.set_daily_rate": "Registró el tipo de cambio del día",

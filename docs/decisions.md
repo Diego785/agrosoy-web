@@ -633,6 +633,9 @@ rate never grows: it is another 3 % each month, on capital only.
 - Assumed in the scope document (version 1.1) for Agrosoil to confirm: the month of payment is not
   charged if it ends without debt; the rate is the same for everyone, and a case with another rate
   (the 4.5 % mentioned) is settled apart; June is free in summer as December is in winter.
+- **Answered on 21 November 2026:** the rate is always 3 % a month and never grows. The 4.5 % was
+  the old way, before Agrosoil's legal department; anything else a contract adds is charged as legal
+  fees, a fixed amount (D24). A negotiated discount on interest is D49.
 
 ## D39 · Every payment shows its amount in bolivianos
 
@@ -803,3 +806,32 @@ technician would put an old sale under the wrong person.
 customers with both, foreigners with "E-" CIs; one list marks each customer cash or credit; the
 same locality comes written three ways; and administration said customers move between technicians
 from one campaign to the next.
+
+## D49 · A discount lowers the interest or the capital owed
+
+**Decision:** administration can give a customer a discount on what they owe in one campaign
+(Cobros → Descuentos), on the **interest** or on the **capital**, in US$ or as a percent of what was
+owed on its day. It is stored as a charge that only lowers the debt (`interest_discount`,
+`capital_discount`), with its reason; it is voided like any charge and listed on its own page, apart
+from the charges.
+
+- A discount on interest lowers the interest owed and leaves capital as it was: the next payment
+  covers only what is left of the interest (D45), and the months after keep earning the rate on the
+  same capital (D38). One on capital lowers capital, and with it the interest of the months after.
+- It can't take off more than the interest or the capital owed on its day, nor anything when
+  nothing was owed. A percent is worked out on that amount, rounded half up to the cent, and the
+  reason keeps it ("50 % de US$ 300,00 · Paga todo su saldo").
+- A discount that goes with a payment is entered before it, or dated earlier, so the payment covers
+  what is left. Entered after a payment that already covered the interest, it finds none to take
+  off, and the form says so.
+- A closed campaign takes discounts too: its debt is still collected (D37).
+- The statement shows it as "Descuento sobre interés: …" (or "sobre capital"), lowering the balance.
+  In each technician's portfolio (D46) a discount on interest takes off interest; one on capital,
+  debt, as a price adjustment does.
+- Forgiving a whole month of interest stays as it was: waiving the proposal, or voiding the charge.
+
+**Why:** at the demo of 21 November 2026 administration asked how to enter a negotiated case: "se le
+está cobrando 300 dólares de interés, pero el cliente, bueno, quiere negociar: lo voy a pagar todo, pero
+háganme un descuento del 50 % del interés". Rare, but possible. A price adjustment would have lowered
+capital instead of interest, so the payments' split and the next months' interest would have been
+wrong.

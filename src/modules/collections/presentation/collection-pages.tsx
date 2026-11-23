@@ -1,4 +1,4 @@
-import { ChevronRightIcon, PercentIcon, WalletIcon } from "lucide-react";
+import { BadgePercentIcon, ChevronRightIcon, PercentIcon, WalletIcon } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
@@ -49,8 +49,10 @@ import {
 import {
   currentRate,
   customerBalances,
+  customerDebtEntries,
   getPayment,
   listCharges,
+  listDiscounts,
   listPayments,
   nextReceiptNumber,
   officialRate,
@@ -64,7 +66,14 @@ import { ChargeForm } from "./charge-form";
 import { DailyRateForm, OfficialRateHint, VoidChargeButton, VoidPaymentButton } from "./collection-controls";
 import { collectionDeps } from "./collection-deps";
 import { CHARGE_CONCEPT_LABELS, METHOD_LABELS, formatAmount, paymentConcept } from "./collection-labels";
-import { CHARGES_PATH, PAYMENTS_PATH, paymentPath, receiptPdfPath } from "./collection-routes";
+import {
+  CHARGES_PATH,
+  DISCOUNTS_PATH,
+  PAYMENTS_PATH,
+  paymentPath,
+  receiptPdfPath,
+} from "./collection-routes";
+import { DiscountForm } from "./discount-form";
 import { PaymentForm } from "./payment-form";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -556,12 +565,41 @@ export function PaymentDetailSkeleton() {
   );
 }
 
-export async function ChargesTable({ searchParams }: { searchParams: SearchParams }) {
+/** Charges and discounts (D49) are the same rows, each listed on its own page. */
+const CHARGE_LISTS = {
+  charges: {
+    path: CHARGES_PATH,
+    list: listCharges,
+    icon: <PercentIcon />,
+    searchLabel: "Buscar cargo",
+    empty: "Todavía no hay cargos",
+    label: "Cargos",
+    noun: ["cargo", "cargos"],
+  },
+  discounts: {
+    path: DISCOUNTS_PATH,
+    list: listDiscounts,
+    icon: <BadgePercentIcon />,
+    searchLabel: "Buscar descuento",
+    empty: "Todavía no hay descuentos",
+    label: "Descuentos",
+    noun: ["descuento", "descuentos"],
+  },
+} as const;
+
+export async function ChargesTable({
+  searchParams,
+  of = "charges",
+}: {
+  searchParams: SearchParams;
+  of?: keyof typeof CHARGE_LISTS;
+}) {
   const params = await searchParams;
   const actor = await requireActor();
+  const kind = CHARGE_LISTS[of];
   const text = first(params.q) ?? "";
   const status = first(params.status) ?? "";
-  const list = await listCharges(deps(), actor, {
+  const list = await kind.list(deps(), actor, {
     text,
     status: status || undefined,
     page: first(params.page),
@@ -572,17 +610,14 @@ export async function ChargesTable({ searchParams }: { searchParams: SearchParam
   return (
     <div className="flex flex-col gap-4">
       <DocumentFilters
-        action={CHARGES_PATH}
+        action={kind.path}
         text={text}
         status={status}
         placeholder="Cliente"
-        label="Buscar cargo"
+        label={kind.searchLabel}
       />
       {items.length === 0 ? (
-        <EmptyState
-          icon={<PercentIcon />}
-          title={text || status ? "Sin resultados" : "Todavía no hay cargos"}
-        >
+        <EmptyState icon={kind.icon} title={text || status ? "Sin resultados" : kind.empty}>
           {text || status ? "Prueba con otro cliente o estado." : undefined}
         </EmptyState>
       ) : (
@@ -633,7 +668,7 @@ export async function ChargesTable({ searchParams }: { searchParams: SearchParam
               </TableBody>
             </Table>
           </WideOnly>
-          <CardList label="Cargos">
+          <CardList label={kind.label}>
             {items.map((charge) => (
               <CardListItem key={charge.id}>
                 <div className="flex items-center justify-between gap-3">
@@ -667,14 +702,14 @@ export async function ChargesTable({ searchParams }: { searchParams: SearchParam
       )}
       <ListPages
         list={list}
-        href={(paging) => listHref(CHARGES_PATH, { q: text, status }, paging)}
-        noun={["cargo", "cargos"]}
+        href={(paging) => listHref(kind.path, { q: text, status }, paging)}
+        noun={[...kind.noun]}
       />
     </div>
   );
 }
 
-/** "−50,00" when the adjustment lowers the debt. */
+/** "−50,00" when an adjustment or a discount lowers the debt. */
 function chargeAmount(charge: { usdAmount: string; direction: "debit" | "credit" }): string {
   return `${charge.direction === "credit" ? "−" : ""}${formatMoney(charge.usdAmount)}`;
 }
@@ -715,6 +750,53 @@ export async function NewCharge() {
       campaigns={open.map(({ id, label }) => ({ id, label }))}
       today={today}
       currentCampaignId={campaignOn(open, today)?.id ?? null}
+    />
+  );
+}
+
+/** The discount form (D49) for the customer in the address, with their ledger per campaign. */
+export async function NewDiscount({ searchParams }: { searchParams: SearchParams }) {
+  const params = await searchParams;
+  const actor = await requireActor();
+  const today = todayInBolivia();
+  const [customers, campaigns] = await Promise.all([
+    customerOptions(customerDeps(getDb()), actor),
+    campaignOptions(actor),
+  ]);
+  const chosen = customers.find((customer) => customer.id === first(params.customer));
+  const debts = chosen ? await customerDebtEntries(deps(), actor, chosen.id) : [];
+  const ledgerOf = new Map(debts.map((debt) => [debt.campaignId, debt.entries]));
+
+  return (
+    <DiscountForm
+      // Another customer brings other campaigns and amounts, so the form starts over.
+      key={chosen?.id ?? "none"}
+      customers={customers}
+      customer={
+        chosen
+          ? {
+              id: chosen.id,
+              debts: campaigns.flatMap((campaign) => {
+                const entries = ledgerOf.get(campaign.id);
+                if (!entries) return [];
+                return [
+                  {
+                    campaignId: campaign.id,
+                    label: campaign.label,
+                    entries: entries.map((entry) => ({
+                      id: entry.id,
+                      date: entry.date,
+                      kind: entry.kind,
+                      amount: entry.amount.toDecimalString(),
+                      isInterest: entry.isInterest,
+                    })),
+                  },
+                ];
+              }),
+            }
+          : null
+      }
+      today={today}
     />
   );
 }

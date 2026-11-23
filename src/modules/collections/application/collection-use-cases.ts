@@ -13,7 +13,16 @@ import { ExchangeRate } from "@/shared/domain/exchange-rate";
 import { Money } from "@/shared/domain/money";
 import { normalizeForComparison, optionalText } from "@/shared/domain/text";
 import { allocate, type AllocationTarget, type CampaignBalance } from "../domain/allocation";
-import { chargeLedgerAmount, chargeRecord, paymentRecord } from "../domain/payment";
+import { discountable, discountConcept, percentOf, percentReason } from "../domain/discount";
+import { splitDebt, standingEntries, type InterestEntry } from "../domain/interest";
+import {
+  CHARGE_CONCEPTS,
+  DISCOUNT_CONCEPTS,
+  chargeLedgerAmount,
+  chargeRecord,
+  isDiscount,
+  paymentRecord,
+} from "../domain/payment";
 import type {
   ChargeRepository,
   ChargeView,
@@ -30,6 +39,7 @@ import type {
 import {
   chargeSchema,
   dailyRateSchema,
+  discountSchema,
   nextReceiptNumberSchema,
   paymentSchema,
   chargeSearchSchema,
@@ -283,7 +293,7 @@ export async function voidCharge(
   await reverseInLedger(deps.ledger, { type: "charge", id }, deps.today(), actor.id);
   await deps.audit.record({
     actorId: actor.id,
-    action: "collections.void_charge",
+    action: isDiscount(charge.concept) ? "collections.void_discount" : "collections.void_charge",
     entityType: "customer",
     entityId: charge.customer.id,
     payload: { chargeId: id, reason },
@@ -300,9 +310,119 @@ export async function listCharges(
   const result = await deps.charges.list({
     text: normalizeForComparison(text),
     status,
+    concepts: CHARGE_CONCEPTS,
     ...pageWindow({ page, pages }),
   });
   return paged({ page, pages }, result);
+}
+
+/**
+ * A discount on what a customer owes in one campaign (D49): on interest or on capital, in US$ or as a
+ * percent of what is owed on its day, and never more than that. It lowers the debt as a charge that
+ * only credits, so it is voided like one. A closed campaign takes it too: its debt is still collected.
+ */
+export async function recordDiscount(
+  deps: Pick<CollectionDeps, "charges" | "ledger" | "lookups" | "audit">,
+  actor: Actor,
+  input: unknown,
+): Promise<{ id: string; usdAmount: string }> {
+  assertCan(actor, "payments.manage");
+  const data = validateInput(discountSchema, input);
+  const fieldErrors: Record<string, string[]> = {};
+  if (!(await deps.lookups.customer(data.customerId))) fieldErrors.customerId = ["Elige un cliente."];
+  if (!(await deps.lookups.campaignStatus(data.campaignId))) fieldErrors.campaignId = ["Elige una campaña."];
+  if (Object.keys(fieldErrors).length > 0) throw new DomainError("VALIDATION_FAILED", { fieldErrors });
+
+  const entries = await deps.lookups.debtEntries(data.customerId, data.campaignId);
+  const owed = discountable(splitDebt(standingEntries(entries), data.discountDate), data.on);
+  const what = data.on === "interest" ? "interés" : "capital";
+  if (!owed.isPositive()) {
+    throw new DomainError("VALIDATION_FAILED", {
+      fieldErrors: { on: [`Ese día no debía ${what} en esta campaña.`] },
+    });
+  }
+  const amount =
+    data.unit === "percent" ? percentOf(owed, data.value) : Money.parse(data.value.replace(",", "."));
+  if (!amount.isPositive()) {
+    throw new DomainError("VALIDATION_FAILED", {
+      fieldErrors: { value: ["El descuento debe ser mayor que 0."] },
+    });
+  }
+  if (amount.compare(owed) > 0) {
+    throw new DomainError("VALIDATION_FAILED", {
+      fieldErrors: {
+        value: [`No puede pasar de lo que debía ese día: US$ ${owed.toDecimalString()} de ${what}.`],
+      },
+    });
+  }
+
+  const charge = chargeRecord({
+    chargeDate: data.discountDate,
+    customerId: data.customerId,
+    campaignId: data.campaignId,
+    concept: discountConcept(data.on),
+    direction: "credit",
+    amount,
+    reason: data.unit === "percent" ? `${percentReason(data.value, owed)} · ${data.reason}` : data.reason,
+  });
+  const created = await deps.charges.insert(charge, actor.id);
+  await postToLedger(
+    deps.ledger,
+    [
+      posting({
+        customerId: charge.customerId,
+        campaignId: charge.campaignId,
+        date: charge.chargeDate,
+        kind: "charge",
+        amount: chargeLedgerAmount(charge),
+        source: { type: "charge", id: created.id },
+      }),
+    ],
+    actor.id,
+  );
+  await deps.audit.record({
+    actorId: actor.id,
+    action: "collections.record_discount",
+    entityType: "customer",
+    entityId: charge.customerId,
+    payload: {
+      chargeId: created.id,
+      concept: charge.concept,
+      usdAmount: amount.toDecimalString(),
+      reason: charge.reason,
+    },
+  });
+  return { id: created.id, usdAmount: amount.toDecimalString() };
+}
+
+export async function listDiscounts(
+  deps: Pick<CollectionDeps, "charges">,
+  actor: Actor,
+  input: unknown,
+): Promise<Paged<ChargeView>> {
+  assertCan(actor, "payments.manage");
+  const { text, status, page, pages } = validateInput(chargeSearchSchema, input);
+  const result = await deps.charges.list({
+    text: normalizeForComparison(text),
+    status,
+    concepts: DISCOUNT_CONCEPTS,
+    ...pageWindow({ page, pages }),
+  });
+  return paged({ page, pages }, result);
+}
+
+/** A customer's standing ledger in each campaign they have moved in, for the discount form to work from. */
+export async function customerDebtEntries(
+  deps: Pick<CollectionDeps, "lookups">,
+  actor: Actor,
+  customerId: unknown,
+): Promise<{ campaignId: string; entries: InterestEntry[] }[]> {
+  assertCan(actor, "payments.manage");
+  const entries = standingEntries(await deps.lookups.debtEntries(validateInput(z.uuid(), customerId)));
+  return [...Map.groupBy(entries, (entry) => entry.campaignId)].map(([campaignId, own]) => ({
+    campaignId,
+    entries: own,
+  }));
 }
 
 /** Records a day's rate; it stays in force for customers without their own until another replaces it (D36). */

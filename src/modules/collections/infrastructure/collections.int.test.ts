@@ -12,15 +12,18 @@ import { createCampaign } from "@/modules/campaigns/application/campaign-use-cas
 import { drizzleCampaignRepository } from "@/modules/campaigns/infrastructure/drizzle-campaign-repository";
 import { confirmNote, voidNote } from "@/modules/sales/application/note-lifecycle";
 import { createDraftNote } from "@/modules/sales/application/note-use-cases";
+import { auditLog } from "@/shared/infrastructure/audit/audit-log.table";
 import { drizzleAuditTrail } from "@/shared/infrastructure/audit/drizzle-audit-trail";
 import {
   currentRate,
   getPayment,
   listCharges,
+  listDiscounts,
   listPayments,
   nextReceiptNumber,
   officialRate,
   recordCharge,
+  recordDiscount,
   recordPayment,
   setDailyRate,
   setNextReceiptNumber,
@@ -32,6 +35,7 @@ import {
   officialRateSettings,
   setFollowOfficialRate,
 } from "../application/official-rate";
+import { splitDebt, standingEntries } from "../domain/interest";
 import { collectionLookups } from "./collection-lookups";
 
 const admin = actorWithRole("admin");
@@ -469,6 +473,116 @@ describe("charge concepts", () => {
         direction: "credit",
         amount: "50",
         reason: "Interés por mora",
+      }),
+    ).rejects.toMatchObject({ code: "VALIDATION_FAILED" });
+  });
+});
+
+describe("discounts (D49)", () => {
+  /** Roberto owes US$ 2.200 of capital and US$ 300 of interest charged on 5 November. */
+  async function owingInterest() {
+    const ids = await seedNoteFixtures();
+    await confirmedNote(ids);
+    const campaignId = (await collectionLookups(testDb).campaignOn("2026-10-26"))!.id;
+    await recordCharge(collectionDeps(), admin, {
+      customerId: ids.customerId,
+      campaignId,
+      chargeDate: "2026-11-05",
+      concept: "interest",
+      amount: "300",
+      reason: "3 % por mora",
+    });
+    const discount = (overrides: object = {}) => ({
+      customerId: ids.customerId,
+      campaignId,
+      discountDate: "2026-11-10",
+      on: "interest",
+      unit: "usd",
+      value: "150",
+      reason: "Paga todo su saldo",
+      ...overrides,
+    });
+    return { ids, campaignId, discount };
+  }
+
+  async function owed(customerId: string, campaignId: string) {
+    const entries = await collectionLookups(testDb).debtEntries(customerId, campaignId);
+    const split = splitDebt(standingEntries(entries));
+    return { capital: split.capital.toDecimalString(), interest: split.interest.toDecimalString(), split };
+  }
+
+  it("takes a percent of the interest owed, and the next payment covers only what is left of it", async () => {
+    const { ids, campaignId, discount } = await owingInterest();
+    const recorded = await recordDiscount(
+      collectionDeps(),
+      admin,
+      discount({ unit: "percent", value: "50" }),
+    );
+    expect(recorded.usdAmount).toBe("150.00");
+    expect(await owed(ids.customerId, campaignId)).toMatchObject({ capital: "2200.00", interest: "150.00" });
+
+    await recordPayment(collectionDeps(), admin, payment(ids, { paymentDate: "2026-11-12", amount: "1000" }));
+    const after = await owed(ids.customerId, campaignId);
+    expect(after).toMatchObject({ capital: "1350.00", interest: "0.00" });
+    expect([...after.split.payments.values()][0]?.toInterest.toDecimalString()).toBe("150.00");
+
+    const discounts = await listDiscounts(collectionDeps(), admin, {});
+    expect(
+      discounts.items.map((item) => [item.concept, item.usdAmount, item.direction, item.reason]),
+    ).toEqual([["interest_discount", "150.00", "credit", "50 % de US$ 300,00 · Paga todo su saldo"]]);
+    // Discounts have a page of their own; the charges page keeps the interest only.
+    const charges = await listCharges(collectionDeps(), admin, {});
+    expect(charges.items.map((item) => item.concept)).toEqual(["interest"]);
+  });
+
+  it("never takes off more than was owed on its day, nor what wasn't owed", async () => {
+    const { ids, campaignId, discount } = await owingInterest();
+    await expect(
+      recordDiscount(collectionDeps(), admin, discount({ value: "300.01" })),
+    ).rejects.toMatchObject({
+      code: "VALIDATION_FAILED",
+      details: { fieldErrors: { value: ["No puede pasar de lo que debía ese día: US$ 300.00 de interés."] } },
+    });
+    // Before the interest was charged there was none to discount.
+    await expect(
+      recordDiscount(collectionDeps(), admin, discount({ discountDate: "2026-11-01" })),
+    ).rejects.toMatchObject({
+      details: { fieldErrors: { on: ["Ese día no debía interés en esta campaña."] } },
+    });
+    await expect(
+      recordDiscount(collectionDeps(), admin, discount({ on: "capital", value: "2200.01" })),
+    ).rejects.toMatchObject({ code: "VALIDATION_FAILED" });
+    expect(await owed(ids.customerId, campaignId)).toMatchObject({ capital: "2200.00", interest: "300.00" });
+  });
+
+  it("lowers capital with a discount on it, and a void gives it back", async () => {
+    const { ids, campaignId, discount } = await owingInterest();
+    const { id } = await recordDiscount(collectionDeps(), admin, discount({ on: "capital", value: "200" }));
+    expect(await owed(ids.customerId, campaignId)).toMatchObject({ capital: "2000.00", interest: "300.00" });
+    expect(await balances(ids.customerId)).toEqual({ "2026-10-01": "2300.00" });
+
+    await voidCharge(collectionDeps(), admin, id, { reason: "Se registró por error" });
+    expect(await owed(ids.customerId, campaignId)).toMatchObject({ capital: "2200.00", interest: "300.00" });
+    const actions = await testDb.select({ action: auditLog.action }).from(auditLog);
+    expect(actions.map((row) => row.action)).toEqual(
+      expect.arrayContaining(["collections.record_discount", "collections.void_discount"]),
+    );
+  });
+
+  it("is administration's: a technician can't give one, and a charge can't pass for one", async () => {
+    const { discount, ids, campaignId } = await owingInterest();
+    await expect(recordDiscount(collectionDeps(), technician, discount())).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+    await expect(
+      recordCharge(collectionDeps(), admin, {
+        customerId: ids.customerId,
+        campaignId,
+        chargeDate: "2026-11-10",
+        concept: "interest_discount",
+        direction: "credit",
+        amount: "150",
+        reason: "Descuento",
       }),
     ).rejects.toMatchObject({ code: "VALIDATION_FAILED" });
   });

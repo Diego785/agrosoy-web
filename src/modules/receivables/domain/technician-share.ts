@@ -10,7 +10,7 @@ export type ShareEntry = {
   kind: LedgerKind;
   /** Debits positive, credits negative. */
   amount: Money;
-  /** Interest charged (D38): payments cover it before capital (D45). */
+  /** Interest charged (D38), or a discount on it (D49): payments cover it before capital (D45). */
   isInterest: boolean;
   /** The note behind the entry, if any: a delivery, a return or a campaign transfer. */
   noteId: string | null;
@@ -56,6 +56,7 @@ export function shareByTechnician<T extends ShareEntry>(
         continue;
       }
       // A credit: settle debts in the order that applies to it, each piece under the debt's owner.
+      // A discount on interest lowers interest; any other credit but a payment, capital (D49).
       let left = entry.amount.negate();
       const order =
         entry.kind === "payment"
@@ -65,8 +66,8 @@ export function shareByTechnician<T extends ShareEntry>(
               ...debts.filter((debt) => !debt.isInterest),
             ]
           : [
-              ...debts.filter((debt) => !debt.isInterest && debt.technicianId === own),
-              ...debts.filter((debt) => !debt.isInterest && debt.technicianId !== own),
+              ...debts.filter((debt) => debt.isInterest === entry.isInterest && debt.technicianId === own),
+              ...debts.filter((debt) => debt.isInterest === entry.isInterest && debt.technicianId !== own),
             ];
       const pieces = new Map<string | null, Money>();
       for (const debt of order) {

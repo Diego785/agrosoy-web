@@ -8,6 +8,7 @@ import { runAction } from "@/shared/presentation/run-action";
 import type {
   ChargeInput,
   DailyRateInput,
+  DiscountInput,
   InterestDecisionInput,
   InterestSettingsInput,
   NextReceiptNumberInput,
@@ -17,6 +18,7 @@ import type {
 } from "../application/collection-schemas";
 import {
   recordCharge,
+  recordDiscount,
   recordPayment,
   setDailyRate,
   setNextReceiptNumber,
@@ -59,6 +61,18 @@ export async function recordChargeAction(input: ChargeInput): Promise<ActionResu
   return runAction(async () => {
     const actor = await requireActor();
     const recorded = await withTransaction((tx) => recordCharge(collectionDeps(tx), actor, input));
+    refresh();
+    return recorded;
+  });
+}
+
+/** A discount on what a customer owes (D49); voided like any charge. */
+export async function recordDiscountAction(
+  input: DiscountInput,
+): Promise<ActionResult<{ id: string; usdAmount: string }>> {
+  return runAction(async () => {
+    const actor = await requireActor();
+    const recorded = await withTransaction((tx) => recordDiscount(collectionDeps(tx), actor, input));
     refresh();
     return recorded;
   });

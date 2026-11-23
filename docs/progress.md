@@ -3,6 +3,29 @@
 What has been done, newest first. Each working session adds an entry, so the next one can pick
 up without re-reading the whole history.
 
+## 2026-11-23 (branch `feature/week-4`)
+
+- **Demo of 21 November** (week 3 on staging), from its recording: administration found nothing to
+  correct in what was shown, and asked:
+  - how to enter a negotiated discount, "por si acaso" (half of US$ 300 of interest, for example):
+    built, see below;
+  - only two zones, **Norte** and **Este**: staging has "Chiquitos" and "Cuatro Cañadas", which are
+    localities. Administration's data, no code: rename "Cuatro Cañadas" to "Este" (it keeps its
+    customer and prices), rename or deactivate "Chiquitos", and write the places in Localidad;
+  - the 4.5 % is answered: always 3 % a month; anything else a contract adds is legal fees (D38);
+  - "los gastos y la clasificación" for later, to be explained; and a meeting with the manager,
+    who is in town on Mondays until midday.
+- **`feature/week-4`** starts from `feature/week-3` for this week's work (inventory and purchasing,
+  a week behind schedule; roadmap section of 21 November).
+- **Discounts (D49)**: Cobros → Descuentos lists them and "Registrar descuento" enters one: the
+  customer, the campaign, on interest or capital, the day, the amount in US$ or as a percent, and
+  the reason. The form shows what is owed and what is left while typing. The use case checks the
+  limit against what was owed on that day and keeps a percent's origin in the reason. Stored as
+  charges that only credit (`interest_discount`, `capital_discount`, no migration). Interest
+  discounts count as interest wherever the split is worked out: statements, interest proposals and
+  each technician's portfolio. The charges page no longer lists discounts, and the change log reads
+  "Registró un descuento a" / "Anuló un descuento de".
+
 ## 2026-11-20 (branch `feature/week-3`)
 
 - **Administration's audio of 20 November**, after trying staging: a winter note for the north

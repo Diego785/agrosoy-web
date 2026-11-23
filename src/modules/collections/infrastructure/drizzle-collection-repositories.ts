@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, ilike, lte, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, lte, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { campaigns } from "@/modules/campaigns/infrastructure/campaigns.table";
 import { customers } from "@/modules/customers/infrastructure/customers.tables";
@@ -261,8 +261,9 @@ export function drizzleChargeRepository(executor: DbExecutor): ChargeRepository 
       return row ? view(row) : undefined;
     },
 
-    async list({ text, status, limit, offset }) {
+    async list({ text, status, concepts, limit, offset }) {
       const where = and(
+        inArray(charges.concept, [...concepts]),
         text ? ilike(customers.comparisonName, `%${escapeLike(text)}%`) : undefined,
         status ? eq(charges.status, status) : undefined,
       );

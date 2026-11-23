@@ -72,8 +72,19 @@ Changes that the proposal's M2, M11 and M12 already cover are adjustments, not s
 
 Week 3's last gaps closed on 19 November: a cash note's payment takes a printed receipt number,
 and a return asks who receives for Agrosoil and the carrier. The signed note's photo waits for S5,
-where travel allowances bring the file storage both use. Waiting on Agrosoil: when 4.5 % applies instead of 3 %, whether
-the month of payment is charged, and the owners of the estates "Suelo Rico" and "Palmarito II".
+where travel allowances bring the file storage both use. Waiting on Agrosoil: whether the month of
+payment is charged, and the owners of the estates "Suelo Rico" and "Palmarito II". The 4.5 % was
+answered on 21 November: always 3 % (D38).
+
+## Added after the demo of 21 November 2026
+
+Recorded on 23 November. The schedule runs a week behind, as the demo guide told Agrosoil:
+inventory and purchasing (S4) are built 23–27 November, and reports and travel allowances (S5)
+30 November–4 December. This week's work goes on `feature/week-4`.
+
+| Week | Added                                                                                                                                                                            |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S4   | Discounts on the interest or the capital owed, for negotiated cases (D49). Staging's zones become Norte and Este, with the places in Localidad (administration's data, no code). |
 
 ## Foundation steps (week 1)
 

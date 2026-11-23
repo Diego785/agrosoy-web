@@ -1,4 +1,4 @@
-import { HourglassIcon, LandmarkIcon, PercentIcon, PlusIcon } from "lucide-react";
+import { BadgePercentIcon, HourglassIcon, LandmarkIcon, PercentIcon, PlusIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -9,6 +9,7 @@ import {
 } from "@/modules/collections/presentation/collection-pages";
 import {
   CHARGES_PATH,
+  DISCOUNTS_PATH,
   INTEREST_PATH,
   NEW_PAYMENT_PATH,
   OPENING_BALANCES_PATH,
@@ -40,6 +41,10 @@ export default function PaymentsPage({ searchParams }: PageProps<"/payments">) {
                 <Link href={INTEREST_PATH} className={buttonVariants({ variant: "outline" })}>
                   <HourglassIcon aria-hidden />
                   Intereses
+                </Link>
+                <Link href={DISCOUNTS_PATH} className={buttonVariants({ variant: "outline" })}>
+                  <BadgePercentIcon aria-hidden />
+                  Descuentos
                 </Link>
                 <Link href={NEW_PAYMENT_PATH} className={buttonVariants()}>
                   <PlusIcon aria-hidden />

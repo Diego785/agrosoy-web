@@ -73,14 +73,39 @@ export const CHARGE_CONCEPTS = [
   "legal_fees",
   "other",
 ] as const;
-export type ChargeConcept = (typeof CHARGE_CONCEPTS)[number];
+
+/**
+ * A discount administration grants a customer on what they owe (D49): on interest, it lowers the
+ * interest owed and leaves capital as it was; on capital, it lowers capital, and with it the interest
+ * of the months after. Stored as charges that only lower the debt, entered from their own page.
+ */
+export const DISCOUNT_CONCEPTS = ["interest_discount", "capital_discount"] as const;
+export type DiscountConcept = (typeof DISCOUNT_CONCEPTS)[number];
+
+/** Every concept a charge row can carry. */
+export const ALL_CHARGE_CONCEPTS = [...CHARGE_CONCEPTS, ...DISCOUNT_CONCEPTS] as const;
+export type ChargeConcept = (typeof ALL_CHARGE_CONCEPTS)[number];
 
 export const CHARGE_DIRECTIONS = ["debit", "credit"] as const;
 export type ChargeDirection = (typeof CHARGE_DIRECTIONS)[number];
 
-/** Only a price adjustment can lower the debt (D24). */
+export function isDiscount(concept: ChargeConcept): concept is DiscountConcept {
+  return (DISCOUNT_CONCEPTS as readonly ChargeConcept[]).includes(concept);
+}
+
+/** Interest charged, and discounts on it: payments cover their balance before capital (D45). */
+export const INTEREST_CONCEPTS = [
+  "interest",
+  "interest_discount",
+] as const satisfies readonly ChargeConcept[];
+
+export function isInterestConcept(concept: ChargeConcept | null | undefined): boolean {
+  return (INTEREST_CONCEPTS as readonly (ChargeConcept | null | undefined)[]).includes(concept);
+}
+
+/** A price adjustment can lower the debt (D24); a discount only lowers it (D49). */
 export function canLowerDebt(concept: ChargeConcept): boolean {
-  return concept === "price_adjustment";
+  return concept === "price_adjustment" || isDiscount(concept);
 }
 
 /** A movement administration enters on a customer's debt, always with its concept and reason. */
@@ -95,7 +120,7 @@ export type ChargeRecord = {
 };
 
 export function chargeRecord(input: ChargeRecord): ChargeRecord {
-  if (input.direction === "credit" && !canLowerDebt(input.concept)) {
+  if (input.direction === "credit" ? !canLowerDebt(input.concept) : isDiscount(input.concept)) {
     throw new DomainError("VALIDATION_FAILED", { fieldErrors: { direction: ["not_allowed"] } });
   }
   if (!input.amount.isPositive()) throw new DomainError("INVALID_AMOUNT", { reason: "not_positive" });

@@ -7,6 +7,7 @@ import {
   PAYMENT_METHODS,
   canLowerDebt,
 } from "../domain/payment";
+import { DISCOUNT_TARGETS, percentBasisPoints } from "../domain/discount";
 
 // Shared by the collection forms and the use cases; the messages are shown next to the fields.
 
@@ -99,6 +100,43 @@ export const chargeSchema = z
       });
     }
   });
+
+/**
+ * A discount on what a customer owes in one campaign, in US$ or as a percent of the interest or
+ * capital owed on its day (D49).
+ */
+export const discountSchema = z
+  .object({
+    customerId: z.uuid({ error: "Elige el cliente." }),
+    campaignId: z.uuid({ error: "Elige la campaña." }),
+    discountDate: z.iso.date({ error: "Escribe la fecha como dd/mm/aaaa." }),
+    on: z.enum(DISCOUNT_TARGETS, { error: "Elige si es sobre el interés o el capital." }),
+    unit: z.enum(["usd", "percent"]).default("usd"),
+    value: z.string().trim(),
+    reason: z
+      .string()
+      .trim()
+      .min(5, { error: "Explica el motivo del descuento." })
+      .max(450, { error: "Admite hasta 450 caracteres." }),
+  })
+  .superRefine((discount, context) => {
+    if (discount.unit === "percent" && percentBasisPoints(discount.value) === null) {
+      context.addIssue({
+        code: "custom",
+        path: ["value"],
+        message: "Escribe un porcentaje entre 0,01 y 100, por ejemplo 50.",
+      });
+    }
+    if (discount.unit === "usd" && !/^\d+([.,]\d{1,2})?$/.test(discount.value)) {
+      context.addIssue({
+        code: "custom",
+        path: ["value"],
+        message: "Escribe el monto en US$, por ejemplo 150.50.",
+      });
+    }
+  });
+
+export type DiscountInput = z.input<typeof discountSchema>;
 
 /** Debt a customer carries in at go-live in one campaign, without its detail (D29). */
 export const openingBalanceSchema = z.object({
