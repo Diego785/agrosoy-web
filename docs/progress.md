@@ -25,6 +25,9 @@ up without re-reading the whole history.
   discounts count as interest wherever the split is worked out: statements, interest proposals and
   each technician's portfolio. The charges page no longer lists discounts, and the change log reads
   "Registró un descuento a" / "Anuló un descuento de".
+- **Week 4 mapped** (roadmap, "Week 4 in detail"): ten steps from warehouses and permissions to the
+  deploy, the defaults the week decides, what Agrosoil supplies and what waits for week 5. The
+  developer asked to finish the whole week before anything reaches staging. Next: step 1.
 
 ## 2026-11-20 (branch `feature/week-3`)
 
