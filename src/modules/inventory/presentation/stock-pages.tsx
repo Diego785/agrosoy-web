@@ -1,4 +1,4 @@
-import { BoxesIcon, ChevronRightIcon, HistoryIcon, UserRoundIcon } from "lucide-react";
+import { ArrowLeftRightIcon, BoxesIcon, ChevronRightIcon, HistoryIcon, UserRoundIcon } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { notePath } from "@/modules/sales/presentation/note-routes";
@@ -31,12 +31,17 @@ import {
 } from "@/shared/presentation/ui/table";
 import type { KardexMovement, StockLot } from "../application/inventory-ports";
 import { inventorySettings } from "../application/inventory-settings";
-import { listTechnicianStock, listWarehouseStock, stockKardex } from "../application/stock-queries";
+import {
+  listInTransit,
+  listTechnicianStock,
+  listWarehouseStock,
+  stockKardex,
+} from "../application/stock-queries";
 import { listWarehouses } from "../application/warehouse-use-cases";
 import { expiryStatus } from "../domain/stock";
 import { inventorySettingsDeps, stockQueryDeps, warehouseDeps } from "./inventory-deps";
 import { InventoryStartForm } from "./inventory-start-form";
-import { STOCK_PATH, countPath, kardexPath, withdrawalPath } from "./inventory-routes";
+import { STOCK_PATH, countPath, kardexPath, transferPath, withdrawalPath } from "./inventory-routes";
 import {
   EXPIRY_LABELS,
   MOVEMENT_KIND_LABELS,
@@ -267,6 +272,67 @@ export async function TechnicianStock() {
   );
 }
 
+/** What was shipped between warehouses and has not arrived; nothing shows while nothing travels. */
+export async function InTransitStock() {
+  const actor = await requireActor();
+  const rows = await listInTransit(stockQueryDeps(getDb()), actor);
+  if (rows.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="flex items-center gap-2 text-base font-semibold">
+        <ArrowLeftRightIcon className="size-4 text-muted-foreground" aria-hidden />
+        En tránsito
+      </h2>
+      <WideOnly>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-28">Salió</TableHead>
+              <TableHead>De → a</TableHead>
+              <TableHead>Producto</TableHead>
+              <TableHead>Lote</TableHead>
+              <TableHead className="text-right">Cantidad</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((row, index) => (
+              <TableRow key={`${row.transferId}|${row.lot.id}|${index}`} className="group relative">
+                <TableCell className="text-muted-foreground tabular-nums">
+                  {formatDate(row.shippedOn)}
+                </TableCell>
+                <TableCell>
+                  <Link
+                    href={transferPath(row.transferId)}
+                    className="font-medium group-hover:text-primary after:absolute after:inset-0"
+                  >
+                    {row.from.name} → {row.to.name}
+                  </Link>
+                </TableCell>
+                <TableCell>{stockPresentationLabel(row.presentation)}</TableCell>
+                <TableCell className="tabular-nums">{row.lot.code}</TableCell>
+                <TableCell className="text-right font-medium tabular-nums">
+                  {stockQuantityLabel(row.presentation, row.quantity)}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </WideOnly>
+      <CardList label="En tránsito">
+        {rows.map((row, index) => (
+          <CardListItem key={`${row.transferId}|${row.lot.id}|${index}`} className="relative gap-1">
+            <Link href={transferPath(row.transferId)} className="font-medium after:absolute after:inset-0">
+              {row.from.name} → {row.to.name}
+            </Link>
+            <CardField label="Producto">{stockPresentationLabel(row.presentation)}</CardField>
+            <CardField label="Cantidad">{stockQuantityLabel(row.presentation, row.quantity)}</CardField>
+          </CardListItem>
+        ))}
+      </CardList>
+    </section>
+  );
+}
+
 /** The stock page while it loads, laid out like `StockTable`. */
 export function StockTableSkeleton() {
   return (
@@ -296,7 +362,9 @@ function MovementDocument({ movement }: { movement: KardexMovement }) {
         ? countPath(movement.source.id)
         : movement.source.type === "withdrawal"
           ? withdrawalPath(movement.source.id)
-          : null;
+          : movement.source.type === "warehouse_transfer"
+            ? transferPath(movement.source.id)
+            : null;
   if (!href) return <span className="font-medium">{label}</span>;
   return (
     <Link href={href} className="font-medium hover:text-primary hover:underline">

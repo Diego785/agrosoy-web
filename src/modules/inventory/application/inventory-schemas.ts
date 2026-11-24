@@ -74,3 +74,41 @@ export const withdrawalSchema = z.object({
 });
 
 export type WithdrawalInput = z.input<typeof withdrawalSchema>;
+
+/** What the origin ships to another warehouse, lot by lot. */
+export const transferSchema = z
+  .object({
+    fromWarehouseId: z.uuid({ error: "Elige de qué almacén sale." }),
+    toWarehouseId: z.uuid({ error: "Elige a qué almacén va." }),
+    shippedOn: isoDate,
+    observations: z.string().trim().max(300, { error: "Admite hasta 300 caracteres." }).optional(),
+    lines: z
+      .array(
+        z.object({
+          presentationId: z.uuid({ error: "Elige el producto." }),
+          lotId: z.uuid({ error: "Elige el lote." }),
+          quantity: quantityText("Escribe la cantidad, por ejemplo 24 o 12.5."),
+        }),
+      )
+      .min(1, { error: "Agrega al menos un producto." }),
+  })
+  .refine((transfer) => transfer.fromWarehouseId !== transfer.toWarehouseId, {
+    error: "Elige otro almacén: no puede ir al mismo.",
+    path: ["toWarehouseId"],
+  });
+
+export type TransferInput = z.input<typeof transferSchema>;
+
+/** What arrived of each line; less than shipped is a difference administration reviews. */
+export const receiptSchema = z.object({
+  receivedOn: isoDate,
+  note: z.string().trim().max(300, { error: "Admite hasta 300 caracteres." }).optional(),
+  lines: z.array(
+    z.object({
+      lineId: z.uuid(),
+      received: quantityText("Escribe lo que llegó, por ejemplo 24 o 0."),
+    }),
+  ),
+});
+
+export type ReceiptInput = z.input<typeof receiptSchema>;

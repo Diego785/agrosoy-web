@@ -69,7 +69,15 @@ up without re-reading the whole history.
   administration for anyone. The kardex now links counts and withdrawals too. Migration 0034.
   Checked in the browser on `agrosoy_listas_revision`: Favio took 3 of lot N-77 out of Cuatro
   Cañadas (its lot picked by the form), the withdrawal confirmed, the warehouse went 10 → 7 and the
-  stock page showed the 3 under "En manos de técnicos". Next: step 7, warehouse transfers.
+  stock page showed the 3 under "En manos de técnicos".
+- **Week 4, step 7 (D56):** Inventario → Traspasos: "Traspaso entre almacenes" shipped by the
+  origin's keeper (stock leaves at once, "En tránsito" on the list and the stock page), received by
+  the destination's keeper with what arrived of each line and a note; shortfalls stay as differences
+  ("Con diferencias"), more than 3 days in transit is flagged, and it is voided only while in transit.
+  The kardex links transfers. Migration 0035.
+  Checked in the browser on `agrosoy_listas_revision`: San Pedro created, 4 of lot PRUEBA-1 shipped
+  from Cuatro Cañadas (17 → 13, "En tránsito"), 3 received with a note, the line showed −1 and the
+  transfer "Con diferencias". Next: step 8, suppliers and purchases.
 
 ## 2026-11-20 (branch `feature/week-3`)
 

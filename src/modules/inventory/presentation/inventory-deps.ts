@@ -6,11 +6,13 @@ import { todayInBolivia } from "@/shared/presentation/business-date";
 import type { CountDeps } from "../application/count-use-cases";
 import type { InventorySettingsDeps } from "../application/inventory-settings";
 import type { StockQueryDeps } from "../application/stock-queries";
+import type { TransferDeps } from "../application/transfer-use-cases";
 import type { WarehouseDeps } from "../application/warehouse-use-cases";
 import type { WithdrawalDeps } from "../application/withdrawal-use-cases";
 import { drizzleCountRepository } from "../infrastructure/drizzle-count-repository";
 import { drizzleLotRepository, drizzleStockLedger } from "../infrastructure/drizzle-stock-ledger";
 import { drizzleStockReader } from "../infrastructure/drizzle-stock-reader";
+import { drizzleTransferRepository } from "../infrastructure/drizzle-transfer-repository";
 import { drizzleWarehouseRepository } from "../infrastructure/drizzle-warehouse-repository";
 import { drizzleWithdrawalRepository } from "../infrastructure/drizzle-withdrawal-repository";
 import { inventoryLookups } from "../infrastructure/inventory-lookups";
@@ -55,6 +57,17 @@ export function withdrawalDeps(executor: DbExecutor): WithdrawalDeps {
     lots: drizzleLotRepository(executor),
     stock: drizzleStockLedger(executor),
     lookups: inventoryLookups(executor),
+    audit: drizzleAuditTrail(executor),
+    today: todayInBolivia,
+  };
+}
+
+export function transferDeps(executor: DbExecutor): TransferDeps {
+  return {
+    transfers: drizzleTransferRepository(executor),
+    warehouses: drizzleWarehouseRepository(executor),
+    lots: drizzleLotRepository(executor),
+    stock: drizzleStockLedger(executor),
     audit: drizzleAuditTrail(executor),
     today: todayInBolivia,
   };

@@ -7,6 +7,7 @@ import { Quantity } from "@/shared/domain/quantity";
 import { normalizeForComparison } from "@/shared/domain/text";
 import { expiryStatus } from "../domain/stock";
 import type {
+  InTransitRow,
   KardexMovement,
   StockPresentation,
   StockReader,
@@ -60,6 +61,15 @@ export async function listTechnicianStock(
 ): Promise<TechnicianStockRow[]> {
   assertCan(actor, "inventory.view");
   return deps.reader.technicianStock();
+}
+
+/** What was shipped between warehouses and hasn't arrived yet (proposal, M8). */
+export async function listInTransit(
+  deps: Pick<StockQueryDeps, "reader">,
+  actor: Actor,
+): Promise<InTransitRow[]> {
+  assertCan(actor, "inventory.view");
+  return deps.reader.inTransit();
 }
 
 export type KardexView = {

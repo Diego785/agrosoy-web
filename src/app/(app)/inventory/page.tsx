@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { RequirePermission } from "@/modules/identity/presentation/require-permission";
 import {
+  InTransitStock,
   InventoryStartCard,
   StockTable,
   StockTableSkeleton,
@@ -23,6 +24,7 @@ export default function StockPage({ searchParams }: PageProps<"/inventory">) {
           <div className="flex flex-col gap-6">
             <InventoryStartCard />
             <StockTable searchParams={searchParams} />
+            <InTransitStock />
             <TechnicianStock />
           </div>
         </RequirePermission>

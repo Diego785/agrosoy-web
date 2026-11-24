@@ -3,7 +3,19 @@ import { presentations, products } from "@/modules/catalog/infrastructure/catalo
 import { users } from "@/modules/identity/infrastructure/auth.tables";
 import type { DbExecutor } from "@/shared/infrastructure/db/client";
 import type { StockReader } from "../application/inventory-ports";
-import { lots, stockMovements, technicianStock, warehouseStock, warehouses } from "./inventory.tables";
+import { alias } from "drizzle-orm/pg-core";
+import {
+  lots,
+  stockMovements,
+  technicianStock,
+  warehouseStock,
+  warehouses,
+  warehouseTransferLines,
+  warehouseTransfers,
+} from "./inventory.tables";
+
+const origin = alias(warehouses, "origin");
+const destination = alias(warehouses, "destination");
 
 function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (character) => `\\${character}`);
@@ -68,6 +80,28 @@ export function drizzleStockReader(executor: DbExecutor): StockReader {
         .innerJoin(products, eq(products.id, presentations.productId))
         .where(gt(technicianStock.quantity, "0"))
         .orderBy(asc(users.name), asc(products.comparisonName), asc(presentations.content), asc(lots.code));
+    },
+
+    async inTransit() {
+      return executor
+        .select({
+          transferId: warehouseTransfers.id,
+          shippedOn: warehouseTransfers.shippedOn,
+          from: { id: origin.id, name: origin.name },
+          to: { id: destination.id, name: destination.name },
+          presentation: presentationColumns,
+          lot: lotColumns,
+          quantity: warehouseTransferLines.quantity,
+        })
+        .from(warehouseTransferLines)
+        .innerJoin(warehouseTransfers, eq(warehouseTransfers.id, warehouseTransferLines.transferId))
+        .innerJoin(origin, eq(origin.id, warehouseTransfers.fromWarehouseId))
+        .innerJoin(destination, eq(destination.id, warehouseTransfers.toWarehouseId))
+        .innerJoin(lots, eq(lots.id, warehouseTransferLines.lotId))
+        .innerJoin(presentations, eq(presentations.id, lots.presentationId))
+        .innerJoin(products, eq(products.id, presentations.productId))
+        .where(eq(warehouseTransfers.status, "in_transit"))
+        .orderBy(asc(warehouseTransfers.shippedOn), asc(products.comparisonName), asc(lots.code));
     },
 
     async presentation(id) {

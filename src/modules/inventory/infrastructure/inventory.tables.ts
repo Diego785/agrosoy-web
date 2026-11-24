@@ -20,6 +20,7 @@ import { users } from "@/modules/identity/infrastructure/auth.tables";
 import { createdAt, id, timestamps } from "@/shared/infrastructure/db/columns";
 import { COUNT_STATUSES } from "../domain/count";
 import { STOCK_MOVEMENT_KINDS, STOCK_SOURCE_TYPES } from "../domain/stock";
+import { TRANSFER_STATUSES } from "../domain/transfer";
 import { WITHDRAWAL_DIRECTIONS, WITHDRAWAL_STATUSES } from "../domain/withdrawal";
 
 export const WAREHOUSE_NAME_KEY = "warehouses_comparison_name_key";
@@ -242,5 +243,64 @@ export const withdrawalLines = pgTable(
   (table) => [
     index().on(table.withdrawalId),
     check("withdrawal_lines_quantity_positive", sql`${table.quantity} > 0`),
+  ],
+);
+
+/** Product shipped from one warehouse to another, in transit until it is received (proposal, section 7). */
+export const warehouseTransfers = pgTable(
+  "warehouse_transfers",
+  {
+    id: id(),
+    status: text({ enum: TRANSFER_STATUSES }).notNull().default("in_transit"),
+    fromWarehouseId: uuid()
+      .notNull()
+      .references(() => warehouses.id),
+    toWarehouseId: uuid()
+      .notNull()
+      .references(() => warehouses.id),
+    shippedOn: date({ mode: "string" }).notNull(),
+    receivedOn: date({ mode: "string" }),
+    observations: text(),
+    /** What the destination said about what didn't arrive. */
+    receiptNote: text(),
+    shippedBy: text().notNull(),
+    receivedBy: text(),
+    receivedAt: timestamp({ withTimezone: true }),
+    voidReason: text(),
+    voidedBy: text(),
+    voidedAt: timestamp({ withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [
+    index().on(table.status),
+    check("warehouse_transfers_two_warehouses", sql`${table.fromWarehouseId} <> ${table.toWarehouseId}`),
+    check(
+      "warehouse_transfers_voided_have_reason",
+      sql`${table.status} <> 'voided' or ${table.voidReason} is not null`,
+    ),
+  ],
+);
+
+export const warehouseTransferLines = pgTable(
+  "warehouse_transfer_lines",
+  {
+    id: id(),
+    transferId: uuid()
+      .notNull()
+      .references(() => warehouseTransfers.id, { onDelete: "cascade" }),
+    lotId: uuid()
+      .notNull()
+      .references(() => lots.id),
+    quantity: numeric({ precision: 12, scale: 3 }).notNull(),
+    /** What arrived; null until it is received. */
+    receivedQuantity: numeric({ precision: 12, scale: 3 }),
+  },
+  (table) => [
+    index().on(table.transferId),
+    check("warehouse_transfer_lines_quantity_positive", sql`${table.quantity} > 0`),
+    check(
+      "warehouse_transfer_lines_received_range",
+      sql`${table.receivedQuantity} is null or (${table.receivedQuantity} >= 0 and ${table.receivedQuantity} <= ${table.quantity})`,
+    ),
   ],
 );

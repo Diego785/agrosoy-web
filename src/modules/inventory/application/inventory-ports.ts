@@ -9,6 +9,7 @@ import type {
   StockPosting,
   StockSource,
 } from "../domain/stock";
+import type { TransferStatus } from "../domain/transfer";
 import type { WarehouseRecord } from "../domain/warehouse";
 import type { WithdrawalDirection, WithdrawalStatus } from "../domain/withdrawal";
 
@@ -101,10 +102,23 @@ export type KardexMovement = {
   createdByName: string | null;
 };
 
+/** A lot shipped from one warehouse to another and not received yet. */
+export type InTransitRow = {
+  transferId: string;
+  shippedOn: string;
+  from: { id: string; name: string };
+  to: { id: string; name: string };
+  presentation: StockPresentation;
+  lot: StockLot;
+  quantity: string;
+};
+
 /** What the stock pages read. Only lots with something left are listed. */
 export interface StockReader {
   warehouseStock(filter: { warehouseId?: string; text?: string }): Promise<WarehouseStockRow[]>;
   technicianStock(): Promise<TechnicianStockRow[]>;
+  /** Lines of transfers still in transit, oldest first. */
+  inTransit(): Promise<InTransitRow[]>;
   presentation(id: string): Promise<StockPresentation | undefined>;
   /** Every movement of the presentation's lots in the warehouse, oldest first. */
   kardex(warehouseId: string, presentationId: string): Promise<KardexMovement[]>;
@@ -200,6 +214,59 @@ export interface WithdrawalRepository {
   /** Recorded → confirmed. INVALID_STATE when it isn't recorded any more. */
   markConfirmed(id: string, actorId: string): Promise<void>;
   /** Recorded or confirmed → voided. INVALID_STATE when it was voided already. */
+  markVoided(id: string, reason: string, actorId: string): Promise<void>;
+}
+
+/** A warehouse transfer, as its page shows it. */
+export type TransferView = {
+  id: string;
+  status: TransferStatus;
+  shippedOn: string;
+  receivedOn: string | null;
+  from: { id: string; name: string; keeperId: string | null };
+  to: { id: string; name: string; keeperId: string | null };
+  observations: string | null;
+  /** What the destination said about what didn't arrive. */
+  receiptNote: string | null;
+  shippedByName: string | null;
+  receivedByName: string | null;
+  voided: { at: Date; byName: string | null; reason: string } | null;
+  lines: {
+    id: string;
+    presentation: StockPresentation;
+    lot: StockLot;
+    quantity: string;
+    /** Null until it is received. */
+    received: string | null;
+  }[];
+};
+
+export type TransferListItem = Omit<TransferView, "lines" | "observations" | "receiptNote"> & {
+  lineCount: number;
+  /** Some line arrived short. */
+  hasDifferences: boolean;
+};
+
+export type TransferRecord = {
+  fromWarehouseId: string;
+  toWarehouseId: string;
+  shippedOn: string;
+  observations: string | null;
+  lines: { lotId: string; quantity: Quantity }[];
+};
+
+export interface TransferRepository {
+  insert(transfer: TransferRecord, shippedBy: string): Promise<{ id: string }>;
+  findById(id: string): Promise<TransferView | undefined>;
+  /** Newest first. */
+  list(filter: { status?: TransferStatus }): Promise<TransferListItem[]>;
+  /** In transit → received, with what arrived of each line. INVALID_STATE when it isn't in transit. */
+  markReceived(
+    id: string,
+    receipt: { receivedOn: string; note: string | null; received: ReadonlyMap<string, Quantity> },
+    actorId: string,
+  ): Promise<void>;
+  /** In transit → voided. INVALID_STATE when it isn't in transit. */
   markVoided(id: string, reason: string, actorId: string): Promise<void>;
 }
 

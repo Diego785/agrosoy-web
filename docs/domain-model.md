@@ -248,8 +248,10 @@ The **ledger** is an append-only table of entries:
   or expiring within 30, 60 or 90 days marked, and what each technician holds; each product opens
   its kardex in that warehouse, oldest to newest with the balance after each movement (shown newest
   first). Every role sees every warehouse (proposal, M1).
-- **Warehouse transfer:** the origin ships (`transfer_out`, product shows as in transit), the
-  destination receives (`transfer_in`) and reports differences. Unconfirmed after 3 days → alert.
+- **Warehouse transfer (D56):** the origin's keeper ships (`transfer_out`, product shows as in
+  transit), the destination's keeper receives what arrived of each line (`transfer_in`); what didn't
+  arrive stays as a difference with a note. In transit more than 3 days → flagged. Voided only while
+  in transit, back into the origin.
 - **Stock count (D53):** administration opens a count for a warehouse, one at a time; its keeper
   (or administration) enters each lot found without seeing the system quantity, and finishes it,
   which keeps what the system held right then. Administration approves the differences with a

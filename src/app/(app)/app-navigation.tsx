@@ -1,4 +1,5 @@
 import {
+  ArrowLeftRightIcon,
   BoxesIcon,
   Building2Icon,
   ClipboardCheckIcon,
@@ -53,6 +54,12 @@ const NAVIGATION: readonly { title?: string; items: readonly NavigationItem[] }[
         label: "Retiros",
         href: "/inventory/withdrawals",
         icon: PackageMinusIcon,
+        permission: "inventory.view",
+      },
+      {
+        label: "Traspasos",
+        href: "/inventory/transfers",
+        icon: ArrowLeftRightIcon,
         permission: "inventory.view",
       },
       { label: "Conteos", href: "/inventory/counts", icon: ClipboardCheckIcon, permission: "inventory.view" },

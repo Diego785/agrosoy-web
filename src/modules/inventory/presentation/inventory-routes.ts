@@ -30,3 +30,10 @@ export function newWithdrawalPath(direction: "out" | "back"): string {
 export function withdrawalPath(withdrawalId: string): string {
   return `${WITHDRAWALS_PATH}/${withdrawalId}`;
 }
+
+export const TRANSFERS_PATH = "/inventory/transfers";
+export const NEW_TRANSFER_PATH = "/inventory/transfers/new";
+
+export function transferPath(transferId: string): string {
+  return `${TRANSFERS_PATH}/${transferId}`;
+}

@@ -953,3 +953,19 @@ afterwards, and until then it shows "Por confirmar".
 **Why:** D44 left the details for week 4. Moving the stock when it is recorded, not when the keeper
 confirms, keeps the warehouse's figures true while the keeper is away selling, which is the reason
 withdrawals exist; the confirmation is the keeper's check, not the movement.
+
+## D56 · Warehouse transfers are shipped by the origin's keeper and received by the destination's
+
+**Decision:** Inventario → Traspasos ("Traspaso entre almacenes", never just "traspaso", which is the
+campaign transfer of D25): the origin's keeper, or administration, ships lots from what the origin
+holds; they leave its stock at once and show "En tránsito" (also on the stock page) until the
+destination's keeper, or administration, receives them, saying what arrived of each line and when.
+What arrived enters the destination's stock; what didn't stays recorded as a difference on the line,
+with the keeper's note, and the transfer shows "Con diferencias" for administration to review. One
+in transit more than 3 days shows how many. A transfer is voided only while in transit, and its
+product goes back to the origin.
+
+**Why:** the proposal's transfer (section 7): two steps, product in transit, differences recorded
+and reviewed, unconfirmed after 3 days flagged. Who ships and receives is each warehouse's keeper,
+as with counts and withdrawals (D53, D55), so no new permission was needed. Missing product is not
+put back anywhere: where it went is what administration reviews.
