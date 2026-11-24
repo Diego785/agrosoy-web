@@ -881,3 +881,14 @@ Usuarios → Permisos, not a change to the code.
 **Why:** go-live stock comes from a physical count (proposal, section 11), not from replaying old
 notes, and Agrosoil sets the day it starts counting. Old stock on the shelves often has no readable
 lot, and the proposal tracks stock per lot from the first day.
+
+## D52 · Stock counts in the presentation's sale unit
+
+**Decision:** stock is kept in the unit a note line counts: containers for a presentation sold by
+the container, liters or kilos for one sold by measure (D23). A note takes exactly its line's
+quantity, so 200 L of a 20 L Fulvin are 200, not 10. The stock pages say the unit ("200 litros",
+"12 envases") and the presentation's content ("Fulvin 40-22 · 20 L").
+
+**Why:** the price and the note line already count in the sale unit; keeping stock in another unit
+would turn every delivery into a conversion that rounds, and product sold by the liter can leave a
+container open.

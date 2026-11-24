@@ -134,3 +134,18 @@ export function stockReversalsOf(movements: readonly StockMovement[], date: stri
 export function movesStock(documentDate: string, startsOn: string | null): boolean {
   return startsOn !== null && documentDate >= startsOn;
 }
+
+/** Whole days from one ISO date to another; negative when `to` comes first. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
+
+/** How close a lot is to expiring: within 30, 60 or 90 days (proposal, section 8), or already expired. */
+export type ExpiryStatus = "expired" | "30" | "60" | "90";
+
+export function expiryStatus(expiresOn: string | null, today: string): ExpiryStatus | null {
+  if (!expiresOn) return null;
+  const days = daysBetween(today, expiresOn);
+  if (days < 0) return "expired";
+  return days <= 30 ? "30" : days <= 60 ? "60" : days <= 90 ? "90" : null;
+}

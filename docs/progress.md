@@ -35,7 +35,14 @@ up without re-reading the whole history.
 - **Week 4, step 2 (D51, D7 as built):** lots per presentation ("S/L" when unknown), the append-only
   kardex and its balances per warehouse and per technician, never below zero (`INSUFFICIENT_STOCK`),
   the "Inventario desde" setting, and a warehouse can't be deactivated while it holds stock.
-  Migration 0031. No screens yet: they come with step 3. Next: step 3, stock and kardex pages.
+  Migration 0031.
+- **Week 4, step 3 (D52):** Inventario → Stock: each warehouse's lots (search by product or code,
+  one warehouse, or only lots expired or expiring within 90 days), what each technician holds, and
+  the "Inventario desde" card; each product opens its kardex with the running balance. Stock counts
+  in the presentation's sale unit. Checked in the browser on `agrosoy_listas_revision` (migrated to
+  0031): a warehouse created, its repeated name rejected, the start day saved, test stock listed
+  with its expiry badge and kardex, and deactivating a warehouse with stock refused. The minimum
+  stock alert waits for step 9. Next: step 4, counts and opening stock.
 
 ## 2026-11-20 (branch `feature/week-3`)
 

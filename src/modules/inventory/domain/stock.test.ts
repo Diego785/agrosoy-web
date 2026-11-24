@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { Quantity } from "@/shared/domain/quantity";
 import {
+  daysBetween,
+  expiryStatus,
   isExpired,
   lotRecord,
   movesStock,
@@ -96,5 +98,19 @@ describe("stock movements (M8)", () => {
     expect(movesStock("2026-11-30", null)).toBe(false);
     expect(movesStock("2026-11-29", "2026-11-30")).toBe(false);
     expect(movesStock("2026-11-30", "2026-11-30")).toBe(true);
+  });
+});
+
+describe("expiry alerts (proposal, section 8)", () => {
+  it("counts whole days, and sorts each lot into 30, 60 or 90 days, or expired", () => {
+    expect(daysBetween("2026-11-24", "2027-02-22")).toBe(90);
+    expect(daysBetween("2026-11-24", "2026-11-23")).toBe(-1);
+    expect(expiryStatus("2026-11-23", "2026-11-24")).toBe("expired");
+    expect(expiryStatus("2026-11-24", "2026-11-24")).toBe("30");
+    expect(expiryStatus("2026-12-24", "2026-11-24")).toBe("30");
+    expect(expiryStatus("2027-01-23", "2026-11-24")).toBe("60");
+    expect(expiryStatus("2027-02-22", "2026-11-24")).toBe("90");
+    expect(expiryStatus("2027-02-23", "2026-11-24")).toBeNull();
+    expect(expiryStatus(null, "2026-11-24")).toBeNull();
   });
 });

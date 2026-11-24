@@ -1,5 +1,6 @@
+import type { ContentUnit, SaleUnit } from "@/modules/catalog/domain/product";
 import type { Quantity } from "@/shared/domain/quantity";
-import type { LotRecord, StockMovement, StockPosting, StockSource } from "../domain/stock";
+import type { LotRecord, StockMovement, StockMovementKind, StockPosting, StockSource } from "../domain/stock";
 import type { WarehouseRecord } from "../domain/warehouse";
 
 export type Warehouse = {
@@ -44,6 +45,56 @@ export interface StockLedger {
   /** What a warehouse holds of a lot now. */
   warehouseQuantity(warehouseId: string, lotId: string): Promise<Quantity>;
   warehouseHasStock(warehouseId: string): Promise<boolean>;
+}
+
+/** A presentation as stock pages name it: "001 · Fulvin 40-22 · 20 L", counted in its sale unit (D52). */
+export type StockPresentation = {
+  id: string;
+  code: string;
+  productName: string;
+  content: string;
+  unit: ContentUnit;
+  saleUnit: SaleUnit;
+};
+
+export type StockLot = { id: string; code: string; expiresOn: string | null };
+
+/** What a warehouse holds of a lot. */
+export type WarehouseStockRow = {
+  warehouse: { id: string; name: string };
+  presentation: StockPresentation;
+  lot: StockLot;
+  quantity: string;
+};
+
+/** What a technician holds of a lot after a withdrawal (D44). */
+export type TechnicianStockRow = {
+  technician: { id: string; name: string };
+  presentation: StockPresentation;
+  lot: StockLot;
+  quantity: string;
+};
+
+/** A line of a kardex, as its page shows it. */
+export type KardexMovement = {
+  id: string;
+  date: string;
+  kind: StockMovementKind;
+  lot: { id: string; code: string };
+  quantity: string;
+  source: StockSource;
+  /** Set on the movements a void wrote. */
+  isReversal: boolean;
+  createdByName: string | null;
+};
+
+/** What the stock pages read. Only lots with something left are listed. */
+export interface StockReader {
+  warehouseStock(filter: { warehouseId?: string; text?: string }): Promise<WarehouseStockRow[]>;
+  technicianStock(): Promise<TechnicianStockRow[]>;
+  presentation(id: string): Promise<StockPresentation | undefined>;
+  /** Every movement of the presentation's lots in the warehouse, oldest first. */
+  kardex(warehouseId: string, presentationId: string): Promise<KardexMovement[]>;
 }
 
 /** A person who can keep a warehouse: keepers, and technicians, since a keeper often also sells. */

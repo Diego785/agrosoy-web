@@ -238,6 +238,12 @@ The **ledger** is an append-only table of entries:
   once (D7).
 - **"Inventario desde" (D51):** nothing moves stock before the day administration sets; notes dated
   before it never do.
+- **Units (D52):** stock counts in the presentation's sale unit, as note lines do: containers, or
+  liters or kilos when it is sold by measure.
+- **Stock pages:** Inventario → Stock lists what each warehouse holds, lot by lot, with lots expired
+  or expiring within 30, 60 or 90 days marked, and what each technician holds; each product opens
+  its kardex in that warehouse, oldest to newest with the balance after each movement (shown newest
+  first). Every role sees every warehouse (proposal, M1).
 - **Warehouse transfer:** the origin ships (`transfer_out`, product shows as in transit), the
   destination receives (`transfer_in`) and reports differences. Unconfirmed after 3 days → alert.
 - **Stock count:** administration opens a count; the keeper enters what is physically there
