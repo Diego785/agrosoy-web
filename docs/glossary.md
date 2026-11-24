@@ -94,8 +94,10 @@ tables and docs, and the Spanish column in the user interface.
 | Traspaso entre almacenes | `warehouse_transfer`                              | Two steps: shipped by origin, received by destination.                             |
 | En tránsito              | `in_transit`                                      | Shipped but not yet received.                                                      |
 | Conteo físico            | `stock_count`                                     | Blind count; differences become an approved adjustment.                            |
-| Ajuste                   | `stock_adjustment`                                | The only manual stock change, approved with a reason.                              |
-| Proveedor / compra       | `supplier` / `purchase`                           | A purchase receives stock into the central warehouse.                              |
+| Ajuste                   | `count_adjustment`                                | The only manual stock change: an approved count's difference (D53).                |
+| Stock mínimo             | `stock_minimum`                                   | Optional, per warehouse and presentation; shown on Stock and Inicio (D58).         |
+| Proveedor / compra       | `supplier` / `purchase`                           | A purchase receives stock into the warehouse it names (D57).                       |
+| Pendientes               | `InventoryTasks` (home page)                      | What waits for each person: transfers, withdrawals, counts, lots, minimums (D58).  |
 
 ## Travel allowances
 

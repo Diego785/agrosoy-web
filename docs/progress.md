@@ -91,6 +91,12 @@ up without re-reading the whole history.
   Checked in the browser on `agrosoy_listas_revision`: a minimum of 20 for 4-Energy in San Pedro
   (which holds 15) showed "Bajo el mínimo" on the warehouse, on Stock and in Inicio, next to
   "2 lotes vencen en 30 días o menos".
+- **Week 4, step 10 (closing):** glossary updated (minimum stock, Pendientes, purchases into the
+  warehouse they name, `count_adjustment`). Migrations 0030–0037 rehearsed on a clone of staging's
+  copy (`agrosoy_s4_rehearsal`, from `agrosoy_staging_copia` at 0029): all applied, the 15 new
+  tables there, the append-only trigger on `stock_movements`, and the 74 notes, 116 lines and 120
+  ledger entries unchanged (notes keep no warehouse, so nothing old moves stock). Waiting for the
+  developer's approval to merge `feature/week-4` into `main` and deploy.
 
 ## 2026-11-20 (branch `feature/week-3`)
 
