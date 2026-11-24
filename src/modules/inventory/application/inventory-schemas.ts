@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { WITHDRAWAL_DIRECTIONS } from "../domain/withdrawal";
 
 // Shared by the inventory forms and the use cases; the messages are shown next to the fields.
 
@@ -52,3 +53,24 @@ export const countReasonSchema = z.object({
 });
 
 export type CountReasonInput = z.input<typeof countReasonSchema>;
+
+/** Product a technician takes out, or brings back, lot by lot (D44). */
+export const withdrawalSchema = z.object({
+  direction: z.enum(WITHDRAWAL_DIRECTIONS),
+  warehouseId: z.uuid({ error: "Elige el almacén." }),
+  /** Ignored for a technician recording their own: it is always them. */
+  technicianId: z.union([z.literal(""), z.uuid()]).optional(),
+  withdrawalDate: isoDate,
+  observations: z.string().trim().max(300, { error: "Admite hasta 300 caracteres." }).optional(),
+  lines: z
+    .array(
+      z.object({
+        presentationId: z.uuid({ error: "Elige el producto." }),
+        lotId: z.uuid({ error: "Elige el lote." }),
+        quantity: quantityText("Escribe la cantidad, por ejemplo 24 o 12.5."),
+      }),
+    )
+    .min(1, { error: "Agrega al menos un producto." }),
+});
+
+export type WithdrawalInput = z.input<typeof withdrawalSchema>;

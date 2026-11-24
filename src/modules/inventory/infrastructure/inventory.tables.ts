@@ -20,6 +20,7 @@ import { users } from "@/modules/identity/infrastructure/auth.tables";
 import { createdAt, id, timestamps } from "@/shared/infrastructure/db/columns";
 import { COUNT_STATUSES } from "../domain/count";
 import { STOCK_MOVEMENT_KINDS, STOCK_SOURCE_TYPES } from "../domain/stock";
+import { WITHDRAWAL_DIRECTIONS, WITHDRAWAL_STATUSES } from "../domain/withdrawal";
 
 export const WAREHOUSE_NAME_KEY = "warehouses_comparison_name_key";
 export const LOT_CODE_KEY = "lots_presentation_code_key";
@@ -191,5 +192,55 @@ export const stockCountLines = pgTable(
   (table) => [
     uniqueIndex("stock_count_lines_count_lot_key").on(table.countId, table.lotId),
     check("stock_count_lines_counted_not_negative", sql`${table.countedQuantity} >= 0`),
+  ],
+);
+
+/** Product a technician takes out without a note, or brings back unsold (D44). */
+export const withdrawals = pgTable(
+  "withdrawals",
+  {
+    id: id(),
+    direction: text({ enum: WITHDRAWAL_DIRECTIONS }).notNull(),
+    status: text({ enum: WITHDRAWAL_STATUSES }).notNull().default("recorded"),
+    withdrawalDate: date({ mode: "string" }).notNull(),
+    warehouseId: uuid()
+      .notNull()
+      .references(() => warehouses.id),
+    technicianId: uuid()
+      .notNull()
+      .references(() => users.id),
+    observations: text(),
+    recordedBy: text().notNull(),
+    confirmedBy: text(),
+    confirmedAt: timestamp({ withTimezone: true }),
+    voidReason: text(),
+    voidedBy: text(),
+    voidedAt: timestamp({ withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [
+    index().on(table.status),
+    check(
+      "withdrawals_voided_have_reason",
+      sql`${table.status} <> 'voided' or ${table.voidReason} is not null`,
+    ),
+  ],
+);
+
+export const withdrawalLines = pgTable(
+  "withdrawal_lines",
+  {
+    id: id(),
+    withdrawalId: uuid()
+      .notNull()
+      .references(() => withdrawals.id, { onDelete: "cascade" }),
+    lotId: uuid()
+      .notNull()
+      .references(() => lots.id),
+    quantity: numeric({ precision: 12, scale: 3 }).notNull(),
+  },
+  (table) => [
+    index().on(table.withdrawalId),
+    check("withdrawal_lines_quantity_positive", sql`${table.quantity} > 0`),
   ],
 );

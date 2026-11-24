@@ -10,6 +10,7 @@ import type {
   StockSource,
 } from "../domain/stock";
 import type { WarehouseRecord } from "../domain/warehouse";
+import type { WithdrawalDirection, WithdrawalStatus } from "../domain/withdrawal";
 
 export type Warehouse = {
   id: string;
@@ -162,6 +163,44 @@ export interface CountRepository {
     to: CountStatus,
     change: { actorId: string; reason?: string; isOpening?: boolean },
   ): Promise<void>;
+}
+
+/** A withdrawal (D44), as its page shows it. */
+export type WithdrawalView = {
+  id: string;
+  direction: WithdrawalDirection;
+  status: WithdrawalStatus;
+  withdrawalDate: string;
+  warehouse: { id: string; name: string; keeperId: string | null };
+  technician: { id: string; name: string };
+  observations: string | null;
+  recordedBy: string;
+  recordedByName: string | null;
+  confirmed: { at: Date; byName: string | null } | null;
+  voided: { at: Date; byName: string | null; reason: string } | null;
+  lines: { id: string; presentation: StockPresentation; lot: StockLot; quantity: string }[];
+};
+
+export type WithdrawalListItem = Omit<WithdrawalView, "lines" | "observations"> & { lineCount: number };
+
+export type WithdrawalRecord = {
+  direction: WithdrawalDirection;
+  warehouseId: string;
+  technicianId: string;
+  withdrawalDate: string;
+  observations: string | null;
+  lines: { lotId: string; quantity: Quantity }[];
+};
+
+export interface WithdrawalRepository {
+  insert(withdrawal: WithdrawalRecord, recordedBy: string): Promise<{ id: string }>;
+  findById(id: string): Promise<WithdrawalView | undefined>;
+  /** Newest first; unconfirmed ones first when asked for them alone. */
+  list(filter: { status?: WithdrawalStatus }): Promise<WithdrawalListItem[]>;
+  /** Recorded → confirmed. INVALID_STATE when it isn't recorded any more. */
+  markConfirmed(id: string, actorId: string): Promise<void>;
+  /** Recorded or confirmed → voided. INVALID_STATE when it was voided already. */
+  markVoided(id: string, reason: string, actorId: string): Promise<void>;
 }
 
 /** A person who can keep a warehouse: keepers, and technicians, since a keeper often also sells. */

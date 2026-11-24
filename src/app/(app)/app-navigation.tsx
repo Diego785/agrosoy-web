@@ -7,6 +7,7 @@ import {
   HistoryIcon,
   LayoutDashboardIcon,
   PackageIcon,
+  PackageMinusIcon,
   ReceiptTextIcon,
   SproutIcon,
   TagsIcon,
@@ -48,6 +49,12 @@ const NAVIGATION: readonly { title?: string; items: readonly NavigationItem[] }[
     title: "Inventario",
     items: [
       { label: "Stock", href: "/inventory", icon: BoxesIcon, permission: "inventory.view" },
+      {
+        label: "Retiros",
+        href: "/inventory/withdrawals",
+        icon: PackageMinusIcon,
+        permission: "inventory.view",
+      },
       { label: "Conteos", href: "/inventory/counts", icon: ClipboardCheckIcon, permission: "inventory.view" },
       { label: "Almacenes", href: "/warehouses", icon: WarehouseIcon, permission: "inventory.view" },
     ],

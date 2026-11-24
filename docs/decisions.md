@@ -724,8 +724,8 @@ without a technician would be missing from the per-technician report (M11).
 
 ## D44 · Product taken from a warehouse stays with the technician until a note covers it
 
-**Status:** agreed in principle on 7 November 2026. The details are settled when week 4 is planned,
-after Agrosoil's manager says whether technicians other than the keeper may take product.
+**Status:** agreed in principle on 7 November 2026; built in week 4 as D55. Whether technicians other
+than the keeper may take product is the `inventory.withdraw` permission (D50).
 
 **Decision:** whoever physically takes product out of a warehouse records a **withdrawal**
 (warehouse, presentation, lot, quantity, who takes it, date): the technician, or the keeper for
@@ -932,3 +932,24 @@ same transaction. Voiding gives it back, dated the day of the void.
 **Why:** the proposal's notes take stock on confirmation from a warehouse and lot (M5, section 7),
 and D44 lets a technician sell what they took out. Checking before writing gives a message staff can
 act on; the database check (D7) still decides when two notes race for the same last units.
+
+## D55 · Withdrawals as built: stock moves at once, the keeper confirms after
+
+**Decision:** Inventario → Retiros records product a technician takes out of a warehouse without a
+note, and what they bring back unsold ("Devolver al almacén"): warehouse, technician, date and lines
+(product, lot, quantity). The stock moves at once, from the warehouse to the technician or back, so
+neither can hand over more than they hold; the warehouse's keeper (or administration) confirms it
+afterwards, and until then it shows "Por confirmar".
+
+- A technician records their own withdrawals; keepers and administration record them for any
+  technician or keeper. Whether technicians may take product at all is the `inventory.withdraw`
+  permission (D50), set by the manager's answer.
+- What a technician holds shows on the stock page ("En manos de técnicos"), and a delivery note can
+  take from it (D54).
+- A mistake is voided with a reason, putting the stock back: by whoever recorded it or the keeper
+  while it is unconfirmed, by administration at any time. It can't be voided once the technician has
+  sold that product.
+
+**Why:** D44 left the details for week 4. Moving the stock when it is recorded, not when the keeper
+confirms, keeps the warehouse's figures true while the keeper is away selling, which is the reason
+withdrawals exist; the confirmation is the keeper's check, not the movement.

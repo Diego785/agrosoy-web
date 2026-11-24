@@ -62,7 +62,14 @@ up without re-reading the whole history.
   `agrosoy_listas_revision`: a note from Cuatro Cañadas with lot PRUEBA-1 confirmed (20 → 15, its
   kardex line links to the note), and a return of 2 from it and 3 from an old note without lot went
   back (PRUEBA-1 17, S/L 3). Found and fixed there: the lot select is controlled, so the suggested lot
-  sticks; the keeper is suggested when the warehouse comes preselected. Next: step 6, withdrawals.
+  sticks; the keeper is suggested when the warehouse comes preselected.
+- **Week 4, step 6 (D55, D44 settled):** Inventario → Retiros: "Registrar retiro" and "Devolver al
+  almacén" (warehouse, technician, date, product, lot, quantity), stock moved at once, confirmed by
+  the warehouse's keeper, voided with a reason. A technician records their own; keepers and
+  administration for anyone. The kardex now links counts and withdrawals too. Migration 0034.
+  Checked in the browser on `agrosoy_listas_revision`: Favio took 3 of lot N-77 out of Cuatro
+  Cañadas (its lot picked by the form), the withdrawal confirmed, the warehouse went 10 → 7 and the
+  stock page showed the 3 under "En manos de técnicos". Next: step 7, warehouse transfers.
 
 ## 2026-11-20 (branch `feature/week-3`)
 

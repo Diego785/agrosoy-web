@@ -19,3 +19,14 @@ export const NEW_COUNT_PATH = "/inventory/counts/new";
 export function countPath(countId: string): string {
   return `${COUNTS_PATH}/${countId}`;
 }
+
+export const WITHDRAWALS_PATH = "/inventory/withdrawals";
+
+/** The withdrawal form: product going out to a technician, or coming back. */
+export function newWithdrawalPath(direction: "out" | "back"): string {
+  return `${WITHDRAWALS_PATH}/new?direction=${direction}`;
+}
+
+export function withdrawalPath(withdrawalId: string): string {
+  return `${WITHDRAWALS_PATH}/${withdrawalId}`;
+}

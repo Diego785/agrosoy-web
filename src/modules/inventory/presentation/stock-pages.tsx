@@ -36,7 +36,7 @@ import { listWarehouses } from "../application/warehouse-use-cases";
 import { expiryStatus } from "../domain/stock";
 import { inventorySettingsDeps, stockQueryDeps, warehouseDeps } from "./inventory-deps";
 import { InventoryStartForm } from "./inventory-start-form";
-import { STOCK_PATH, kardexPath } from "./inventory-routes";
+import { STOCK_PATH, countPath, kardexPath, withdrawalPath } from "./inventory-routes";
 import {
   EXPIRY_LABELS,
   MOVEMENT_KIND_LABELS,
@@ -286,17 +286,23 @@ export function StockTableSkeleton() {
   );
 }
 
-/** The document behind a movement: a link to it where it has a page. */
+/** The document behind a movement: a link to its page. */
 function MovementDocument({ movement }: { movement: KardexMovement }) {
   const label = `${MOVEMENT_KIND_LABELS[movement.kind]}${movement.isReversal ? " (anulación)" : ""}`;
-  if (movement.source.type === "delivery_note") {
-    return (
-      <Link href={notePath(movement.source.id)} className="font-medium hover:text-primary hover:underline">
-        {label}
-      </Link>
-    );
-  }
-  return <span className="font-medium">{label}</span>;
+  const href =
+    movement.source.type === "delivery_note"
+      ? notePath(movement.source.id)
+      : movement.source.type === "stock_count"
+        ? countPath(movement.source.id)
+        : movement.source.type === "withdrawal"
+          ? withdrawalPath(movement.source.id)
+          : null;
+  if (!href) return <span className="font-medium">{label}</span>;
+  return (
+    <Link href={href} className="font-medium hover:text-primary hover:underline">
+      {label}
+    </Link>
+  );
 }
 
 export async function KardexTable({ searchParams }: { searchParams: SearchParams }) {

@@ -256,9 +256,10 @@ The **ledger** is an append-only table of entries:
   reason (movements dated the day of the count: `opening` on the warehouse's first approved count,
   `count_adjustment` after), sends it back to be counted again, or cancels it. A lot held but not
   counted is a shortage.
-- **Withdrawal (D44, settled in week 4):** whoever takes product out of a warehouse records it; the
-  product is held by the technician until delivery notes cover it or it comes back, and the keeper
-  confirms each withdrawal from their warehouse.
+- **Withdrawal (D44, D55):** whoever takes product out of a warehouse records it (a technician their
+  own; keepers and administration for anyone); the stock moves at once to the technician, who holds
+  it until delivery notes cover it (D54) or it comes back with a withdrawal return. The warehouse's
+  keeper confirms each one afterwards; a mistake is voided with a reason.
 - Every stock change comes from a document: note, purchase, transfer, withdrawal or approved
   adjustment.
 - Agrosoil uses one paper "traspaso" form for both moves; in the system a **warehouse transfer**

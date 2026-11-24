@@ -7,10 +7,12 @@ import type { CountDeps } from "../application/count-use-cases";
 import type { InventorySettingsDeps } from "../application/inventory-settings";
 import type { StockQueryDeps } from "../application/stock-queries";
 import type { WarehouseDeps } from "../application/warehouse-use-cases";
+import type { WithdrawalDeps } from "../application/withdrawal-use-cases";
 import { drizzleCountRepository } from "../infrastructure/drizzle-count-repository";
 import { drizzleLotRepository, drizzleStockLedger } from "../infrastructure/drizzle-stock-ledger";
 import { drizzleStockReader } from "../infrastructure/drizzle-stock-reader";
 import { drizzleWarehouseRepository } from "../infrastructure/drizzle-warehouse-repository";
+import { drizzleWithdrawalRepository } from "../infrastructure/drizzle-withdrawal-repository";
 import { inventoryLookups } from "../infrastructure/inventory-lookups";
 
 /** Composition root of the module: the use cases' ports bound to Postgres. */
@@ -43,5 +45,17 @@ export function countDeps(executor: DbExecutor): CountDeps {
     stock: drizzleStockLedger(executor),
     lookups: inventoryLookups(executor),
     audit: drizzleAuditTrail(executor),
+  };
+}
+
+export function withdrawalDeps(executor: DbExecutor): WithdrawalDeps {
+  return {
+    withdrawals: drizzleWithdrawalRepository(executor),
+    warehouses: drizzleWarehouseRepository(executor),
+    lots: drizzleLotRepository(executor),
+    stock: drizzleStockLedger(executor),
+    lookups: inventoryLookups(executor),
+    audit: drizzleAuditTrail(executor),
+    today: todayInBolivia,
   };
 }
