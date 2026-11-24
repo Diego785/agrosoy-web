@@ -8,6 +8,7 @@ import { todayInBolivia } from "@/shared/presentation/business-date";
 import type { NoteLifecycleDeps } from "../application/note-lifecycle";
 import type { NoteDeps } from "../application/note-use-cases";
 import { drizzleNoteRepository } from "../infrastructure/drizzle-note-repository";
+import { inventoryNoteStock } from "../infrastructure/inventory-note-stock";
 import { noteLookups } from "../infrastructure/note-lookups";
 
 /** Composition root of the module: the use cases' ports bound to Postgres. */
@@ -19,6 +20,7 @@ export function noteDeps(executor: DbExecutor): NoteDeps & NoteLifecycleDeps {
     ledger: drizzleLedgerRepository(executor),
     payments: drizzlePaymentRepository(executor),
     receipts: drizzleDocumentCounter(executor, "receipt"),
+    stock: inventoryNoteStock(executor),
     audit: drizzleAuditTrail(executor),
     today: () => todayInBolivia(),
   };

@@ -416,6 +416,11 @@ export async function NoteDetail({ params }: { params: Promise<{ id: string }> }
           <dl className="grid gap-x-6 gap-y-4 text-sm sm:grid-cols-3">
             <Item label="Propiedad">{note.property?.name}</Item>
             <Item label="Técnico de venta">{note.technician?.name}</Item>
+            {(note.warehouse || note.fromTechnician) && (
+              <Item label={note.type === "return" ? "Vuelve a" : "Sale de"}>
+                {note.fromTechnician ? "Lo que retiró el técnico" : note.warehouse?.name}
+              </Item>
+            )}
             {isDelivery && <Item label="Pago">{paymentLabel(note.paymentTerms)}</Item>}
             <Item label="Tipo de cambio">
               {note.exchangeRate ? (
@@ -482,6 +487,12 @@ export async function NoteDetail({ params }: { params: Promise<{ id: string }> }
                     {lineSource(line) && (
                       <span className="block text-xs text-muted-foreground">
                         De la boleta {lineSource(line)}
+                      </span>
+                    )}
+                    {line.lot && (
+                      <span className="block text-xs text-muted-foreground tabular-nums">
+                        Lote {line.lot.code}
+                        {line.lot.expiresOn && ` · vence ${formatDate(line.lot.expiresOn)}`}
                       </span>
                     )}
                   </TableCell>
@@ -715,12 +726,15 @@ export async function EditNote({ params }: { params: Promise<{ id: string }> }) 
           carrierDocumentId: note.carrier.documentId ?? "",
           observations: note.observations ?? "",
           taxInvoiceNumber: note.taxInvoiceNumber ?? "",
+          warehouseId: note.warehouse?.id ?? "",
+          fromTechnician: note.fromTechnician,
           lines: note.lines.map((line) => ({
             presentationId: line.presentationId,
             quantity: trimDecimalZeros(line.quantity),
             // A free line's price is its commercial value (D41); an empty one stays empty.
             unitPrice: line.freeOfCharge && Number(line.unitPrice) === 0 ? "" : line.unitPrice,
             freeOfCharge: line.freeOfCharge ?? "",
+            lotId: line.lot?.id ?? "",
           })),
         },
       }}

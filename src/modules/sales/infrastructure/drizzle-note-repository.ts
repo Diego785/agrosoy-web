@@ -19,6 +19,7 @@ import { campaigns } from "@/modules/campaigns/infrastructure/campaigns.table";
 import { presentations, products } from "@/modules/catalog/infrastructure/catalog.tables";
 import { customerProperties, customers } from "@/modules/customers/infrastructure/customers.tables";
 import { users } from "@/modules/identity/infrastructure/auth.tables";
+import { lots, warehouses } from "@/modules/inventory/infrastructure/inventory.tables";
 import { DomainError } from "@/shared/domain/domain-error";
 import { Money } from "@/shared/domain/money";
 import { Quantity } from "@/shared/domain/quantity";
@@ -58,6 +59,7 @@ export function drizzleNoteRepository(executor: DbExecutor): NoteRepository {
         unitPrice: line.unitPrice.toDecimalString(),
         freeOfCharge: line.freeOfCharge,
         total: lineTotal(line).toDecimalString(),
+        lotId: line.lotId,
       })),
     );
   }
@@ -114,6 +116,7 @@ export function drizzleNoteRepository(executor: DbExecutor): NoteRepository {
             position: handedOverBy.position,
             documentId: handedOverBy.documentId,
           },
+          warehouseName: warehouses.name,
         })
         .from(deliveryNotes)
         .innerJoin(customers, eq(customers.id, deliveryNotes.customerId))
@@ -123,6 +126,7 @@ export function drizzleNoteRepository(executor: DbExecutor): NoteRepository {
         .leftJoin(confirmer, sql`${confirmer.id}::text = ${deliveryNotes.confirmedBy}`)
         .leftJoin(voider, sql`${voider.id}::text = ${deliveryNotes.voidedBy}`)
         .leftJoin(handedOverBy, eq(handedOverBy.id, deliveryNotes.handedOverById))
+        .leftJoin(warehouses, eq(warehouses.id, deliveryNotes.warehouseId))
         .where(eq(deliveryNotes.id, id));
       if (!row) return undefined;
 
@@ -139,11 +143,15 @@ export function drizzleNoteRepository(executor: DbExecutor): NoteRepository {
           freeOfCharge: deliveryNoteLines.freeOfCharge,
           total: deliveryNoteLines.total,
           sourceNoteId: sourceLine.noteId,
+          lotId: lots.id,
+          lotCode: lots.code,
+          lotExpiresOn: lots.expiresOn,
         })
         .from(deliveryNoteLines)
         .innerJoin(presentations, eq(presentations.id, deliveryNoteLines.presentationId))
         .innerJoin(products, eq(products.id, presentations.productId))
         .leftJoin(sourceLine, eq(sourceLine.id, deliveryNoteLines.originalLineId))
+        .leftJoin(lots, eq(lots.id, deliveryNoteLines.lotId))
         .where(eq(deliveryNoteLines.noteId, id))
         .orderBy(asc(deliveryNoteLines.position));
 
@@ -199,7 +207,13 @@ export function drizzleNoteRepository(executor: DbExecutor): NoteRepository {
         },
         observations: note.observations,
         taxInvoiceNumber: note.taxInvoiceNumber,
-        lines,
+        warehouse:
+          note.warehouseId && row.warehouseName ? { id: note.warehouseId, name: row.warehouseName } : null,
+        fromTechnician: note.fromTechnician,
+        lines: lines.map(({ lotId, lotCode, lotExpiresOn, ...line }) => ({
+          ...line,
+          lot: lotId && lotCode ? { id: lotId, code: lotCode, expiresOn: lotExpiresOn } : null,
+        })),
         createdAt: note.createdAt,
         confirmed: note.confirmedAt ? { at: note.confirmedAt, byName: row.confirmerName } : null,
         voided:
@@ -264,6 +278,7 @@ export function drizzleNoteRepository(executor: DbExecutor): NoteRepository {
           quantity: deliveryNoteLines.quantity,
           unitPrice: deliveryNoteLines.unitPrice,
           freeOfCharge: deliveryNoteLines.freeOfCharge,
+          lotId: deliveryNoteLines.lotId,
           settled: sql<string>`coalesce(${settled.quantity}, 0)::numeric(12,3)::text`,
           source: {
             id: deliveryNotes.id,
@@ -356,6 +371,8 @@ export function drizzleNoteRepository(executor: DbExecutor): NoteRepository {
             carrierVehicle: note.carrier.vehicle,
             carrierDocumentId: note.carrier.documentId,
             observations: note.observations,
+            warehouseId: note.warehouseId,
+            fromTechnician: note.fromTechnician,
             createdBy: actorId,
             confirmedAt: new Date(),
             confirmedBy: actorId,
@@ -373,6 +390,7 @@ export function drizzleNoteRepository(executor: DbExecutor): NoteRepository {
           freeOfCharge: line.freeOfCharge,
           total: line.total.toDecimalString(),
           originalLineId: line.originalLineId,
+          lotId: line.lotId,
         })),
       );
       return row;
@@ -571,5 +589,7 @@ function headerRow(note: DraftNote) {
     carrierDocumentId: note.carrier.documentId,
     observations: note.observations,
     taxInvoiceNumber: note.taxInvoiceNumber,
+    warehouseId: note.warehouseId,
+    fromTechnician: note.fromTechnician,
   };
 }

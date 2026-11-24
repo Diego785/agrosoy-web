@@ -17,6 +17,7 @@ import { campaigns } from "@/modules/campaigns/infrastructure/campaigns.table";
 import { presentations } from "@/modules/catalog/infrastructure/catalog.tables";
 import { customerProperties, customers } from "@/modules/customers/infrastructure/customers.tables";
 import { users } from "@/modules/identity/infrastructure/auth.tables";
+import { lots, warehouses } from "@/modules/inventory/infrastructure/inventory.tables";
 import { id, timestamps } from "@/shared/infrastructure/db/columns";
 
 /** A number belongs to one standing note; a voided note's printed number can be typed again (D28). */
@@ -66,6 +67,10 @@ export const deliveryNotes = pgTable(
     carrierDocumentId: text(),
     observations: text(),
     taxInvoiceNumber: text(),
+    /** Where the product comes from, or a return goes back to (D54). */
+    warehouseId: uuid().references(() => warehouses.id),
+    /** The product comes from what the note's technician took out with a withdrawal (D44). */
+    fromTechnician: boolean().notNull().default(false),
     createdBy: text().notNull(),
     confirmedAt: timestamp({ withTimezone: true }),
     confirmedBy: text(),
@@ -116,6 +121,8 @@ export const deliveryNoteLines = pgTable(
      * of the customer in the campaign (D25); its note is where the product came from.
      */
     originalLineId: uuid().references((): AnyPgColumn => deliveryNoteLines.id),
+    /** The lot it takes or gives back once inventory runs (D54). */
+    lotId: uuid().references(() => lots.id),
   },
   (table) => [index().on(table.noteId), index().on(table.originalLineId)],
 );

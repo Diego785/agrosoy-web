@@ -89,6 +89,7 @@ tables and docs, and the Spanish column in the user interface.
 | Lote / vencimiento       | `lot` / `expires_on`                              | Tracked per warehouse.                                                             |
 | S/L (sin lote)           | `NO_LOT_CODE`                                     | The lot of stock whose code nobody knows (D51).                                    |
 | Inventario desde         | `inventory.startsOn`                              | The day inventory starts; earlier notes never move stock (D51).                    |
+| Sale de / Vuelve a       | `delivery_note.warehouse` / `from_technician`     | Where a note's product comes from, or a return goes back to (D54).                 |
 | Kardex                   | `stock_movement`                                  | Every stock change, with document, user and date.                                  |
 | Traspaso entre almacenes | `warehouse_transfer`                              | Two steps: shipped by origin, received by destination.                             |
 | En tránsito              | `in_transit`                                      | Shipped but not yet received.                                                      |

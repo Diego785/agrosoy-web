@@ -14,7 +14,8 @@ import { DomainError } from "@/shared/domain/domain-error";
 import { ExchangeRate } from "@/shared/domain/exchange-rate";
 import { Money } from "@/shared/domain/money";
 import { optionalText } from "@/shared/domain/text";
-import type { NoteLookups, NoteRepository, NoteView } from "./note-ports";
+import type { NoteLookups, NoteRepository, NoteStock, NoteView } from "./note-ports";
+import { deliveryStock } from "./note-stock";
 import { confirmNoteSchema, nextNoteNumberSchema, voidNoteSchema } from "./note-schemas";
 
 export type NoteLifecycleDeps = {
@@ -25,6 +26,8 @@ export type NoteLifecycleDeps = {
   /** Cash notes are confirmed together with their payment (collections). */
   payments: PaymentRepository;
   receipts: DocumentCounter;
+  /** Where deliveries take stock from and returns bring it back to, once inventory runs (D54). */
+  stock: NoteStock;
   audit: AuditTrail;
   /** Today's business date in Bolivia; voids are dated the day they happen. */
   today: () => string;
@@ -33,7 +36,8 @@ export type NoteLifecycleDeps = {
 /**
  * Confirming gives the note its number and charges the customer's debt in the note's campaign, in
  * the caller's transaction (principle 3). A cash note also records its payment, which settles the
- * debit at once. Stock is taken here once inventory exists (D18).
+ * debit at once. Once inventory runs it takes each line's lot from its warehouse, or from what its
+ * technician holds (D18, D54).
  */
 export async function confirmNote(
   deps: Omit<NoteLifecycleDeps, "today">,
@@ -74,9 +78,11 @@ export async function confirmNote(
   if (paperNumber && (await deps.notes.numberTaken(paperNumber))) {
     throw new DomainError("DUPLICATE", { field: "paperNumber" });
   }
+  const stockPostings = await deliveryStock(deps.stock, note);
 
   const number = paperNumber || (await deps.numbering.take((candidate) => deps.notes.numberInUse(candidate)));
   await deps.notes.markConfirmed(id, number, actor.id);
+  await deps.stock.post(stockPostings, actor.id);
   // A note with only bonus or sample lines takes stock but creates no debt.
   if (total.isPositive()) {
     await postToLedger(
@@ -153,6 +159,8 @@ export async function voidNote(
 
   await deps.notes.markVoided(id, reason, actor.id);
   await reverseInLedger(deps.ledger, { type: "delivery_note", id }, deps.today(), actor.id);
+  // What it took goes back where it came from; what a return brought in leaves again (D6, D54).
+  await deps.stock.reverse({ type: "delivery_note", id }, deps.today(), actor.id);
   for (const paymentId of await deps.payments.settling(id)) {
     await cancelPayment(
       deps,

@@ -148,7 +148,11 @@ A note has a header and lines.
 
 Rules:
 
-- A delivery cannot take more than the warehouse + lot has, and warns when the lot is expired.
+- **Stock (D54):** from "Inventario desde" (D51), a delivery takes each line's lot from its
+  warehouse, or from what its technician took out (D44); it can't take more than is there, and an
+  expired lot warns without blocking. A return brings its lines back into the warehouse it names, in
+  the lot each left with ("S/L" when it took none). Notes dated before the start, and imported ones,
+  move nothing.
 - Returns and campaign transfers take lines from the confirmed deliveries of the same customer and
   campaign, and from the campaign transfers into it (D25), and are saved already confirmed (with
   their number, or the printed one). Each line can be returned or transferred only up to what is

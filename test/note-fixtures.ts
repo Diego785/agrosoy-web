@@ -17,6 +17,7 @@ import {
 } from "@/modules/collections/infrastructure/drizzle-collection-repositories";
 import { drizzleLedgerRepository } from "@/modules/receivables/infrastructure/drizzle-ledger-repository";
 import { drizzleNoteRepository } from "@/modules/sales/infrastructure/drizzle-note-repository";
+import { inventoryNoteStock } from "@/modules/sales/infrastructure/inventory-note-stock";
 import { noteLookups } from "@/modules/sales/infrastructure/note-lookups";
 import { drizzleAuditTrail } from "@/shared/infrastructure/audit/drizzle-audit-trail";
 import { drizzleSettingsStore } from "@/shared/infrastructure/db/app-settings";
@@ -34,6 +35,7 @@ export function noteDeps(today = "2026-11-02") {
     ledger: drizzleLedgerRepository(testDb),
     payments: drizzlePaymentRepository(testDb),
     receipts: drizzleDocumentCounter(testDb, "receipt"),
+    stock: inventoryNoteStock(testDb),
     audit: audit(),
     today: () => today,
   };

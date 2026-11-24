@@ -262,7 +262,8 @@ export function NotePdf({ note, company }: { note: NoteView; company: CompanyPro
             key={line.id}
             cells={[
               formatQuantity(line.quantity),
-              `${line.productName}${line.freeOfCharge ? ` (${freeText(line)})` : ""}`,
+              // The lot goes with the product, as the proposal's note lines list it (M5, D54).
+              `${line.productName}${line.freeOfCharge ? ` (${freeText(line)})` : ""}${line.lot ? ` · lote ${line.lot.code}` : ""}`,
               contentLabel(line),
               lineMeasure(line),
               line.freeOfCharge ? "—" : formatMoney(line.unitPrice),

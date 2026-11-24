@@ -65,6 +65,14 @@ function netPerKey(postings: readonly StockPosting[], keyOf: (posting: StockPost
 }
 
 export function drizzleStockLedger(executor: DbExecutor): StockLedger {
+  async function warehouseQuantity(warehouseId: string, lotId: string) {
+    const [row] = await executor
+      .select({ quantity: warehouseStock.quantity })
+      .from(warehouseStock)
+      .where(and(eq(warehouseStock.warehouseId, warehouseId), eq(warehouseStock.lotId, lotId)));
+    return row ? Quantity.parse(row.quantity) : Quantity.zero();
+  }
+
   return {
     async append(postings, createdBy) {
       if (postings.length === 0) return;
@@ -144,11 +152,19 @@ export function drizzleStockLedger(executor: DbExecutor): StockLedger {
       }));
     },
 
-    async warehouseQuantity(warehouseId, lotId) {
+    warehouseQuantity,
+
+    async quantityAt(location, lotId) {
+      if (location.warehouseId) return warehouseQuantity(location.warehouseId, lotId);
       const [row] = await executor
-        .select({ quantity: warehouseStock.quantity })
-        .from(warehouseStock)
-        .where(and(eq(warehouseStock.warehouseId, warehouseId), eq(warehouseStock.lotId, lotId)));
+        .select({ quantity: technicianStock.quantity })
+        .from(technicianStock)
+        .where(
+          and(
+            eq(technicianStock.technicianId, location.technicianId ?? ""),
+            eq(technicianStock.lotId, lotId),
+          ),
+        );
       return row ? Quantity.parse(row.quantity) : Quantity.zero();
     },
 

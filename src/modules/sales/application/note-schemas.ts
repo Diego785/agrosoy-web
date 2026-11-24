@@ -34,6 +34,8 @@ export const noteLineSchema = z.object({
       ]),
     ),
   freeOfCharge: z.union([z.literal(""), z.enum(FREE_REASONS)]),
+  /** The lot it takes; needed to confirm once inventory runs (D54). */
+  lotId: z.union([z.literal(""), z.uuid()]).optional(),
 });
 
 export const draftNoteSchema = z
@@ -67,6 +69,9 @@ export const draftNoteSchema = z
     carrierDocumentId: optionalText(20),
     observations: optionalText(500),
     taxInvoiceNumber: optionalText(30),
+    /** Where the product comes from (D54): a warehouse, or the technician's withdrawals. */
+    warehouseId: z.union([z.literal(""), z.uuid()]).optional(),
+    fromTechnician: z.boolean().default(false),
     lines: z.array(noteLineSchema).min(1, { error: "Agrega al menos un producto." }),
   })
   .superRefine((note, context) => {
@@ -196,6 +201,8 @@ export const returnSchema = followUpTargetSchema.extend({
     .max(120, { error: "Admite hasta 120 caracteres." }),
   /** Who receives the product for Agrosoil, and who brings it (D26). */
   handedOverById: z.union([z.literal(""), z.uuid()]).optional(),
+  /** The warehouse the product goes back to, once inventory runs (D54). */
+  warehouseId: z.union([z.literal(""), z.uuid()]).optional(),
   carrierName: optionalText(80),
   carrierVehicle: optionalText(40),
   carrierDocumentId: optionalText(20),

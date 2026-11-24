@@ -911,3 +911,24 @@ reason, sends the count back to be counted again, or cancels it with a reason.
 **Why:** the proposal's count (section 7): blind, entered from the phone, approved with a reason,
 and the base of each warehouse's opening stock. Administration rarely approves on the day of the
 count, and the warehouse keeps selling meanwhile.
+
+## D54 · A note says where its product comes from, and each line its lot
+
+**Decision:** once inventory runs (D51), a delivery note says where its product comes from ("Sale
+de"): a warehouse, or what its technician took out with withdrawals (D44); and each line, free lines
+included, says its lot. The draft can wait for both; confirming checks them, checks each lot has
+enough there (the message names the product, the lot and the figures) and takes the stock in the
+same transaction. Voiding gives it back, dated the day of the void.
+
+- Notes dated before "Inventario desde", and notes brought from a spreadsheet, move nothing.
+- A return dated from the start says the warehouse its product goes back to ("Vuelve a"); each line
+  goes back into the lot it left with, or into "S/L" when it took none (a paper note from before
+  inventory, D29). Campaign transfers move nothing: the product stays with the customer.
+- The form offers the lots of the chosen product at the chosen place, the soonest to expire first,
+  with what is left; it picks the first, and marks an expired lot without blocking it (proposal,
+  section 7). A warehouse's keeper is suggested as who hands the product over, or receives a return.
+- The note's page and PDF show the lot of each line.
+
+**Why:** the proposal's notes take stock on confirmation from a warehouse and lot (M5, section 7),
+and D44 lets a technician sell what they took out. Checking before writing gives a message staff can
+act on; the database check (D7) still decides when two notes race for the same last units.

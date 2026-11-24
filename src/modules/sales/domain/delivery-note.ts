@@ -15,6 +15,8 @@ export type NoteLine = {
   quantity: Quantity;
   unitPrice: Money;
   freeOfCharge: FreeReason | null;
+  /** The lot it takes; required to confirm once inventory runs (D54). */
+  lotId: string | null;
 };
 
 export type DraftNote = {
@@ -31,6 +33,12 @@ export type DraftNote = {
   carrier: Carrier;
   observations: string | null;
   taxInvoiceNumber: string | null;
+  /**
+   * Where the product comes from once inventory runs (D54): a warehouse, or what the note's
+   * technician took out with a withdrawal (D44). A return says the warehouse it goes back to.
+   */
+  warehouseId: string | null;
+  fromTechnician: boolean;
   lines: NoteLine[];
 };
 
@@ -41,18 +49,20 @@ export function noteLine(input: {
   quantity: Quantity;
   unitPrice: Money;
   freeOfCharge: FreeReason | null;
+  lotId?: string | null;
 }): NoteLine {
+  const line = { ...input, lotId: input.lotId ?? null };
   if (!input.quantity.isPositive()) {
     throw new DomainError("INVALID_QUANTITY", { reason: "not_positive" });
   }
   // A free line keeps its unit price as its commercial value (D41); `lineTotal` never charges it.
   if (input.freeOfCharge) {
     if (input.unitPrice.isNegative()) throw new DomainError("INVALID_AMOUNT", { reason: "negative" });
-    return input;
+    return line;
   }
   // A zero price without a reason is how the spreadsheet hid gifts ("SV"); the note must say why.
   if (!input.unitPrice.isPositive()) throw new DomainError("INVALID_AMOUNT", { reason: "price_required" });
-  return input;
+  return line;
 }
 
 export function lineTotal(line: Pick<NoteLine, "quantity" | "unitPrice" | "freeOfCharge">): Money {

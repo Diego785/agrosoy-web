@@ -232,6 +232,13 @@
       "when": 1795481698594,
       "tag": "0032_stock_counts",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1795483184675,
+      "tag": "0033_notes_take_stock",
+      "breakpoints": true
     }
   ]
 }

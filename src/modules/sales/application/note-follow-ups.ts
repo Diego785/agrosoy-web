@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { postToLedger } from "@/modules/receivables/application/ledger-service";
 import { posting, type LedgerPosting } from "@/modules/receivables/domain/ledger";
+import { movesStock, stockPosting, type StockPosting } from "@/modules/inventory/domain/stock";
 import type { Actor } from "@/shared/application/actor";
 import { assertCan } from "@/shared/application/permissions";
 import { validateInput } from "@/shared/application/validate-input";
@@ -62,7 +63,8 @@ export async function followUpOptions(
 /**
  * Product a customer brings back, from any of the deliveries they received in the campaign (D25):
  * each line credited at the price it was delivered for, in that campaign, on the day of the return.
- * Stock comes back once inventory exists.
+ * Once inventory runs, it goes back into the warehouse the return names, in the lot it left with
+ * ("S/L" for a line that took none, such as a paper note from before inventory, D29, D54).
  */
 export async function registerReturn(
   deps: FollowUpDeps,
@@ -93,6 +95,15 @@ export async function registerReturn(
   // The rate and terms of the deliveries when they agree; mixed ones leave the rate to the payment.
   const rate = shared(sources.map((source) => source.exchangeRate));
   const allCash = sources.every((source) => source.paymentTerms === "cash");
+  const intoWarehouse = await returnWarehouse(deps, data.noteDate, data.warehouseId);
+  const returned = intoWarehouse
+    ? await Promise.all(
+        lines.map(async (line) => ({
+          ...line,
+          lotId: line.lotId ?? (await deps.stock.unknownLot(line.presentationId, actor.id)),
+        })),
+      )
+    : lines;
 
   return saveFollowUp(deps, actor, data.paperNumber, sources, {
     note: {
@@ -109,8 +120,23 @@ export async function registerReturn(
       paymentTerms: allCash && rate ? "cash" : "credit",
       exchangeRate: rate ? ExchangeRate.parse(rate) : null,
       receiver: { name: data.receiverName, documentId: null, relationship: null },
-      lines,
+      warehouseId: data.warehouseId || null,
+      lines: returned,
     },
+    stockPostings: (id) =>
+      intoWarehouse
+        ? returned.map((line) =>
+            stockPosting({
+              location: { warehouseId: intoWarehouse },
+              lotId: line.lotId ?? "",
+              date: data.noteDate,
+              kind: "return",
+              quantity: line.quantity,
+              direction: "in",
+              source: { type: "delivery_note", id },
+            }),
+          )
+        : [],
     postings: (id) => {
       const credit = sumOf(lines, "total");
       return credit.isPositive()
@@ -191,7 +217,11 @@ async function saveFollowUp(
   actor: Actor,
   paperNumber: number | "",
   sources: readonly Source[],
-  document: { note: FollowUpNote; postings: (id: string) => LedgerPosting[] },
+  document: {
+    note: FollowUpNote;
+    postings: (id: string) => LedgerPosting[];
+    stockPostings?: (id: string) => StockPosting[];
+  },
 ): Promise<{ id: string; number: number }> {
   const { note } = document;
   if (paperNumber && (await deps.notes.numberTaken(paperNumber))) {
@@ -200,6 +230,7 @@ async function saveFollowUp(
   const number = paperNumber || (await deps.numbering.take((candidate) => deps.notes.numberInUse(candidate)));
   const { id } = await deps.notes.insertFollowUp(note, number, actor.id);
   await postToLedger(deps.ledger, document.postings(id), actor.id);
+  await deps.stock.post(document.stockPostings?.(id) ?? [], actor.id);
   await deps.audit.record({
     actorId: actor.id,
     action: note.type === "return" ? "sales.register_return" : "sales.register_transfer",
@@ -236,7 +267,32 @@ function followUpHeader(
     handedOverById: null,
     carrier: { name: null, vehicle: null, documentId: null },
     observations: optionalText(data.observations) ?? null,
+    warehouseId: null,
+    fromTechnician: false,
   };
+}
+
+/**
+ * The warehouse a return brings its product into: required once inventory runs on the return's
+ * date (D29: a return after the start comes back physically, whatever its note's date); null before.
+ */
+async function returnWarehouse(
+  deps: Pick<FollowUpDeps, "stock">,
+  noteDate: string,
+  warehouseId: string | undefined,
+): Promise<string | null> {
+  if (!movesStock(noteDate, await deps.stock.startsOn())) return null;
+  if (!warehouseId) {
+    throw new DomainError("VALIDATION_FAILED", {
+      fieldErrors: { warehouseId: ["Elige a qué almacén vuelve el producto."] },
+    });
+  }
+  if (!(await deps.stock.activeWarehouse(warehouseId))) {
+    throw new DomainError("VALIDATION_FAILED", {
+      fieldErrors: { warehouseId: ["Elige un almacén activo."] },
+    });
+  }
+  return warehouseId;
 }
 
 /** The notes the chosen lines come from, oldest first, each once. */

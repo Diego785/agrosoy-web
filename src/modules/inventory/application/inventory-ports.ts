@@ -1,7 +1,14 @@
 import type { ContentUnit, SaleUnit } from "@/modules/catalog/domain/product";
 import type { Quantity } from "@/shared/domain/quantity";
 import type { CountStatus } from "../domain/count";
-import type { LotRecord, StockMovement, StockMovementKind, StockPosting, StockSource } from "../domain/stock";
+import type {
+  LotRecord,
+  StockLocation,
+  StockMovement,
+  StockMovementKind,
+  StockPosting,
+  StockSource,
+} from "../domain/stock";
 import type { WarehouseRecord } from "../domain/warehouse";
 
 export type Warehouse = {
@@ -45,6 +52,8 @@ export interface StockLedger {
   movementsOf(source: StockSource): Promise<StockMovement[]>;
   /** What a warehouse holds of a lot now. */
   warehouseQuantity(warehouseId: string, lotId: string): Promise<Quantity>;
+  /** What a warehouse, or a technician, holds of a lot now. */
+  quantityAt(location: StockLocation, lotId: string): Promise<Quantity>;
   warehouseHasStock(warehouseId: string): Promise<boolean>;
   /** Every lot the warehouse holds now, leaving out the ones at zero. */
   warehouseBalances(warehouseId: string): Promise<{ lotId: string; quantity: Quantity }[]>;

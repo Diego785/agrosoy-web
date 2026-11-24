@@ -51,7 +51,18 @@ up without re-reading the whole history.
   the most specific link (Conteos, not Stock, on /inventory/counts). Checked in the browser on
   `agrosoy_listas_revision`: a count opened, two lots entered (one matched an existing lot written
   in lower case), finished, the differences +10, −5 and −25 (a lot not counted) approved, and the
-  stock page showed the result. Next: step 5, notes take stock.
+  stock page showed the result.
+- **Week 4, step 5 (D54):** notes take stock. A delivery says "Sale de" (a warehouse, or what its
+  technician took out) and each line its lot; confirming checks and takes them (with a message that
+  names the product, lot and figures when there isn't enough), voiding gives them back, and a return
+  says "Vuelve a" and comes back in its lot or S/L. Notes before "Inventario desde" and imported ones
+  move nothing. The form offers the lots there with what is left, picks the first, and suggests the
+  warehouse's keeper as who hands over or receives; the note page and PDF show each line's lot.
+  Sales reaches inventory through one port, `NoteStock`. Migration 0033. Checked in the browser on
+  `agrosoy_listas_revision`: a note from Cuatro Cañadas with lot PRUEBA-1 confirmed (20 → 15, its
+  kardex line links to the note), and a return of 2 from it and 3 from an old note without lot went
+  back (PRUEBA-1 17, S/L 3). Found and fixed there: the lot select is controlled, so the suggested lot
+  sticks; the keeper is suggested when the warehouse comes preselected. Next: step 6, withdrawals.
 
 ## 2026-11-20 (branch `feature/week-3`)
 
