@@ -50,3 +50,7 @@ export function purchasePath(purchaseId: string): string {
 export function editSupplierPath(supplierId: string): string {
   return `${SUPPLIERS_PATH}/${supplierId}`;
 }
+
+/** The stock page's "Bajo el mínimo" section, which the home page links to. */
+export const BELOW_MINIMUM_ID = "bajo-el-minimo";
+export const BELOW_MINIMUM_PATH = `${STOCK_PATH}#${BELOW_MINIMUM_ID}`;

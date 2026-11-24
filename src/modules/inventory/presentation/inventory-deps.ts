@@ -5,12 +5,15 @@ import { drizzleSettingsStore } from "@/shared/infrastructure/db/app-settings";
 import { todayInBolivia } from "@/shared/presentation/business-date";
 import type { CountDeps } from "../application/count-use-cases";
 import type { InventorySettingsDeps } from "../application/inventory-settings";
+import type { InventoryTaskDeps } from "../application/inventory-tasks";
+import type { MinimumDeps } from "../application/minimum-use-cases";
 import type { StockQueryDeps } from "../application/stock-queries";
 import type { PurchaseDeps } from "../application/purchase-use-cases";
 import type { TransferDeps } from "../application/transfer-use-cases";
 import type { WarehouseDeps } from "../application/warehouse-use-cases";
 import type { WithdrawalDeps } from "../application/withdrawal-use-cases";
 import { drizzleCountRepository } from "../infrastructure/drizzle-count-repository";
+import { drizzleStockMinimumRepository } from "../infrastructure/drizzle-minimum-repository";
 import { drizzleLotRepository, drizzleStockLedger } from "../infrastructure/drizzle-stock-ledger";
 import { drizzleStockReader } from "../infrastructure/drizzle-stock-reader";
 import {
@@ -87,6 +90,27 @@ export function purchaseDeps(executor: DbExecutor): PurchaseDeps {
     stock: drizzleStockLedger(executor),
     lookups: inventoryLookups(executor),
     audit: drizzleAuditTrail(executor),
+    today: todayInBolivia,
+  };
+}
+
+export function minimumDeps(executor: DbExecutor): MinimumDeps {
+  return {
+    minimums: drizzleStockMinimumRepository(executor),
+    warehouses: drizzleWarehouseRepository(executor),
+    lookups: inventoryLookups(executor),
+    audit: drizzleAuditTrail(executor),
+  };
+}
+
+export function inventoryTaskDeps(executor: DbExecutor): InventoryTaskDeps {
+  return {
+    transfers: drizzleTransferRepository(executor),
+    withdrawals: drizzleWithdrawalRepository(executor),
+    counts: drizzleCountRepository(executor),
+    warehouses: drizzleWarehouseRepository(executor),
+    reader: drizzleStockReader(executor),
+    minimums: drizzleStockMinimumRepository(executor),
     today: todayInBolivia,
   };
 }

@@ -1,12 +1,17 @@
 import {
+  ArrowLeftRightIcon,
   ArrowRightIcon,
   BanknoteIcon,
+  CalendarClockIcon,
+  ClipboardCheckIcon,
   ClipboardListIcon,
   HourglassIcon,
   PackageIcon,
+  PackageMinusIcon,
   PercentIcon,
   PlusIcon,
   SproutIcon,
+  TriangleAlertIcon,
   UsersRoundIcon,
   WalletIcon,
   type LucideIcon,
@@ -27,6 +32,19 @@ import { searchCustomers } from "@/modules/customers/application/customer-use-ca
 import { customerDeps } from "@/modules/customers/presentation/customer-deps";
 import { CUSTOMERS_PATH } from "@/modules/customers/presentation/customer-routes";
 import { requireActor } from "@/modules/identity/presentation/current-user";
+import { inventoryTasks, type InventoryTasks } from "@/modules/inventory/application/inventory-tasks";
+import { inventoryTaskDeps } from "@/modules/inventory/presentation/inventory-deps";
+import {
+  BELOW_MINIMUM_PATH,
+  COUNTS_PATH,
+  STOCK_PATH,
+  TRANSFERS_PATH,
+  WITHDRAWALS_PATH,
+  countPath,
+  transferPath,
+  withdrawalPath,
+} from "@/modules/inventory/presentation/inventory-routes";
+import { TRANSFER_ALERT_DAYS } from "@/modules/inventory/domain/transfer";
 import { portfolioStatement } from "@/modules/receivables/application/statement-use-cases";
 import { statementDeps } from "@/modules/receivables/presentation/statement-deps";
 import { STATEMENTS_PATH } from "@/modules/receivables/presentation/statement-routes";
@@ -153,27 +171,43 @@ export async function HomeDashboard() {
         </section>
       )}
 
-      {figures.interest && (
-        <Link
-          href={INTEREST_PATH}
-          className="group flex items-center gap-3 rounded-xl border border-warning/30 bg-warning/8 px-4 py-3 text-sm transition-colors hover:border-warning/60"
-        >
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-warning/15 text-warning">
-            <PercentIcon className="size-4" aria-hidden />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="font-medium">
-              {figures.interest.count === 1
-                ? "1 interés por mora por confirmar"
-                : `${formatCount(figures.interest.count)} intereses por mora por confirmar`}
-            </span>
-            <span className="text-muted-foreground"> · {formatUsd(figures.interest.totalUsd)}</span>
-          </span>
-          <ArrowRightIcon
-            className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5"
-            aria-hidden
-          />
-        </Link>
+      {figures.pending.length > 0 && (
+        <section aria-labelledby="pending-title" className="flex flex-col gap-3">
+          <h2 id="pending-title" className="text-sm font-semibold text-muted-foreground">
+            Pendientes
+          </h2>
+          <div className="grid gap-2 lg:grid-cols-2">
+            {figures.pending.map(({ text, note, href, icon: Icon, urgent }) => (
+              <Link
+                key={text}
+                href={href}
+                className={
+                  urgent
+                    ? "group flex items-center gap-3 rounded-xl border border-warning/30 bg-warning/8 px-4 py-3 text-sm transition-colors hover:border-warning/60"
+                    : "group flex items-center gap-3 rounded-xl border bg-card px-4 py-3 text-sm shadow-xs transition-colors hover:border-primary/40"
+                }
+              >
+                <span
+                  className={
+                    urgent
+                      ? "flex size-8 shrink-0 items-center justify-center rounded-full bg-warning/15 text-warning"
+                      : "flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-secondary-foreground"
+                  }
+                >
+                  <Icon className="size-4" aria-hidden />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="font-medium">{text}</span>
+                  {note && <span className="text-muted-foreground"> · {note}</span>}
+                </span>
+                <ArrowRightIcon
+                  className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5"
+                  aria-hidden
+                />
+              </Link>
+            ))}
+          </div>
+        </section>
       )}
 
       {figures.items.length > 0 && (
@@ -225,12 +259,84 @@ export function HomeDashboardSkeleton() {
 
 type Figure = { label: string; value: string; note?: string; href: string; icon: LucideIcon };
 
+/** Something waiting for this person; urgent when it is already late or short. */
+type Pending = { text: string; note?: string; href: string; icon: LucideIcon; urgent?: boolean };
+
+/** "1 traspaso por recibir", "3 traspasos por recibir". */
+const counted = (count: number, one: string, many: string) =>
+  count === 1 ? `1 ${one}` : `${formatCount(count)} ${many}`;
+
+/** What waits in inventory, each linked to the one to open when it is a single one (roadmap, week 4). */
+function inventoryPending(tasks: InventoryTasks): Pending[] {
+  const pending: Pending[] = [];
+  const { transfersToReceive, withdrawalsToConfirm, countsToEnter, countsToApprove, lots } = tasks;
+  if (transfersToReceive.count > 0)
+    pending.push({
+      text: counted(transfersToReceive.count, "traspaso por recibir", "traspasos por recibir"),
+      note:
+        transfersToReceive.overdue === 0
+          ? undefined
+          : transfersToReceive.overdue === 1
+            ? `1 lleva más de ${TRANSFER_ALERT_DAYS} días`
+            : `${formatCount(transfersToReceive.overdue)} llevan más de ${TRANSFER_ALERT_DAYS} días`,
+      href: transfersToReceive.onlyId
+        ? transferPath(transfersToReceive.onlyId)
+        : `${TRANSFERS_PATH}?status=in_transit`,
+      icon: ArrowLeftRightIcon,
+      urgent: transfersToReceive.overdue > 0,
+    });
+  if (withdrawalsToConfirm.count > 0)
+    pending.push({
+      text: counted(withdrawalsToConfirm.count, "retiro por confirmar", "retiros por confirmar"),
+      href: withdrawalsToConfirm.onlyId
+        ? withdrawalPath(withdrawalsToConfirm.onlyId)
+        : `${WITHDRAWALS_PATH}?status=recorded`,
+      icon: PackageMinusIcon,
+    });
+  if (countsToEnter.count > 0)
+    pending.push({
+      text: counted(countsToEnter.count, "conteo por llenar", "conteos por llenar"),
+      href: countsToEnter.onlyId ? countPath(countsToEnter.onlyId) : COUNTS_PATH,
+      icon: ClipboardCheckIcon,
+    });
+  if (countsToApprove.count > 0)
+    pending.push({
+      text: counted(countsToApprove.count, "conteo por aprobar", "conteos por aprobar"),
+      href: countsToApprove.onlyId ? countPath(countsToApprove.onlyId) : COUNTS_PATH,
+      icon: ClipboardCheckIcon,
+    });
+  if (lots.expired + lots.expiring > 0)
+    pending.push({
+      text:
+        lots.expired === 0
+          ? counted(lots.expiring, "lote vence en 30 días o menos", "lotes vencen en 30 días o menos")
+          : lots.expiring === 0
+            ? counted(lots.expired, "lote vencido con stock", "lotes vencidos con stock")
+            : `${formatCount(lots.expired + lots.expiring)} lotes vencidos o por vencer`,
+      note:
+        lots.expired > 0 && lots.expiring > 0
+          ? `${counted(lots.expired, "ya vencido", "ya vencidos")} · ${formatCount(lots.expiring)} en 30 días o menos`
+          : undefined,
+      href: `${STOCK_PATH}?lots=expiring`,
+      icon: CalendarClockIcon,
+      urgent: lots.expired > 0,
+    });
+  if (tasks.belowMinimum > 0)
+    pending.push({
+      text: counted(tasks.belowMinimum, "producto bajo el mínimo", "productos bajo el mínimo"),
+      href: BELOW_MINIMUM_PATH,
+      icon: TriangleAlertIcon,
+      urgent: true,
+    });
+  return pending;
+}
+
 /** The counts the home page shows, each only to who may see that list. */
 async function homeFigures(
   actor: Actor,
-): Promise<{ campaign?: string; items: Figure[]; interest?: { count: number; totalUsd: string } }> {
+): Promise<{ campaign?: string; items: Figure[]; pending: Pending[] }> {
   const db = getDb();
-  const [portfolio, drafts, customers, products, campaigns, interest] = await Promise.all([
+  const [portfolio, drafts, customers, products, campaigns, interest, inventory] = await Promise.all([
     // A technician sees their own portfolio; everyone else, the whole company's.
     can(actor, "statements.view") ? portfolioStatement(statementDeps(), actor, {}) : undefined,
     can(actor, "notes.view")
@@ -243,6 +349,8 @@ async function homeFigures(
       : undefined,
     // Interest waiting for administration once a due date passes (D38).
     can(actor, "payments.manage") ? pendingInterest(lateInterestDeps(db), actor) : undefined,
+    // Transfers, withdrawals and counts waiting for this keeper or administration; lots and minimums.
+    inventoryTasks(inventoryTaskDeps(db), actor),
   ]);
   const current = campaigns && (campaignOn(campaigns, todayInBolivia()) ?? campaigns[0]);
   const items: Figure[] = [];
@@ -307,9 +415,23 @@ async function homeFigures(
   return {
     campaign: current ? campaignLabel(current) : undefined,
     items,
-    interest:
-      interest && interest.proposals.length > 0
-        ? { count: interest.proposals.length, totalUsd: interest.totalUsd }
-        : undefined,
+    pending: [
+      ...(interest && interest.proposals.length > 0
+        ? [
+            {
+              text: counted(
+                interest.proposals.length,
+                "interés por mora por confirmar",
+                "intereses por mora por confirmar",
+              ),
+              note: formatUsd(interest.totalUsd),
+              href: INTEREST_PATH,
+              icon: PercentIcon,
+              urgent: true,
+            },
+          ]
+        : []),
+      ...(inventory ? inventoryPending(inventory) : []),
+    ],
   };
 }

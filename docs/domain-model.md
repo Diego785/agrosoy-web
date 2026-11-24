@@ -273,6 +273,9 @@ The **ledger** is an append-only table of entries:
   expiry, quantity, USD price), exchange rate, terms (`cash` / `credit`), optional invoice number.
   Saved confirmed, it creates `purchase_receipt` movements in the warehouse it names; voided with a
   reason while its stock is still there. Accounts payable are out of scope.
+- **Minimum stock (D58):** optional, per warehouse and presentation, in the sale unit. Short when the
+  warehouse's lots of the presentation add up to less; shown on Stock and in the home page's
+  "Pendientes".
 
 ## Travel allowances (M10)
 

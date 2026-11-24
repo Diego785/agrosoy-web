@@ -27,6 +27,7 @@ import type { Warehouse } from "../application/inventory-ports";
 import { getWarehouse, listWarehouses, warehouseFormOptions } from "../application/warehouse-use-cases";
 import { warehouseDeps } from "./inventory-deps";
 import { editWarehousePath } from "./inventory-routes";
+import { WarehouseMinimums } from "./minimum-pages";
 import { WarehouseForm } from "./warehouse-form";
 import { WarehouseStatusButton } from "./warehouse-status-button";
 
@@ -173,6 +174,7 @@ export async function EditWarehouse({ params }: { params: Promise<{ id: string }
         </div>
         <WarehouseStatusButton warehouse={warehouse} />
       </section>
+      <WarehouseMinimums warehouseId={warehouse.id} />
     </div>
   );
 }

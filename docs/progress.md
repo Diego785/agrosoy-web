@@ -81,7 +81,16 @@ up without re-reading the whole history.
 - **Week 4, step 8 (D57):** Inventario → Proveedores (create, edit, deactivate) and Compras: a
   purchase into the warehouse it names, with lots, expiries, quantities and US$ prices, the rate in
   force suggested; filtered by supplier, product and dates; voided only while its stock is still
-  there. The kardex links purchases. Migration 0036.
+  there. The kardex links purchases. Migration 0036. Checked in the browser on
+  `agrosoy_listas_revision`: a supplier added and 12 of a new lot with its expiry bought into San
+  Pedro (US$ 114), which its stock showed.
+- **Week 4, step 9 (D58):** minimum stock per warehouse and product, set on the warehouse's page and
+  shown on Stock under "Bajo el mínimo". The home page's "Pendientes" lists what waits for each
+  person: transfers to receive, withdrawals to confirm, counts to fill in or approve, lots expired
+  or expiring within 30 days, products below their minimum and late interest. Migration 0037.
+  Checked in the browser on `agrosoy_listas_revision`: a minimum of 20 for 4-Energy in San Pedro
+  (which holds 15) showed "Bajo el mínimo" on the warehouse, on Stock and in Inicio, next to
+  "2 lotes vencen en 30 días o menos".
 
 ## 2026-11-20 (branch `feature/week-3`)
 

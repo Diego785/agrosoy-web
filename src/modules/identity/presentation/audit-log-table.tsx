@@ -96,6 +96,7 @@ const ACTION_LABELS: Record<string, string> = {
   "inventory.ship_transfer": "Envió un traspaso",
   "inventory.receive_transfer": "Recibió un traspaso",
   "inventory.void_transfer": "Anuló un traspaso",
+  "inventory.set_minimum": "Cambió un stock mínimo en",
   "purchases.create_supplier": "Agregó al proveedor",
   "purchases.update_supplier": "Editó al proveedor",
   "purchases.deactivate_supplier": "Desactivó al proveedor",

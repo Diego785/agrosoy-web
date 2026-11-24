@@ -178,3 +178,12 @@ export const purchaseSearchSchema = z.object({
   from: z.iso.date().optional().catch(undefined),
   to: z.iso.date().optional().catch(undefined),
 });
+
+/** A warehouse's minimum of a product; empty, or zero, removes it (D58). */
+export const stockMinimumSchema = z.object({
+  warehouseId: z.uuid({ error: "Elige el almacén." }),
+  presentationId: z.uuid({ error: "Elige el producto." }),
+  minimum: z.union([z.literal(""), quantityText("Escribe la cantidad mínima, por ejemplo 20.")]),
+});
+
+export type StockMinimumInput = z.input<typeof stockMinimumSchema>;

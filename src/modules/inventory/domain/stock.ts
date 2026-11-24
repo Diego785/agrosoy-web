@@ -149,3 +149,11 @@ export function expiryStatus(expiresOn: string | null, today: string): ExpirySta
   if (days < 0) return "expired";
   return days <= 30 ? "30" : days <= 60 ? "60" : days <= 90 ? "90" : null;
 }
+
+/** Days ahead the home page warns about a lot expiring; the stock page marks up to 90. */
+export const EXPIRY_ALERT_DAYS = 30;
+
+/** A warehouse is short of a presentation when all its lots together hold less than its minimum (D58). */
+export function isBelowMinimum(held: Quantity, minimum: Quantity): boolean {
+  return held.compare(minimum) < 0;
+}

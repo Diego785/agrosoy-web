@@ -380,3 +380,24 @@ export const purchaseLines = pgTable(
     check("purchase_lines_quantity_positive", sql`${table.quantity} > 0`),
   ],
 );
+
+/** The least a warehouse should hold of a presentation, where administration wants an alert (D58). */
+export const stockMinimums = pgTable(
+  "stock_minimums",
+  {
+    warehouseId: uuid()
+      .notNull()
+      .references(() => warehouses.id),
+    presentationId: uuid()
+      .notNull()
+      .references(() => presentations.id),
+    /** In the presentation's sale unit, as stock is (D52). */
+    quantity: numeric({ precision: 12, scale: 3 }).notNull(),
+    updatedBy: text().notNull(),
+    ...timestamps,
+  },
+  (table) => [
+    primaryKey({ columns: [table.warehouseId, table.presentationId] }),
+    check("stock_minimums_quantity_positive", sql`${table.quantity} > 0`),
+  ],
+);

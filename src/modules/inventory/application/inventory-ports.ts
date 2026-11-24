@@ -353,6 +353,21 @@ export interface PurchaseRepository {
 export type KeeperCandidate = { id: string; name: string };
 
 /** Facts from other modules a warehouse needs. */
+/** A warehouse's minimum of a presentation, with what all its lots hold now (D58). */
+export type StockMinimumRow = {
+  warehouse: { id: string; name: string; keeperId: string | null };
+  presentation: StockPresentation;
+  minimum: string;
+  held: string;
+};
+
+export interface StockMinimumRepository {
+  /** Null removes the minimum. */
+  set(warehouseId: string, presentationId: string, minimum: Quantity | null, actorId: string): Promise<void>;
+  /** By warehouse, then product. */
+  list(filter: { warehouseId?: string }): Promise<StockMinimumRow[]>;
+}
+
 export interface InventoryLookups {
   /** Active presentations of active products, for a count or a purchase to choose from. */
   presentationOptions(): Promise<StockPresentation[]>;

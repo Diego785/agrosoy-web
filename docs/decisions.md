@@ -985,3 +985,19 @@ warehouse; once part of it has left, it can't be. Suppliers and purchases are ad
 warehouses and no central one (roadmap, week 4). A purchase is entered when the goods arrive, so
 there is nothing to keep as a draft. Accounts payable stay out of scope (proposal, section 10); the
 cost comparison report is week 5's report 13.
+
+## D58 · Minimum stock is optional per warehouse and product; the home page lists what waits
+
+**Decision:** administration sets a minimum only for the products it wants watched, on the
+warehouse's page (Almacenes → a warehouse → Stock mínimo), in the product's sale unit; empty or zero
+removes it. A warehouse is short when all the product's lots there, S/L included, add up to less
+than the minimum; Stock shows those under "Bajo el mínimo". The home page's "Pendientes" lists, for
+administration across every warehouse and for a keeper in the warehouses they keep: transfers to
+receive (urgent past 3 days), withdrawals to confirm, counts to fill in and, for administration,
+to approve, lots expired or expiring within 30 days, products below their minimum, and late
+interest to confirm. Each opens the list, or the document itself when there is only one.
+Technicians have nothing there to act on.
+
+**Why:** the proposal asks for minimum-stock alerts (M8, M11), but Agrosoil keeps dozens of products
+in two warehouses and doesn't want an alert for each; a minimum per warehouse lets San Pedro and
+Cuatro Cañadas watch different products. The emails go out in week 5 with the other notifications.
