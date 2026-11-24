@@ -77,7 +77,11 @@ up without re-reading the whole history.
   The kardex links transfers. Migration 0035.
   Checked in the browser on `agrosoy_listas_revision`: San Pedro created, 4 of lot PRUEBA-1 shipped
   from Cuatro Cañadas (17 → 13, "En tránsito"), 3 received with a note, the line showed −1 and the
-  transfer "Con diferencias". Next: step 8, suppliers and purchases.
+  transfer "Con diferencias".
+- **Week 4, step 8 (D57):** Inventario → Proveedores (create, edit, deactivate) and Compras: a
+  purchase into the warehouse it names, with lots, expiries, quantities and US$ prices, the rate in
+  force suggested; filtered by supplier, product and dates; voided only while its stock is still
+  there. The kardex links purchases. Migration 0036.
 
 ## 2026-11-20 (branch `feature/week-3`)
 

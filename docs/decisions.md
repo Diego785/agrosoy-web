@@ -969,3 +969,19 @@ product goes back to the origin.
 and reviewed, unconfirmed after 3 days flagged. Who ships and receives is each warehouse's keeper,
 as with counts and withdrawals (D53, D55), so no new permission was needed. Missing product is not
 put back anywhere: where it went is what administration reviews.
+
+## D57 · A purchase enters the warehouse it names, confirmed as it is saved
+
+**Decision:** Inventario → Compras records a purchase from a supplier (Inventario → Proveedores:
+name, NIT, phone, contact; deactivated, never deleted): date, receiving warehouse, cash or credit,
+exchange rate (the rate in force suggested), optional invoice number, and lines with the product,
+the lot as printed and its expiry, the quantity and the US$ unit price. It is saved confirmed and
+its lots enter that warehouse at once; the list filters by supplier, product and dates to compare
+costs. A purchase entered by mistake is voided with a reason while its stock is still in the
+warehouse; once part of it has left, it can't be. Suppliers and purchases are administration's
+(`purchases.manage`).
+
+**Why:** the proposal says purchases enter "the central warehouse", but Agrosoil has two large
+warehouses and no central one (roadmap, week 4). A purchase is entered when the goods arrive, so
+there is nothing to keep as a draft. Accounts payable stay out of scope (proposal, section 10); the
+cost comparison report is week 5's report 13.

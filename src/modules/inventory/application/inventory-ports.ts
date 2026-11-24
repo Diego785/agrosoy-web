@@ -1,6 +1,9 @@
 import type { ContentUnit, SaleUnit } from "@/modules/catalog/domain/product";
+import type { ExchangeRate } from "@/shared/domain/exchange-rate";
+import type { Money } from "@/shared/domain/money";
 import type { Quantity } from "@/shared/domain/quantity";
 import type { CountStatus } from "../domain/count";
+import type { PurchaseLine, PurchaseStatus, PurchaseTerms, SupplierRecord } from "../domain/purchase";
 import type {
   LotRecord,
   StockLocation,
@@ -267,6 +270,82 @@ export interface TransferRepository {
     actorId: string,
   ): Promise<void>;
   /** In transit → voided. INVALID_STATE when it isn't in transit. */
+  markVoided(id: string, reason: string, actorId: string): Promise<void>;
+}
+
+export type Supplier = {
+  id: string;
+  name: string;
+  taxId: string | null;
+  phone: string | null;
+  contact: string | null;
+  isActive: boolean;
+};
+
+export interface SupplierRepository {
+  /** Throws DomainError "DUPLICATE" (field "name") when another supplier has that name. */
+  insert(supplier: SupplierRecord): Promise<{ id: string }>;
+  /** Same duplicate rule; NOT_FOUND when missing. */
+  update(id: string, supplier: SupplierRecord): Promise<void>;
+  /** NOT_FOUND when missing. */
+  setActive(id: string, active: boolean): Promise<void>;
+  findById(id: string): Promise<Supplier | undefined>;
+  /** Active ones first, then by name. */
+  list(): Promise<Supplier[]>;
+}
+
+/** A purchase (M9), as its page shows it. */
+export type PurchaseView = {
+  id: string;
+  status: PurchaseStatus;
+  purchaseDate: string;
+  supplier: { id: string; name: string };
+  warehouse: { id: string; name: string };
+  terms: PurchaseTerms;
+  exchangeRate: string;
+  invoiceNumber: string | null;
+  observations: string | null;
+  total: string;
+  createdByName: string | null;
+  voided: { at: Date; byName: string | null; reason: string } | null;
+  lines: {
+    id: string;
+    presentation: StockPresentation;
+    lot: StockLot;
+    quantity: string;
+    unitPrice: string;
+    total: string;
+  }[];
+};
+
+export type PurchaseListItem = Omit<PurchaseView, "lines" | "observations">;
+
+export type PurchaseRecord = {
+  supplierId: string;
+  warehouseId: string;
+  purchaseDate: string;
+  terms: PurchaseTerms;
+  exchangeRate: ExchangeRate;
+  invoiceNumber: string | null;
+  observations: string | null;
+  lines: PurchaseLine[];
+  total: Money;
+};
+
+/** Filters for the purchase history: compares costs by supplier, product and period (proposal, M9). */
+export type PurchaseQuery = {
+  supplierId?: string;
+  presentationId?: string;
+  from?: string;
+  to?: string;
+};
+
+export interface PurchaseRepository {
+  insert(purchase: PurchaseRecord, createdBy: string): Promise<{ id: string }>;
+  findById(id: string): Promise<PurchaseView | undefined>;
+  /** Newest first. */
+  list(query: PurchaseQuery): Promise<PurchaseListItem[]>;
+  /** Confirmed → voided. INVALID_STATE when it was voided already. */
   markVoided(id: string, reason: string, actorId: string): Promise<void>;
 }
 

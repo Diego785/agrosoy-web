@@ -269,9 +269,10 @@ The **ledger** is an append-only table of entries:
 
 ## Purchasing (M9)
 
-- **Supplier** and **purchase:** date, lines (presentation, lot, expiry, quantity, USD price),
-  exchange rate, terms (`cash` / `credit`). Receiving it creates `purchase_receipt` movements in
-  the central warehouse. Accounts payable are out of scope.
+- **Supplier** and **purchase (D57):** date, receiving warehouse, lines (presentation, lot as printed,
+  expiry, quantity, USD price), exchange rate, terms (`cash` / `credit`), optional invoice number.
+  Saved confirmed, it creates `purchase_receipt` movements in the warehouse it names; voided with a
+  reason while its stock is still there. Accounts payable are out of scope.
 
 ## Travel allowances (M10)
 

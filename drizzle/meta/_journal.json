@@ -253,6 +253,13 @@
       "when": 1795487486353,
       "tag": "0035_warehouse_transfers",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1795488538232,
+      "tag": "0036_purchases",
+      "breakpoints": true
     }
   ]
 }

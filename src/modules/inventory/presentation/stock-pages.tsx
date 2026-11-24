@@ -41,7 +41,14 @@ import { listWarehouses } from "../application/warehouse-use-cases";
 import { expiryStatus } from "../domain/stock";
 import { inventorySettingsDeps, stockQueryDeps, warehouseDeps } from "./inventory-deps";
 import { InventoryStartForm } from "./inventory-start-form";
-import { STOCK_PATH, countPath, kardexPath, transferPath, withdrawalPath } from "./inventory-routes";
+import {
+  STOCK_PATH,
+  countPath,
+  kardexPath,
+  purchasePath,
+  transferPath,
+  withdrawalPath,
+} from "./inventory-routes";
 import {
   EXPIRY_LABELS,
   MOVEMENT_KIND_LABELS,
@@ -364,7 +371,9 @@ function MovementDocument({ movement }: { movement: KardexMovement }) {
           ? withdrawalPath(movement.source.id)
           : movement.source.type === "warehouse_transfer"
             ? transferPath(movement.source.id)
-            : null;
+            : movement.source.type === "purchase"
+              ? purchasePath(movement.source.id)
+              : null;
   if (!href) return <span className="font-medium">{label}</span>;
   return (
     <Link href={href} className="font-medium hover:text-primary hover:underline">

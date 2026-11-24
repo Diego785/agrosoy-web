@@ -19,6 +19,7 @@ import { zones } from "@/modules/customers/infrastructure/customers.tables";
 import { users } from "@/modules/identity/infrastructure/auth.tables";
 import { createdAt, id, timestamps } from "@/shared/infrastructure/db/columns";
 import { COUNT_STATUSES } from "../domain/count";
+import { PURCHASE_STATUSES, PURCHASE_TERMS } from "../domain/purchase";
 import { STOCK_MOVEMENT_KINDS, STOCK_SOURCE_TYPES } from "../domain/stock";
 import { TRANSFER_STATUSES } from "../domain/transfer";
 import { WITHDRAWAL_DIRECTIONS, WITHDRAWAL_STATUSES } from "../domain/withdrawal";
@@ -302,5 +303,80 @@ export const warehouseTransferLines = pgTable(
       "warehouse_transfer_lines_received_range",
       sql`${table.receivedQuantity} is null or (${table.receivedQuantity} >= 0 and ${table.receivedQuantity} <= ${table.quantity})`,
     ),
+  ],
+);
+
+export const SUPPLIER_NAME_KEY = "suppliers_comparison_name_key";
+
+/** Who Agrosoil buys from (M9). */
+export const suppliers = pgTable(
+  "suppliers",
+  {
+    id: id(),
+    name: text().notNull(),
+    comparisonName: text().notNull(),
+    taxId: text(),
+    phone: text(),
+    contact: text(),
+    isActive: boolean().notNull().default(true),
+    ...timestamps,
+  },
+  (table) => [uniqueIndex(SUPPLIER_NAME_KEY).on(table.comparisonName)],
+);
+
+/** A purchase received into a warehouse (M9, D57). Accounts payable are out of scope. */
+export const purchases = pgTable(
+  "purchases",
+  {
+    id: id(),
+    status: text({ enum: PURCHASE_STATUSES }).notNull().default("confirmed"),
+    purchaseDate: date({ mode: "string" }).notNull(),
+    supplierId: uuid()
+      .notNull()
+      .references(() => suppliers.id),
+    warehouseId: uuid()
+      .notNull()
+      .references(() => warehouses.id),
+    terms: text({ enum: PURCHASE_TERMS }).notNull(),
+    exchangeRate: numeric({ precision: 10, scale: 4 }).notNull(),
+    invoiceNumber: text(),
+    observations: text(),
+    /** US dollars: the lines' quantities times their prices. */
+    total: numeric({ precision: 14, scale: 2 }).notNull(),
+    createdBy: text().notNull(),
+    voidReason: text(),
+    voidedBy: text(),
+    voidedAt: timestamp({ withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [
+    index().on(table.supplierId),
+    index().on(table.purchaseDate),
+    check(
+      "purchases_voided_have_reason",
+      sql`${table.status} <> 'voided' or ${table.voidReason} is not null`,
+    ),
+  ],
+);
+
+export const purchaseLines = pgTable(
+  "purchase_lines",
+  {
+    id: id(),
+    purchaseId: uuid()
+      .notNull()
+      .references(() => purchases.id, { onDelete: "cascade" }),
+    lotId: uuid()
+      .notNull()
+      .references(() => lots.id),
+    quantity: numeric({ precision: 12, scale: 3 }).notNull(),
+    /** US dollars per sale unit. */
+    unitPrice: numeric({ precision: 14, scale: 2 }).notNull(),
+    total: numeric({ precision: 14, scale: 2 }).notNull(),
+  },
+  (table) => [
+    index().on(table.purchaseId),
+    index().on(table.lotId),
+    check("purchase_lines_quantity_positive", sql`${table.quantity} > 0`),
   ],
 );

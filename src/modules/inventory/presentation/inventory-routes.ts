@@ -37,3 +37,16 @@ export const NEW_TRANSFER_PATH = "/inventory/transfers/new";
 export function transferPath(transferId: string): string {
   return `${TRANSFERS_PATH}/${transferId}`;
 }
+
+export const PURCHASES_PATH = "/inventory/purchases";
+export const NEW_PURCHASE_PATH = "/inventory/purchases/new";
+export const SUPPLIERS_PATH = "/inventory/suppliers";
+export const NEW_SUPPLIER_PATH = "/inventory/suppliers/new";
+
+export function purchasePath(purchaseId: string): string {
+  return `${PURCHASES_PATH}/${purchaseId}`;
+}
+
+export function editSupplierPath(supplierId: string): string {
+  return `${SUPPLIERS_PATH}/${supplierId}`;
+}

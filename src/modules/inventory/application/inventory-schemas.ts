@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PURCHASE_TERMS } from "../domain/purchase";
 import { WITHDRAWAL_DIRECTIONS } from "../domain/withdrawal";
 
 // Shared by the inventory forms and the use cases; the messages are shown next to the fields.
@@ -112,3 +113,68 @@ export const receiptSchema = z.object({
 });
 
 export type ReceiptInput = z.input<typeof receiptSchema>;
+
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, { error: `Admite hasta ${max} caracteres.` })
+    .optional();
+
+export const supplierSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, { error: "Escribe el nombre del proveedor." })
+    .max(120, { error: "Admite hasta 120 caracteres." }),
+  taxId: optionalText(30),
+  phone: optionalText(40),
+  contact: optionalText(80),
+});
+
+export type SupplierInput = z.input<typeof supplierSchema>;
+
+/** A purchase received into a warehouse: lots with their expiry, quantities and dollar prices (M9). */
+export const purchaseSchema = z.object({
+  supplierId: z.uuid({ error: "Elige el proveedor." }),
+  warehouseId: z.uuid({ error: "Elige a qué almacén entra." }),
+  purchaseDate: isoDate,
+  terms: z.enum(PURCHASE_TERMS, { error: "Elige contado o crédito." }),
+  exchangeRate: z
+    .string()
+    .trim()
+    .transform((value) => value.replace(",", "."))
+    .pipe(
+      z.string().regex(/^\d{1,4}(\.\d{1,4})?$/, { error: "Escribe el tipo de cambio, por ejemplo 12.00." }),
+    ),
+  invoiceNumber: optionalText(30),
+  observations: optionalText(300),
+  lines: z
+    .array(
+      z.object({
+        presentationId: z.uuid({ error: "Elige el producto." }),
+        lotCode: z.string().trim().max(40, { error: "Admite hasta 40 caracteres." }).optional(),
+        expiresOn: z.union([z.literal(""), isoDate]).optional(),
+        quantity: quantityText("Escribe la cantidad, por ejemplo 24 o 12.5."),
+        unitPrice: z
+          .string()
+          .trim()
+          .transform((value) => value.replace(",", "."))
+          .pipe(
+            z
+              .string()
+              .regex(/^\d{1,9}(\.\d{1,2})?$/, { error: "Escribe el precio en US$, por ejemplo 9.50." }),
+          ),
+      }),
+    )
+    .min(1, { error: "Agrega al menos un producto." }),
+});
+
+export type PurchaseInput = z.input<typeof purchaseSchema>;
+
+export const purchaseSearchSchema = z.object({
+  supplierId: z.uuid().optional().catch(undefined),
+  presentationId: z.uuid().optional().catch(undefined),
+  from: z.iso.date().optional().catch(undefined),
+  to: z.iso.date().optional().catch(undefined),
+});
