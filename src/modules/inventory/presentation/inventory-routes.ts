@@ -12,3 +12,10 @@ export const KARDEX_PATH = "/inventory/kardex";
 export function kardexPath(warehouseId: string, presentationId: string): string {
   return `${KARDEX_PATH}?warehouse=${warehouseId}&presentation=${presentationId}`;
 }
+
+export const COUNTS_PATH = "/inventory/counts";
+export const NEW_COUNT_PATH = "/inventory/counts/new";
+
+export function countPath(countId: string): string {
+  return `${COUNTS_PATH}/${countId}`;
+}

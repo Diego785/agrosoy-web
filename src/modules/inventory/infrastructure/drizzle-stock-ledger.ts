@@ -129,7 +129,7 @@ export function drizzleStockLedger(executor: DbExecutor): StockLedger {
         .select()
         .from(stockMovements)
         .where(and(eq(stockMovements.sourceType, source.type), eq(stockMovements.sourceId, source.id)))
-        .orderBy(asc(stockMovements.createdAt), asc(stockMovements.id));
+        .orderBy(asc(stockMovements.seq));
       return rows.map((row) => ({
         id: row.id,
         location: row.warehouseId
@@ -150,6 +150,14 @@ export function drizzleStockLedger(executor: DbExecutor): StockLedger {
         .from(warehouseStock)
         .where(and(eq(warehouseStock.warehouseId, warehouseId), eq(warehouseStock.lotId, lotId)));
       return row ? Quantity.parse(row.quantity) : Quantity.zero();
+    },
+
+    async warehouseBalances(warehouseId) {
+      const rows = await executor
+        .select({ lotId: warehouseStock.lotId, quantity: warehouseStock.quantity })
+        .from(warehouseStock)
+        .where(and(eq(warehouseStock.warehouseId, warehouseId), sql`${warehouseStock.quantity} <> 0`));
+      return rows.map((row) => ({ lotId: row.lotId, quantity: Quantity.parse(row.quantity) }));
     },
 
     async warehouseHasStock(warehouseId) {

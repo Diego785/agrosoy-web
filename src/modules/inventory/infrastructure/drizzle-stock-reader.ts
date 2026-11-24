@@ -96,7 +96,7 @@ export function drizzleStockReader(executor: DbExecutor): StockReader {
         .innerJoin(lots, eq(lots.id, stockMovements.lotId))
         .leftJoin(users, sql`${users.id}::text = ${stockMovements.createdBy}`)
         .where(and(eq(stockMovements.warehouseId, warehouseId), eq(lots.presentationId, presentationId)))
-        .orderBy(asc(stockMovements.movementDate), asc(stockMovements.createdAt), asc(stockMovements.id));
+        .orderBy(asc(stockMovements.movementDate), asc(stockMovements.seq));
       return rows.map(({ sourceType, sourceId, reversesMovementId, ...row }) => ({
         ...row,
         source: { type: sourceType, id: sourceId },

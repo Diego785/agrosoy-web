@@ -246,9 +246,12 @@ The **ledger** is an append-only table of entries:
   first). Every role sees every warehouse (proposal, M1).
 - **Warehouse transfer:** the origin ships (`transfer_out`, product shows as in transit), the
   destination receives (`transfer_in`) and reports differences. Unconfirmed after 3 days → alert.
-- **Stock count:** administration opens a count; the keeper enters what is physically there
-  without seeing the system quantity; differences are approved with a reason and become a
-  `count_adjustment`.
+- **Stock count (D53):** administration opens a count for a warehouse, one at a time; its keeper
+  (or administration) enters each lot found without seeing the system quantity, and finishes it,
+  which keeps what the system held right then. Administration approves the differences with a
+  reason (movements dated the day of the count: `opening` on the warehouse's first approved count,
+  `count_adjustment` after), sends it back to be counted again, or cancels it. A lot held but not
+  counted is a shortage.
 - **Withdrawal (D44, settled in week 4):** whoever takes product out of a warehouse records it; the
   product is held by the technician until delivery notes cover it or it comes back, and the keeper
   confirms each withdrawal from their warehouse.

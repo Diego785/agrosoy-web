@@ -8,9 +8,22 @@ import { cn } from "cn";
 export type NavigationLink = { label: string; href: string; icon: ReactNode };
 export type NavigationSection = { title?: string; links: NavigationLink[] };
 
-/** The modules in sections, with the current one highlighted (its own pages count, e.g. /users/new). */
+const matches = (pathname: string, href: string) =>
+  href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+
+/**
+ * The modules in sections, with the current one highlighted (its own pages count, e.g. /users/new).
+ * When two links match, the longer one wins: /inventory/counts is Conteos, not Stock.
+ */
 export function NavigationLinks({ sections }: { sections: NavigationSection[] }) {
   const pathname = usePathname();
+  const currentHref = sections
+    .flatMap((section) => section.links.map((link) => link.href))
+    .filter((href) => matches(pathname, href))
+    .reduce<string | undefined>(
+      (longest, href) => (!longest || href.length > longest.length ? href : longest),
+      undefined,
+    );
 
   return (
     <nav aria-label="Módulos" className="flex flex-col gap-5 px-3 py-2">
@@ -22,8 +35,7 @@ export function NavigationLinks({ sections }: { sections: NavigationSection[] })
             </p>
           )}
           {section.links.map(({ label, href, icon }) => {
-            const current =
-              href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+            const current = href === currentHref;
             return (
               <Link
                 key={href}

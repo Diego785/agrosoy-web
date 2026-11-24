@@ -42,7 +42,16 @@ up without re-reading the whole history.
   in the presentation's sale unit. Checked in the browser on `agrosoy_listas_revision` (migrated to
   0031): a warehouse created, its repeated name rejected, the start day saved, test stock listed
   with its expiry badge and kardex, and deactivating a warehouse with stock refused. The minimum
-  stock alert waits for step 9. Next: step 4, counts and opening stock.
+  stock alert waits for step 9.
+- **Week 4, step 4 (D53):** Inventario → Conteos: administration opens a count; the warehouse's
+  keeper enters lots blind (product, code or S/L, expiry, quantity) and finishes it; administration
+  sees system, counted and difference, then approves with a reason, sends it back or cancels it.
+  The first approved count of a warehouse is its opening stock. Stock movements gained `seq` so
+  movements written together keep their order (migration 0032 with the counts). The menu highlights
+  the most specific link (Conteos, not Stock, on /inventory/counts). Checked in the browser on
+  `agrosoy_listas_revision`: a count opened, two lots entered (one matched an existing lot written
+  in lower case), finished, the differences +10, −5 and −25 (a lot not counted) approved, and the
+  stock page showed the result. Next: step 5, notes take stock.
 
 ## 2026-11-20 (branch `feature/week-3`)
 

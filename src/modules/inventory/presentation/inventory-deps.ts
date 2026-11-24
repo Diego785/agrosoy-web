@@ -3,10 +3,12 @@ import { drizzleAuditTrail } from "@/shared/infrastructure/audit/drizzle-audit-t
 import type { DbExecutor } from "@/shared/infrastructure/db/client";
 import { drizzleSettingsStore } from "@/shared/infrastructure/db/app-settings";
 import { todayInBolivia } from "@/shared/presentation/business-date";
+import type { CountDeps } from "../application/count-use-cases";
 import type { InventorySettingsDeps } from "../application/inventory-settings";
 import type { StockQueryDeps } from "../application/stock-queries";
 import type { WarehouseDeps } from "../application/warehouse-use-cases";
-import { drizzleStockLedger } from "../infrastructure/drizzle-stock-ledger";
+import { drizzleCountRepository } from "../infrastructure/drizzle-count-repository";
+import { drizzleLotRepository, drizzleStockLedger } from "../infrastructure/drizzle-stock-ledger";
 import { drizzleStockReader } from "../infrastructure/drizzle-stock-reader";
 import { drizzleWarehouseRepository } from "../infrastructure/drizzle-warehouse-repository";
 import { inventoryLookups } from "../infrastructure/inventory-lookups";
@@ -31,4 +33,15 @@ export function stockQueryDeps(executor: DbExecutor): StockQueryDeps {
 
 export function inventorySettingsDeps(executor: DbExecutor): InventorySettingsDeps {
   return { settings: drizzleSettingsStore(executor), audit: drizzleAuditTrail(executor) };
+}
+
+export function countDeps(executor: DbExecutor): CountDeps {
+  return {
+    counts: drizzleCountRepository(executor),
+    warehouses: drizzleWarehouseRepository(executor),
+    lots: drizzleLotRepository(executor),
+    stock: drizzleStockLedger(executor),
+    lookups: inventoryLookups(executor),
+    audit: drizzleAuditTrail(executor),
+  };
 }

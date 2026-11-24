@@ -1,9 +1,11 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   check,
   date,
   index,
+  timestamp,
   numeric,
   pgTable,
   primaryKey,
@@ -16,6 +18,7 @@ import { presentations } from "@/modules/catalog/infrastructure/catalog.tables";
 import { zones } from "@/modules/customers/infrastructure/customers.tables";
 import { users } from "@/modules/identity/infrastructure/auth.tables";
 import { createdAt, id, timestamps } from "@/shared/infrastructure/db/columns";
+import { COUNT_STATUSES } from "../domain/count";
 import { STOCK_MOVEMENT_KINDS, STOCK_SOURCE_TYPES } from "../domain/stock";
 
 export const WAREHOUSE_NAME_KEY = "warehouses_comparison_name_key";
@@ -65,6 +68,8 @@ export const stockMovements = pgTable(
   "stock_movements",
   {
     id: id(),
+    /** Insertion order, so movements written together keep their order in the kardex. */
+    seq: bigint({ mode: "number" }).notNull().generatedAlwaysAsIdentity(),
     movementDate: date({ mode: "string" }).notNull(),
     kind: text({ enum: STOCK_MOVEMENT_KINDS }).notNull(),
     warehouseId: uuid().references(() => warehouses.id),
@@ -128,5 +133,63 @@ export const technicianStock = pgTable(
   (table) => [
     primaryKey({ columns: [table.technicianId, table.lotId] }),
     check(TECHNICIAN_STOCK_CHECK, sql`${table.quantity} >= 0`),
+  ],
+);
+
+export const ACTIVE_COUNT_KEY = "stock_counts_one_active_per_warehouse";
+
+/** A physical count of a warehouse (proposal, section 7); approving it adjusts the stock (D51). */
+export const stockCounts = pgTable(
+  "stock_counts",
+  {
+    id: id(),
+    warehouseId: uuid()
+      .notNull()
+      .references(() => warehouses.id),
+    countDate: date({ mode: "string" }).notNull(),
+    status: text({ enum: COUNT_STATUSES }).notNull().default("open"),
+    /** The warehouse's first approved count: its differences are opening stock. */
+    isOpening: boolean().notNull().default(false),
+    /** Why administration approved or cancelled it. */
+    reason: text(),
+    openedBy: text().notNull(),
+    submittedBy: text(),
+    submittedAt: timestamp({ withTimezone: true }),
+    decidedBy: text(),
+    decidedAt: timestamp({ withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [
+    // One count at a time per warehouse, until it is approved or cancelled.
+    uniqueIndex(ACTIVE_COUNT_KEY)
+      .on(table.warehouseId)
+      .where(sql`${table.status} in ('open', 'submitted')`),
+    check(
+      "stock_counts_decided_have_reason",
+      sql`${table.status} not in ('approved', 'cancelled') or ${table.reason} is not null`,
+    ),
+  ],
+);
+
+/** A lot in a count: what the keeper found, and what the system held when they finished. */
+export const stockCountLines = pgTable(
+  "stock_count_lines",
+  {
+    id: id(),
+    countId: uuid()
+      .notNull()
+      .references(() => stockCounts.id, { onDelete: "cascade" }),
+    lotId: uuid()
+      .notNull()
+      .references(() => lots.id),
+    /** Null for a lot the system held that the keeper didn't count. */
+    countedQuantity: numeric({ precision: 12, scale: 3 }),
+    systemQuantity: numeric({ precision: 12, scale: 3 }),
+    enteredBy: text(),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex("stock_count_lines_count_lot_key").on(table.countId, table.lotId),
+    check("stock_count_lines_counted_not_negative", sql`${table.countedQuantity} >= 0`),
   ],
 );

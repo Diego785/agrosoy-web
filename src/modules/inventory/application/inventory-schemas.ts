@@ -15,3 +15,40 @@ export const warehouseSchema = z.object({
 });
 
 export type WarehouseInput = z.input<typeof warehouseSchema>;
+
+const isoDate = z.iso.date({ error: "Escribe la fecha como dd/mm/aaaa." });
+
+/** Up to 3 decimals, with a point or a comma; checked again as a Quantity by the use case. */
+const quantityText = (message: string) =>
+  z
+    .string()
+    .trim()
+    .transform((value) => value.replace(",", "."))
+    .pipe(z.string().regex(/^\d{1,9}(\.\d{1,3})?$/, { error: message }));
+
+export const openCountSchema = z.object({
+  warehouseId: z.uuid({ error: "Elige el almacén." }),
+  countDate: isoDate,
+});
+
+export type OpenCountInput = z.input<typeof openCountSchema>;
+
+/** A lot the keeper counted: the presentation, its code as printed (empty for S/L) and how many. */
+export const countLineSchema = z.object({
+  presentationId: z.uuid({ error: "Elige el producto." }),
+  lotCode: z.string().trim().max(40, { error: "Admite hasta 40 caracteres." }).optional(),
+  expiresOn: z.union([z.literal(""), isoDate]).optional(),
+  quantity: quantityText("Escribe la cantidad, por ejemplo 24 o 12.5."),
+});
+
+export type CountLineInput = z.input<typeof countLineSchema>;
+
+export const countReasonSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(5, { error: "Explica el motivo." })
+    .max(500, { error: "Admite hasta 500 caracteres." }),
+});
+
+export type CountReasonInput = z.input<typeof countReasonSchema>;

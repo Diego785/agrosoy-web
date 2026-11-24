@@ -1,5 +1,6 @@
 import type { ContentUnit, SaleUnit } from "@/modules/catalog/domain/product";
 import type { Quantity } from "@/shared/domain/quantity";
+import type { CountStatus } from "../domain/count";
 import type { LotRecord, StockMovement, StockMovementKind, StockPosting, StockSource } from "../domain/stock";
 import type { WarehouseRecord } from "../domain/warehouse";
 
@@ -45,6 +46,8 @@ export interface StockLedger {
   /** What a warehouse holds of a lot now. */
   warehouseQuantity(warehouseId: string, lotId: string): Promise<Quantity>;
   warehouseHasStock(warehouseId: string): Promise<boolean>;
+  /** Every lot the warehouse holds now, leaving out the ones at zero. */
+  warehouseBalances(warehouseId: string): Promise<{ lotId: string; quantity: Quantity }[]>;
 }
 
 /** A presentation as stock pages name it: "001 · Fulvin 40-22 · 20 L", counted in its sale unit (D52). */
@@ -97,11 +100,69 @@ export interface StockReader {
   kardex(warehouseId: string, presentationId: string): Promise<KardexMovement[]>;
 }
 
+/** A lot in a count, as its page shows it. */
+export type CountLineView = {
+  id: string;
+  presentation: StockPresentation;
+  lot: StockLot;
+  /** Null for a lot the system held that the keeper didn't count. */
+  counted: string | null;
+  /** What the system held when the keeper finished; null while the count is open, and for the keeper. */
+  system: string | null;
+};
+
+export type CountView = {
+  id: string;
+  warehouse: { id: string; name: string; keeperId: string | null };
+  countDate: string;
+  status: CountStatus;
+  isOpening: boolean;
+  /** Why administration approved or cancelled it. */
+  reason: string | null;
+  openedByName: string | null;
+  submittedAt: Date | null;
+  approvedAt: Date | null;
+  lines: CountLineView[];
+};
+
+export type CountListItem = Omit<CountView, "lines" | "reason"> & { lineCount: number };
+
+export interface CountRepository {
+  insert(count: { warehouseId: string; countDate: string }, openedBy: string): Promise<{ id: string }>;
+  findById(id: string): Promise<CountView | undefined>;
+  /** Newest first. */
+  list(): Promise<CountListItem[]>;
+  /** The warehouse's count still open or waiting for approval, if any. */
+  activeIn(warehouseId: string): Promise<{ id: string } | undefined>;
+  hasApproved(warehouseId: string): Promise<boolean>;
+  /** Sets what the keeper counted of a lot, adding the lot to the count if it is new. */
+  saveLine(countId: string, lotId: string, counted: Quantity, enteredBy: string): Promise<void>;
+  /** NOT_FOUND when the line isn't in the count. */
+  removeLine(countId: string, lineId: string): Promise<void>;
+  /** What the system held of each lot when the keeper finished; lots not counted get a line too. */
+  saveSystemQuantities(
+    countId: string,
+    held: readonly { lotId: string; quantity: Quantity }[],
+  ): Promise<void>;
+  /** Back to counting: system figures cleared, and the lines nobody counted gone. */
+  clearSystemQuantities(countId: string): Promise<void>;
+  /** Moves the count on; INVALID_STATE when it isn't in `from` any more (someone moved it first). */
+  setStatus(
+    countId: string,
+    from: CountStatus,
+    to: CountStatus,
+    change: { actorId: string; reason?: string; isOpening?: boolean },
+  ): Promise<void>;
+}
+
 /** A person who can keep a warehouse: keepers, and technicians, since a keeper often also sells. */
 export type KeeperCandidate = { id: string; name: string };
 
 /** Facts from other modules a warehouse needs. */
 export interface InventoryLookups {
+  /** Active presentations of active products, for a count or a purchase to choose from. */
+  presentationOptions(): Promise<StockPresentation[]>;
+  isActivePresentation(id: string): Promise<boolean>;
   activeZones(): Promise<{ id: string; name: string }[]>;
   isActiveZone(id: string): Promise<boolean>;
   keeperCandidates(): Promise<KeeperCandidate[]>;

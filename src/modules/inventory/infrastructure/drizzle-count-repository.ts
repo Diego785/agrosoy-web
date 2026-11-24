@@ -1,0 +1,166 @@
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
+import { presentations, products } from "@/modules/catalog/infrastructure/catalog.tables";
+import { users } from "@/modules/identity/infrastructure/auth.tables";
+import { DomainError } from "@/shared/domain/domain-error";
+import type { DbExecutor } from "@/shared/infrastructure/db/client";
+import type { CountRepository, CountView } from "../application/inventory-ports";
+import { lots, stockCountLines, stockCounts, warehouses } from "./inventory.tables";
+
+export function drizzleCountRepository(executor: DbExecutor): CountRepository {
+  const header = () =>
+    executor
+      .select({
+        id: stockCounts.id,
+        warehouse: { id: warehouses.id, name: warehouses.name, keeperId: warehouses.keeperId },
+        countDate: stockCounts.countDate,
+        status: stockCounts.status,
+        isOpening: stockCounts.isOpening,
+        reason: stockCounts.reason,
+        openedByName: users.name,
+        submittedAt: stockCounts.submittedAt,
+        approvedAt: sql<Date | null>`case when ${stockCounts.status} = 'approved' then ${stockCounts.decidedAt} end`,
+      })
+      .from(stockCounts)
+      .innerJoin(warehouses, eq(warehouses.id, stockCounts.warehouseId))
+      .leftJoin(users, sql`${users.id}::text = ${stockCounts.openedBy}`);
+
+  return {
+    async insert({ warehouseId, countDate }, openedBy) {
+      const [row] = await executor
+        .insert(stockCounts)
+        .values({ warehouseId, countDate, openedBy })
+        .returning({ id: stockCounts.id });
+      if (!row) throw new Error("Insert returned no count");
+      return row;
+    },
+
+    async findById(id) {
+      const [row] = await header().where(eq(stockCounts.id, id));
+      if (!row) return undefined;
+      const lines = await executor
+        .select({
+          id: stockCountLines.id,
+          presentation: {
+            id: presentations.id,
+            code: presentations.code,
+            productName: products.name,
+            content: presentations.content,
+            unit: presentations.unit,
+            saleUnit: presentations.saleUnit,
+          },
+          lot: { id: lots.id, code: lots.code, expiresOn: lots.expiresOn },
+          counted: stockCountLines.countedQuantity,
+          system: stockCountLines.systemQuantity,
+        })
+        .from(stockCountLines)
+        .innerJoin(lots, eq(lots.id, stockCountLines.lotId))
+        .innerJoin(presentations, eq(presentations.id, lots.presentationId))
+        .innerJoin(products, eq(products.id, presentations.productId))
+        .where(eq(stockCountLines.countId, id))
+        .orderBy(asc(products.comparisonName), asc(presentations.content), asc(lots.code));
+      return { ...row, lines } satisfies CountView;
+    },
+
+    async list() {
+      const [rows, totals] = await Promise.all([
+        header().orderBy(desc(stockCounts.countDate), desc(stockCounts.createdAt)),
+        executor
+          .select({ countId: stockCountLines.countId, lines: count() })
+          .from(stockCountLines)
+          .where(isNotNull(stockCountLines.countedQuantity))
+          .groupBy(stockCountLines.countId),
+      ]);
+      const counted = new Map(totals.map((total) => [total.countId, total.lines]));
+      return rows.map((row) => ({ ...row, lineCount: counted.get(row.id) ?? 0 }));
+    },
+
+    async activeIn(warehouseId) {
+      const [row] = await executor
+        .select({ id: stockCounts.id })
+        .from(stockCounts)
+        .where(
+          and(eq(stockCounts.warehouseId, warehouseId), inArray(stockCounts.status, ["open", "submitted"])),
+        );
+      return row;
+    },
+
+    async hasApproved(warehouseId) {
+      const total = await executor.$count(
+        stockCounts,
+        and(eq(stockCounts.warehouseId, warehouseId), eq(stockCounts.status, "approved")),
+      );
+      return total > 0;
+    },
+
+    async saveLine(countId, lotId, counted, enteredBy) {
+      await executor
+        .insert(stockCountLines)
+        .values({ countId, lotId, countedQuantity: counted.toDecimalString(), enteredBy })
+        .onConflictDoUpdate({
+          target: [stockCountLines.countId, stockCountLines.lotId],
+          set: { countedQuantity: counted.toDecimalString(), enteredBy, updatedAt: new Date() },
+        });
+    },
+
+    async removeLine(countId, lineId) {
+      const removed = await executor
+        .delete(stockCountLines)
+        .where(and(eq(stockCountLines.id, lineId), eq(stockCountLines.countId, countId)))
+        .returning({ id: stockCountLines.id });
+      if (removed.length === 0)
+        throw new DomainError("NOT_FOUND", { entity: "stock_count_line", id: lineId });
+    },
+
+    async saveSystemQuantities(countId, held) {
+      for (const { lotId, quantity } of held) {
+        await executor
+          .insert(stockCountLines)
+          .values({ countId, lotId, systemQuantity: quantity.toDecimalString() })
+          .onConflictDoUpdate({
+            target: [stockCountLines.countId, stockCountLines.lotId],
+            set: { systemQuantity: quantity.toDecimalString() },
+          });
+      }
+      // Lots counted that the system didn't hold were held as none.
+      const heldLots = held.map((line) => line.lotId);
+      await executor
+        .update(stockCountLines)
+        .set({ systemQuantity: "0" })
+        .where(
+          and(
+            eq(stockCountLines.countId, countId),
+            heldLots.length > 0 ? notInArray(stockCountLines.lotId, heldLots) : undefined,
+          ),
+        );
+    },
+
+    async clearSystemQuantities(countId) {
+      await executor
+        .delete(stockCountLines)
+        .where(and(eq(stockCountLines.countId, countId), isNull(stockCountLines.countedQuantity)));
+      await executor
+        .update(stockCountLines)
+        .set({ systemQuantity: null })
+        .where(eq(stockCountLines.countId, countId));
+    },
+
+    async setStatus(countId, from, to, { actorId, reason, isOpening }) {
+      const now = new Date();
+      const updated = await executor
+        .update(stockCounts)
+        .set({
+          status: to,
+          ...(to === "submitted" ? { submittedBy: actorId, submittedAt: now } : {}),
+          ...(to === "open" ? { submittedBy: null, submittedAt: null } : {}),
+          ...(to === "approved" || to === "cancelled"
+            ? { decidedBy: actorId, decidedAt: now, reason: reason ?? null }
+            : {}),
+          ...(isOpening !== undefined ? { isOpening } : {}),
+        })
+        .where(and(eq(stockCounts.id, countId), eq(stockCounts.status, from)))
+        .returning({ id: stockCounts.id });
+      if (updated.length === 0)
+        throw new DomainError("INVALID_STATE", { entity: "stock_count", id: countId });
+    },
+  };
+}

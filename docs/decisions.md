@@ -892,3 +892,22 @@ quantity, so 200 L of a 20 L Fulvin are 200, not 10. The stock pages say the uni
 **Why:** the price and the note line already count in the sale unit; keeping stock in another unit
 would turn every delivery into a conversion that rounds, and product sold by the liter can leave a
 container open.
+
+## D53 · A count compares with what the system held when the keeper finished
+
+**Decision:** administration opens a count for a warehouse (one at a time per warehouse). Its keeper,
+or administration, enters each lot found: product, code (empty is "S/L"), expiry and quantity; the
+same lot entered again replaces what was entered. Nobody but administration sees the system's
+figures until the count is approved. When the keeper finishes, the system keeps what it held of
+every lot right then, beside what was counted. Administration then approves the differences with a
+reason, sends the count back to be counted again, or cancels it with a reason.
+
+- Each difference is a movement dated the day of the count: `opening` stock for what a warehouse's
+  first approved count found (D51), a `count_adjustment` otherwise.
+- A lot the system held that nobody counted counts as none: a shortage.
+- Comparing with what was held when the keeper finished, not when administration approves, keeps
+  the deliveries made in between from showing up as differences.
+
+**Why:** the proposal's count (section 7): blind, entered from the phone, approved with a reason,
+and the base of each warehouse's opening stock. Administration rarely approves on the day of the
+count, and the warehouse keeps selling meanwhile.

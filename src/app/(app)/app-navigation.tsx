@@ -1,6 +1,7 @@
 import {
   BoxesIcon,
   Building2Icon,
+  ClipboardCheckIcon,
   ClipboardListIcon,
   FileSpreadsheetIcon,
   HistoryIcon,
@@ -47,6 +48,7 @@ const NAVIGATION: readonly { title?: string; items: readonly NavigationItem[] }[
     title: "Inventario",
     items: [
       { label: "Stock", href: "/inventory", icon: BoxesIcon, permission: "inventory.view" },
+      { label: "Conteos", href: "/inventory/counts", icon: ClipboardCheckIcon, permission: "inventory.view" },
       { label: "Almacenes", href: "/warehouses", icon: WarehouseIcon, permission: "inventory.view" },
     ],
   },
