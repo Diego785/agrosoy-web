@@ -262,6 +262,8 @@ The **ledger** is an append-only table of entries:
   own; keepers and administration for anyone); the stock moves at once to the technician, who holds
   it until delivery notes cover it (D54) or it comes back with a withdrawal return. The warehouse's
   keeper confirms each one afterwards; a mistake is voided with a reason.
+- **What a technician holds:** per lot, since the day its holding last rose from zero, with every
+  withdrawal, note (number and customer) and return behind it (Stock → a technician's name).
 - Every stock change comes from a document: note, purchase, transfer, withdrawal or approved
   adjustment.
 - Agrosoil uses one paper "traspaso" form for both moves; in the system a **warehouse transfer**

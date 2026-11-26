@@ -1,6 +1,8 @@
 import { and, asc, eq, gt, ilike, or, sql } from "drizzle-orm";
 import { presentations, products } from "@/modules/catalog/infrastructure/catalog.tables";
+import { customers } from "@/modules/customers/infrastructure/customers.tables";
 import { users } from "@/modules/identity/infrastructure/auth.tables";
+import { deliveryNotes } from "@/modules/sales/infrastructure/notes.tables";
 import type { DbExecutor } from "@/shared/infrastructure/db/client";
 import type { StockReader } from "../application/inventory-ports";
 import { alias } from "drizzle-orm/pg-core";
@@ -136,6 +138,50 @@ export function drizzleStockReader(executor: DbExecutor): StockReader {
         source: { type: sourceType, id: sourceId },
         isReversal: reversesMovementId !== null,
       }));
+    },
+
+    async technicianKardex(technicianId) {
+      const rows = await executor
+        .select({
+          id: stockMovements.id,
+          date: stockMovements.movementDate,
+          kind: stockMovements.kind,
+          presentation: presentationColumns,
+          lot: lotColumns,
+          quantity: stockMovements.quantity,
+          sourceType: stockMovements.sourceType,
+          sourceId: stockMovements.sourceId,
+          reversesMovementId: stockMovements.reversesMovementId,
+          createdByName: users.name,
+          noteNumber: deliveryNotes.number,
+          customerName: customers.name,
+        })
+        .from(stockMovements)
+        .innerJoin(lots, eq(lots.id, stockMovements.lotId))
+        .innerJoin(presentations, eq(presentations.id, lots.presentationId))
+        .innerJoin(products, eq(products.id, presentations.productId))
+        .leftJoin(users, sql`${users.id}::text = ${stockMovements.createdBy}`)
+        .leftJoin(
+          deliveryNotes,
+          and(eq(stockMovements.sourceType, "delivery_note"), eq(deliveryNotes.id, stockMovements.sourceId)),
+        )
+        .leftJoin(customers, eq(customers.id, deliveryNotes.customerId))
+        .where(eq(stockMovements.technicianId, technicianId))
+        .orderBy(asc(stockMovements.movementDate), asc(stockMovements.seq));
+      return rows.map(({ sourceType, sourceId, reversesMovementId, noteNumber, customerName, ...row }) => ({
+        ...row,
+        source: { type: sourceType, id: sourceId },
+        isReversal: reversesMovementId !== null,
+        note: customerName === null ? null : { number: noteNumber, customerName },
+      }));
+    },
+
+    async technician(id) {
+      const [row] = await executor
+        .select({ id: users.id, name: users.name })
+        .from(users)
+        .where(eq(users.id, id));
+      return row;
     },
   };
 }

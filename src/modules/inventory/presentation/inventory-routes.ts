@@ -54,3 +54,8 @@ export function editSupplierPath(supplierId: string): string {
 /** The stock page's "Bajo el mínimo" section, which the home page links to. */
 export const BELOW_MINIMUM_ID = "bajo-el-minimo";
 export const BELOW_MINIMUM_PATH = `${STOCK_PATH}#${BELOW_MINIMUM_ID}`;
+
+/** What a technician holds, since when, and the notes that covered it (D44). */
+export function technicianStockPath(technicianId: string): string {
+  return `${STOCK_PATH}/technicians/${technicianId}`;
+}

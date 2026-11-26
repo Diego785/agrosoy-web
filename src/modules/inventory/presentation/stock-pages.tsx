@@ -8,7 +8,7 @@ import { isDomainError } from "@/shared/domain/domain-error";
 import { getDb } from "@/shared/infrastructure/db/client";
 import { todayInBolivia } from "@/shared/presentation/business-date";
 import { EmptyState } from "@/shared/presentation/empty-state";
-import { formatDate, formatQuantity } from "@/shared/presentation/format";
+import { formatDate, formatDocumentNumber, formatQuantity } from "@/shared/presentation/format";
 import { LiveFilterForm } from "@/shared/presentation/live-filter-form";
 import { CardField, CardList, CardListItem, WideOnly } from "@/shared/presentation/responsive-list";
 import { SearchInput } from "@/shared/presentation/search-input";
@@ -36,9 +36,10 @@ import {
   listTechnicianStock,
   listWarehouseStock,
   stockKardex,
+  technicianHoldings,
 } from "../application/stock-queries";
 import { listWarehouses } from "../application/warehouse-use-cases";
-import { expiryStatus } from "../domain/stock";
+import { daysBetween, expiryStatus } from "../domain/stock";
 import { inventorySettingsDeps, stockQueryDeps, warehouseDeps } from "./inventory-deps";
 import { InventoryStartForm } from "./inventory-start-form";
 import {
@@ -46,6 +47,7 @@ import {
   countPath,
   kardexPath,
   purchasePath,
+  technicianStockPath,
   transferPath,
   withdrawalPath,
 } from "./inventory-routes";
@@ -245,8 +247,15 @@ export async function TechnicianStock() {
           </TableHeader>
           <TableBody>
             {rows.map((row) => (
-              <TableRow key={`${row.technician.id}|${row.lot.id}`}>
-                <TableCell className="font-medium">{row.technician.name}</TableCell>
+              <TableRow key={`${row.technician.id}|${row.lot.id}`} className="group relative">
+                <TableCell>
+                  <Link
+                    href={technicianStockPath(row.technician.id)}
+                    className="font-medium group-hover:text-primary after:absolute after:inset-0"
+                  >
+                    {row.technician.name}
+                  </Link>
+                </TableCell>
                 <TableCell>{stockPresentationLabel(row.presentation)}</TableCell>
                 <TableCell>
                   <LotCell lot={row.lot} today={today} />
@@ -261,9 +270,14 @@ export async function TechnicianStock() {
       </WideOnly>
       <CardList label="En manos de técnicos">
         {rows.map((row) => (
-          <CardListItem key={`${row.technician.id}|${row.lot.id}`} className="gap-2">
+          <CardListItem key={`${row.technician.id}|${row.lot.id}`} className="relative gap-2">
             <div className="flex items-center justify-between gap-3">
-              <span className="min-w-0 truncate font-medium">{row.technician.name}</span>
+              <Link
+                href={technicianStockPath(row.technician.id)}
+                className="min-w-0 truncate font-medium after:absolute after:inset-0"
+              >
+                {row.technician.name}
+              </Link>
               <span className="shrink-0 font-medium tabular-nums">
                 {stockQuantityLabel(row.presentation, row.quantity)}
               </span>
@@ -360,8 +374,15 @@ export function StockTableSkeleton() {
 }
 
 /** The document behind a movement: a link to its page. */
-function MovementDocument({ movement }: { movement: KardexMovement }) {
-  const label = `${MOVEMENT_KIND_LABELS[movement.kind]}${movement.isReversal ? " (anulación)" : ""}`;
+function MovementDocument({
+  movement,
+  number,
+}: {
+  movement: Pick<KardexMovement, "kind" | "isReversal" | "source">;
+  /** A note's number, shown after its kind. */
+  number?: number | null;
+}) {
+  const label = `${MOVEMENT_KIND_LABELS[movement.kind]}${number ? ` Nº ${formatDocumentNumber(number)}` : ""}${movement.isReversal ? " (anulación)" : ""}`;
   const href =
     movement.source.type === "delivery_note"
       ? notePath(movement.source.id)
@@ -491,6 +512,197 @@ export function KardexTableSkeleton() {
         ]}
       />
       <CardListSkeleton lines={1} />
+    </Loading>
+  );
+}
+
+/** What a technician holds, since when, and every withdrawal, note and return behind it (D44). */
+export async function TechnicianHoldings({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const actor = await requireActor();
+  const today = todayInBolivia();
+  const view = await technicianHoldings(stockQueryDeps(getDb()), actor, id).catch((error: unknown) => {
+    if (isDomainError(error) && (error.code === "NOT_FOUND" || error.code === "VALIDATION_FAILED"))
+      notFound();
+    throw error;
+  });
+  const quantity = (value: string) => formatQuantity(value.replace(/^-/, ""));
+  const heldFor = (since: string) => {
+    const days = daysBetween(since, today);
+    return days === 0 ? "hoy" : days === 1 ? "hace 1 día" : `hace ${days} días`;
+  };
+
+  return (
+    <div className="flex flex-col gap-8">
+      <section className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <h2 className="flex items-center gap-2 text-base font-semibold">
+            <UserRoundIcon className="size-4 text-muted-foreground" aria-hidden />
+            {view.technician.name}
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Lo que retiró de un almacén y todavía no cubren sus boletas ni volvió al almacén.
+          </p>
+        </div>
+        {view.holdings.length === 0 ? (
+          <EmptyState icon={<UserRoundIcon />} title="No tiene producto retirado">
+            Lo que retiró ya lo cubrieron sus boletas o volvió al almacén.
+          </EmptyState>
+        ) : (
+          <>
+            <WideOnly>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Producto</TableHead>
+                    <TableHead>Lote</TableHead>
+                    <TableHead className="text-right">Tiene</TableHead>
+                    <TableHead>Desde</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {view.holdings.map((row) => (
+                    <TableRow key={row.lot.id}>
+                      <TableCell className="font-medium">
+                        {stockPresentationLabel(row.presentation)}
+                      </TableCell>
+                      <TableCell>
+                        <LotCell lot={row.lot} today={today} />
+                      </TableCell>
+                      <TableCell className="text-right font-medium tabular-nums">
+                        {stockQuantityLabel(row.presentation, row.quantity)}
+                      </TableCell>
+                      <TableCell className="tabular-nums">
+                        {formatDate(row.since)}
+                        <span className="block text-xs text-muted-foreground">{heldFor(row.since)}</span>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </WideOnly>
+            <CardList label="Lo que tiene">
+              {view.holdings.map((row) => (
+                <CardListItem key={row.lot.id} className="gap-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="min-w-0 truncate font-medium">
+                      {stockPresentationLabel(row.presentation)}
+                    </span>
+                    <span className="shrink-0 font-medium tabular-nums">
+                      {stockQuantityLabel(row.presentation, row.quantity)}
+                    </span>
+                  </div>
+                  <CardField label="Lote">
+                    <LotCell lot={row.lot} today={today} />
+                  </CardField>
+                  <CardField label="Desde">
+                    {formatDate(row.since)} · {heldFor(row.since)}
+                  </CardField>
+                </CardListItem>
+              ))}
+            </CardList>
+          </>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <h2 className="flex items-center gap-2 text-base font-semibold">
+            <HistoryIcon className="size-4 text-muted-foreground" aria-hidden />
+            Movimientos
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Sus retiros, las boletas que salieron de lo que tenía y lo que devolvió. Lo más reciente primero.
+          </p>
+        </div>
+        {view.movements.length === 0 ? (
+          <EmptyState icon={<HistoryIcon />} title="Todavía no retiró producto" />
+        ) : (
+          <>
+            <WideOnly>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-28">Fecha</TableHead>
+                    <TableHead>Movimiento</TableHead>
+                    <TableHead>Producto</TableHead>
+                    <TableHead>Lote</TableHead>
+                    <TableHead className="text-right">Entra</TableHead>
+                    <TableHead className="text-right">Sale</TableHead>
+                    <TableHead className="text-right">Saldo del lote</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {view.movements.map((movement) => (
+                    <TableRow key={movement.id}>
+                      <TableCell className="text-muted-foreground tabular-nums">
+                        {formatDate(movement.date)}
+                      </TableCell>
+                      <TableCell>
+                        <MovementDocument movement={movement} number={movement.note?.number} />
+                        {movement.note && (
+                          <span className="block text-xs text-muted-foreground">
+                            {movement.note.customerName}
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell>{stockPresentationLabel(movement.presentation)}</TableCell>
+                      <TableCell className="tabular-nums">{movement.lot.code}</TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {movement.quantity.startsWith("-") ? "" : quantity(movement.quantity)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {movement.quantity.startsWith("-") ? quantity(movement.quantity) : ""}
+                      </TableCell>
+                      <TableCell className="text-right font-medium tabular-nums">
+                        {formatQuantity(movement.balance)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </WideOnly>
+            <CardList label="Movimientos">
+              {view.movements.map((movement) => (
+                <CardListItem key={movement.id} className="gap-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <MovementDocument movement={movement} number={movement.note?.number} />
+                    <span className="shrink-0 font-medium tabular-nums">
+                      {movement.quantity.startsWith("-") ? "−" : "+"}
+                      {quantity(movement.quantity)}
+                    </span>
+                  </div>
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {formatDate(movement.date)}
+                    {movement.note && ` · ${movement.note.customerName}`} ·{" "}
+                    {stockPresentationLabel(movement.presentation)} · lote {movement.lot.code} · saldo{" "}
+                    {formatQuantity(movement.balance)}
+                  </span>
+                </CardListItem>
+              ))}
+            </CardList>
+          </>
+        )}
+      </section>
+    </div>
+  );
+}
+
+/** The technician's page while it loads, laid out like `TechnicianHoldings`. */
+export function TechnicianHoldingsSkeleton() {
+  return (
+    <Loading label="Cargando lo que tiene el técnico" className="gap-8">
+      <Skeleton className="h-4 w-64" />
+      <TableSkeleton
+        rows={3}
+        columns={[
+          { shape: "text" },
+          { shape: "short" },
+          { shape: "short", align: "right" },
+          { shape: "short" },
+        ]}
+      />
+      <CardListSkeleton rows={3} lines={2} />
     </Loading>
   );
 }

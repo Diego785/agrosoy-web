@@ -1,4 +1,4 @@
-import type { Quantity } from "@/shared/domain/quantity";
+import { Quantity } from "@/shared/domain/quantity";
 import { stockPosting, type StockPosting } from "./stock";
 
 /**
@@ -46,4 +46,22 @@ export function withdrawalPostings(input: {
       source,
     }),
   ]);
+}
+
+/**
+ * What a technician holds of each lot, and since when: the day its balance last rose from zero, so
+ * product covered by notes and taken out again counts from the new withdrawal (D44). Movements come
+ * oldest first; lots back at zero are left out.
+ */
+export function heldSince(
+  movements: readonly { lotId: string; date: string; quantity: Quantity }[],
+): Map<string, { quantity: Quantity; since: string }> {
+  const held = new Map<string, { quantity: Quantity; since: string }>();
+  for (const movement of movements) {
+    const before = held.get(movement.lotId);
+    const quantity = (before?.quantity ?? Quantity.zero()).add(movement.quantity);
+    if (quantity.isZero()) held.delete(movement.lotId);
+    else held.set(movement.lotId, { quantity, since: before?.since ?? movement.date });
+  }
+  return held;
 }

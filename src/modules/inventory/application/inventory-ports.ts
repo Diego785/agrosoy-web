@@ -105,6 +105,13 @@ export type KardexMovement = {
   createdByName: string | null;
 };
 
+/** A movement of what a technician holds; a delivery names its note and customer (D44). */
+export type TechnicianMovement = Omit<KardexMovement, "lot"> & {
+  presentation: StockPresentation;
+  lot: StockLot;
+  note: { number: number | null; customerName: string } | null;
+};
+
 /** A lot shipped from one warehouse to another and not received yet. */
 export type InTransitRow = {
   transferId: string;
@@ -125,6 +132,10 @@ export interface StockReader {
   presentation(id: string): Promise<StockPresentation | undefined>;
   /** Every movement of the presentation's lots in the warehouse, oldest first. */
   kardex(warehouseId: string, presentationId: string): Promise<KardexMovement[]>;
+  /** Every movement of what the technician held, oldest first. */
+  technicianKardex(technicianId: string): Promise<TechnicianMovement[]>;
+  /** Any user who can hold stock; undefined when there is none with that id. */
+  technician(id: string): Promise<{ id: string; name: string } | undefined>;
 }
 
 /** A lot in a count, as its page shows it. */

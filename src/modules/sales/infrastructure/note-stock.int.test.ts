@@ -6,12 +6,14 @@ import { newUserAccount } from "@/modules/identity/domain/user-account";
 import { drizzleUserDirectory } from "@/modules/identity/infrastructure/drizzle-user-directory";
 import { setInventoryStart } from "@/modules/inventory/application/inventory-settings";
 import { postStock } from "@/modules/inventory/application/stock-service";
+import { technicianHoldings } from "@/modules/inventory/application/stock-queries";
 import { createWarehouse } from "@/modules/inventory/application/warehouse-use-cases";
 import { lotRecord, stockPosting, type StockLocation } from "@/modules/inventory/domain/stock";
 import {
   drizzleLotRepository,
   drizzleStockLedger,
 } from "@/modules/inventory/infrastructure/drizzle-stock-ledger";
+import { drizzleStockReader } from "@/modules/inventory/infrastructure/drizzle-stock-reader";
 import { drizzleWarehouseRepository } from "@/modules/inventory/infrastructure/drizzle-warehouse-repository";
 import { inventoryLookups } from "@/modules/inventory/infrastructure/inventory-lookups";
 import { Quantity } from "@/shared/domain/quantity";
@@ -196,6 +198,23 @@ describe("notes take stock (D54)", () => {
     expect(await held({ technicianId: favioId }, fulvinLot)).toBe("50.000");
     expect(await held({ technicianId: favioId }, energyLot)).toBe("0.000");
     expect(await held({ warehouseId }, fulvinLot)).toBe("50.000");
+
+    // Favio's page: what he still holds since the withdrawal, and the note that covered the rest.
+    const view = await technicianHoldings({ reader: drizzleStockReader(testDb) }, admin, favioId);
+    expect(view.technician.name).toBe("Favio Añez");
+    expect(view.holdings.map((row) => [row.lot.code, row.quantity, row.since])).toEqual([
+      ["F-22", "50.000", "2026-10-20"],
+    ]);
+    const covered = view.movements.filter((movement) => movement.note);
+    expect(
+      covered.map((movement) => [movement.note!.customerName, movement.lot.code, movement.quantity]),
+    ).toEqual(
+      expect.arrayContaining([
+        ["Roberto Mamani", "F-22", "-200.000"],
+        ["Roberto Mamani", "S/L", "-2.000"],
+      ]),
+    );
+    expect(covered.every((movement) => movement.note!.number !== null)).toBe(true);
   });
 
   it("brings a return back into the warehouse it names, in the lot it left with or S/L", async () => {

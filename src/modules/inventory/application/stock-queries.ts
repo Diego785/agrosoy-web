@@ -6,11 +6,14 @@ import { DomainError } from "@/shared/domain/domain-error";
 import { Quantity } from "@/shared/domain/quantity";
 import { normalizeForComparison } from "@/shared/domain/text";
 import { expiryStatus } from "../domain/stock";
+import { heldSince } from "../domain/withdrawal";
 import type {
   InTransitRow,
   KardexMovement,
   StockPresentation,
+  StockLot,
   StockReader,
+  TechnicianMovement,
   TechnicianStockRow,
   Warehouse,
   WarehouseRepository,
@@ -103,4 +106,54 @@ export async function stockKardex(
     return { ...movement, balance: balance.toDecimalString() };
   });
   return { warehouse, presentation, movements };
+}
+
+export type TechnicianHoldingsView = {
+  technician: { id: string; name: string };
+  /** What they hold now, the longest held first. */
+  holdings: { presentation: StockPresentation; lot: StockLot; quantity: string; since: string }[];
+  /** Newest first, each with its lot's balance after it. */
+  movements: (TechnicianMovement & { balance: string })[];
+};
+
+/**
+ * What a technician holds, since when, and every withdrawal, note and return behind it (D44): the
+ * notes that took from their holdings are the ones that covered a withdrawal.
+ */
+export async function technicianHoldings(
+  deps: Pick<StockQueryDeps, "reader">,
+  actor: Actor,
+  technicianId: unknown,
+): Promise<TechnicianHoldingsView> {
+  assertCan(actor, "inventory.view");
+  const id = validateInput(z.uuid(), technicianId);
+  const [technician, movements] = await Promise.all([
+    deps.reader.technician(id),
+    deps.reader.technicianKardex(id),
+  ]);
+  if (!technician) throw new DomainError("NOT_FOUND", { entity: "technician", id });
+
+  const balances = new Map<string, Quantity>();
+  const withBalance = movements.map((movement) => {
+    const balance = (balances.get(movement.lot.id) ?? Quantity.zero()).add(Quantity.parse(movement.quantity));
+    balances.set(movement.lot.id, balance);
+    return { ...movement, balance: balance.toDecimalString() };
+  });
+  const held = heldSince(
+    movements.map((movement) => ({
+      lotId: movement.lot.id,
+      date: movement.date,
+      quantity: Quantity.parse(movement.quantity),
+    })),
+  );
+  const lots = new Map(movements.map((movement) => [movement.lot.id, movement]));
+  const holdings = [...held]
+    .map(([lotId, { quantity, since }]) => ({
+      presentation: lots.get(lotId)!.presentation,
+      lot: lots.get(lotId)!.lot,
+      quantity: quantity.toDecimalString(),
+      since,
+    }))
+    .toSorted((a, b) => a.since.localeCompare(b.since));
+  return { technician, holdings, movements: withBalance.toReversed() };
 }
