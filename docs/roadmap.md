@@ -82,9 +82,9 @@ Recorded on 23 November. The schedule runs a week behind, as the demo guide told
 inventory and purchasing (S4) are built 23–27 November, and reports and travel allowances (S5)
 30 November–4 December. This week's work goes on `feature/week-4`.
 
-| Week | Added                                                                                                                                                                            |
-| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S4   | Discounts on the interest or the capital owed, for negotiated cases (D49). Staging's zones become Norte and Este, with the places in Localidad (administration's data, no code). |
+| Week | Added                                                                                                                                                                                                                                                                                               |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S4   | Discounts on the interest or the capital owed, for negotiated cases (D49). Staging's zones become Norte and Este, with the places in Localidad (administration's data, no code). The customer's name larger, with its NIT or else its CI, on notes, receipts and statements (asked on 25 November). |
 
 ## Week 4 in detail (23–27 November 2026)
 
@@ -94,7 +94,8 @@ warehouses, two kinds of transfer, withdrawals held by the technician (D44), not
 (D18, D29) and "handed over by" defaulting to the keeper. Nothing reaches staging until the whole
 week is done; then week 4 (with D49) is deployed in one go.
 
-**Done:** discounts on interest or capital (D49).
+**Done:** discounts on interest or capital (D49); steps 1–9; the closing up to the merge, with the
+technician's page and the browser pass as a keeper and a technician.
 
 **Agrosoil supplies, without blocking the build:** its warehouses and each one's keeper; the
 manager's answer on who may take product out (D44); the physical count of each warehouse before
@@ -131,7 +132,8 @@ comes first because the meeting of 7 November called it the most important thing
 | 7   | Warehouse transfers        | "Traspaso entre almacenes", apart from "Traspaso de campaña" everywhere. The origin ships (in transit); the destination's keeper receives it and reports what didn't arrive, which stays recorded for administration. Voided only before it is received. Transfers unreceived after 3 days are flagged.                                                                                                                                                                                                                       |
 | 8   | Suppliers and purchases    | Proveedores (name, NIT, phone, contact). Compras: date, supplier, receiving warehouse, cash or credit, exchange rate, invoice number, lines (presentation, lot and expiry, quantity, US$ unit price). Confirming receives the stock; a void reverses it while the stock is still there. The list filters by supplier, product and dates.                                                                                                                                                                                      |
 | 9   | Home page                  | What waits for each person: transfers to receive, withdrawals to confirm, counts to enter or approve, lots about to expire, stock below its minimum.                                                                                                                                                                                                                                                                                                                                                                          |
-| 10  | Close the week             | Decisions, domain model, glossary and progress; browser check of every flow; the week's migrations rehearsed on a copy of staging; `feature/week-4` into `main`; deploy; the demo guide.                                                                                                                                                                                                                                                                                                                                      |
+| 10  | Customer on the documents  | Asked on 25 November. Notes, receipts and statements, on paper (PDF) and on screen, head with the customer's name larger and, under it, "NIT 1023456028", or "CI 4567890" when there is no NIT, saying which one it is; nothing when the customer has neither. Today notes and receipts print "NIT o C.I." without saying which, and statements print neither.                                                                                                                                                                |
+| 11  | Close the week             | Decisions, domain model, glossary and progress; browser check of every flow; the week's migrations rehearsed on a copy of staging; `feature/week-4` into `main`; deploy; the demo guide.                                                                                                                                                                                                                                                                                                                                      |
 
 **Left for week 5 (S5), with the reports:** email notifications (expiring lots, minimum stock,
 transfers unreceived, debt over 90 days), and reports 9–13 as Excel and PDF exports (stock per
