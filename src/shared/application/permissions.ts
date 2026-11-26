@@ -40,8 +40,8 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   admin: PERMISSIONS,
   manager: PERMISSIONS,
   // Technicians can look up any customer and statement, also outside their portfolio (proposal, M7).
-  // Technicians write the delivery notes of their sales, see every warehouse's stock (proposal, M1)
-  // and take product out with a withdrawal (D44).
+  // Technicians write the delivery notes of their sales, see every warehouse's stock (proposal, M1),
+  // take product out with a withdrawal (D44) and count the warehouse they keep, if any (D50).
   sales_technician: [
     "customers.view",
     "statements.view",
@@ -50,6 +50,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "notes.manage",
     "inventory.view",
     "inventory.withdraw",
+    "inventory.count",
   ],
   // Warehouse keepers need customers and products, see the notes they dispatch, record withdrawals
   // for others and count their warehouse (proposal, section 7).

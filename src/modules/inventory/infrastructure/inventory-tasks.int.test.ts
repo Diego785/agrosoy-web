@@ -5,7 +5,13 @@ import { testDb } from "@test/test-database";
 import { Quantity } from "@/shared/domain/quantity";
 import { drizzleAuditTrail } from "@/shared/infrastructure/audit/drizzle-audit-trail";
 import type { Actor } from "@/shared/application/actor";
+import { newUserAccount } from "@/modules/identity/domain/user-account";
+import { drizzleUserDirectory } from "@/modules/identity/infrastructure/drizzle-user-directory";
+import type { Role } from "@/shared/domain/role";
+import { openCount } from "../application/count-use-cases";
 import { inventoryTasks, type InventoryTaskDeps } from "../application/inventory-tasks";
+import { shipTransfer } from "../application/transfer-use-cases";
+import { recordWithdrawal } from "../application/withdrawal-use-cases";
 import { listStockMinimums, setStockMinimum, type MinimumDeps } from "../application/minimum-use-cases";
 import { postStock } from "../application/stock-service";
 import { createWarehouse } from "../application/warehouse-use-cases";
@@ -128,5 +134,66 @@ describe("what waits in inventory on the home page", () => {
     });
     const technician: Actor = actorWithRole("sales_technician");
     expect(await inventoryTasks(taskDeps(), technician)).toBeNull();
+  });
+
+  it("gives each keeper their own work, and administration only what no keeper handles", async () => {
+    const { ids, warehouseId: sanPedro, receive } = await setup();
+    const { id: saulId } = await drizzleUserDirectory(testDb).create(
+      newUserAccount({ name: "Saul Avila", username: "savila", role: "sales_technician" satisfies Role }),
+      "temporary-password",
+    );
+    // A technician named keeper counts their warehouse too (D50 amended).
+    const saul = actorWithRole("sales_technician", saulId, "Saul Avila");
+    const common = {
+      warehouses: drizzleWarehouseRepository(testDb),
+      lots: drizzleLotRepository(testDb),
+      stock: drizzleStockLedger(testDb),
+      lookups: inventoryLookups(testDb),
+      audit: drizzleAuditTrail(testDb),
+      today: () => "2026-11-26",
+    };
+    const { id: canadas } = await createWarehouse(common, admin, {
+      name: "Cuatro Cañadas",
+      keeperId: saulId,
+    });
+    await receive(ids.fulvin, "F-1", null, "10");
+    const { id: lotId } = await drizzleLotRepository(testDb).findOrCreate(
+      lotRecord({ presentationId: ids.fulvin, code: "F-1" }),
+      admin.id,
+    );
+    const line = (quantity: string) => [{ presentationId: ids.fulvin, lotId, quantity }];
+    await shipTransfer({ ...common, transfers: drizzleTransferRepository(testDb) }, admin, {
+      fromWarehouseId: sanPedro,
+      toWarehouseId: canadas,
+      shippedOn: "2026-11-26",
+      lines: line("4"),
+    });
+    await recordWithdrawal({ ...common, withdrawals: drizzleWithdrawalRepository(testDb) }, admin, {
+      direction: "out",
+      warehouseId: sanPedro,
+      technicianId: saulId,
+      withdrawalDate: "2026-11-26",
+      lines: line("1"),
+    });
+    await openCount({ ...common, counts: drizzleCountRepository(testDb) }, admin, {
+      warehouseId: canadas,
+      countDate: "2026-11-27",
+    });
+
+    expect(await inventoryTasks(taskDeps(), saul)).toMatchObject({
+      transfersToReceive: { count: 1 },
+      withdrawalsToConfirm: { count: 0 },
+      countsToEnter: { count: 1 },
+      countsToApprove: { count: 0 },
+    });
+    expect(await inventoryTasks(taskDeps(), admin)).toMatchObject({
+      transfersToReceive: { count: 0 },
+      withdrawalsToConfirm: { count: 1 },
+      countsToEnter: { count: 0 },
+    });
+    // More than 3 days in transit, administration sees it too.
+    expect(await inventoryTasks({ ...taskDeps(), today: () => "2026-12-01" }, admin)).toMatchObject({
+      transfersToReceive: { count: 1, overdue: 1 },
+    });
   });
 });

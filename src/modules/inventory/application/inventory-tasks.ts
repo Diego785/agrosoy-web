@@ -44,8 +44,9 @@ const taskCount = (ids: string[]): TaskCount => ({
 });
 
 /**
- * What waits for each person in inventory (roadmap, week 4): administration sees every warehouse,
- * a keeper the warehouses they keep. Technicians have nothing to act on here.
+ * What waits for each person in inventory (roadmap, week 4): a keeper sees the warehouses they keep;
+ * administration, counts to approve, lots and minimums everywhere, and the rest where no keeper
+ * handles it. Technicians have nothing to act on here.
  */
 export async function inventoryTasks(deps: InventoryTaskDeps, actor: Actor): Promise<InventoryTasks | null> {
   if (!can(actor, "inventory.view")) return null;
@@ -66,13 +67,16 @@ export async function inventoryTasks(deps: InventoryTaskDeps, actor: Actor): Pro
     deps.reader.warehouseStock({}),
     deps.minimums.list({}),
   ]);
-  const toReceive = inTransit.filter((transfer) => canReceive(actor, transfer));
+  // A keeper's own work is theirs: administration sees it where a warehouse has no keeper, and
+  // transfers left in transit more than TRANSFER_ALERT_DAYS (proposal, section 7).
+  const ownsOrUnkept = (keeperId: string | null) => keeperId === actor.id || keeperId === null;
+  const toReceive = inTransit.filter(
+    (transfer) =>
+      canReceive(actor, transfer) && (ownsOrUnkept(transfer.to.keeperId) || isOverdue(transfer, today)),
+  );
   const toEnter = counts.filter(
     (count) =>
-      count.status === "open" &&
-      canEnterCount(actor, count) &&
-      // Administration enters a count itself only where no keeper does it.
-      (count.warehouse.keeperId === actor.id || count.warehouse.keeperId === null),
+      count.status === "open" && canEnterCount(actor, count) && ownsOrUnkept(count.warehouse.keeperId),
   );
   const lots = stock
     .filter((row) => watched.has(row.warehouse.id) && row.lot.expiresOn !== null)
@@ -84,7 +88,10 @@ export async function inventoryTasks(deps: InventoryTaskDeps, actor: Actor): Pro
     },
     withdrawalsToConfirm: taskCount(
       recorded
-        .filter((withdrawal) => canConfirmWithdrawal(actor, withdrawal))
+        .filter(
+          (withdrawal) =>
+            canConfirmWithdrawal(actor, withdrawal) && ownsOrUnkept(withdrawal.warehouse.keeperId),
+        )
         .map((withdrawal) => withdrawal.id),
     ),
     countsToEnter: taskCount(toEnter.map((count) => count.id)),

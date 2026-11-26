@@ -11,6 +11,7 @@ describe("effectivePermissions", () => {
       "notes.manage",
       "inventory.view",
       "inventory.withdraw",
+      "inventory.count",
     ]);
   });
 
@@ -29,6 +30,7 @@ describe("effectivePermissions", () => {
       "notes.manage",
       "inventory.view",
       "inventory.withdraw",
+      "inventory.count",
     ]);
   });
 

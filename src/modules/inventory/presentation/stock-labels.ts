@@ -1,4 +1,8 @@
-import { contentLabel, quantityUnitLabel } from "@/modules/catalog/presentation/catalog-labels";
+import {
+  contentLabel,
+  priceUnitLabel,
+  quantityUnitLabel,
+} from "@/modules/catalog/presentation/catalog-labels";
 import { formatQuantity } from "@/shared/presentation/format";
 import type { StockPresentation } from "../application/inventory-ports";
 import type { ExpiryStatus, StockMovementKind } from "../domain/stock";
@@ -29,5 +33,6 @@ export function stockPresentationLabel(presentation: StockPresentation): string 
 
 /** "200 litros" or "12 envases": stock counts in the presentation's sale unit, as notes do (D52). */
 export function stockQuantityLabel(presentation: StockPresentation, quantity: string): string {
-  return `${formatQuantity(quantity)} ${quantityUnitLabel(presentation)}`;
+  const shown = formatQuantity(quantity);
+  return `${shown} ${shown === "1" ? priceUnitLabel(presentation) : quantityUnitLabel(presentation)}`;
 }

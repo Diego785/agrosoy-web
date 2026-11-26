@@ -95,8 +95,23 @@ up without re-reading the whole history.
   warehouse they name, `count_adjustment`). Migrations 0030–0037 rehearsed on a clone of staging's
   copy (`agrosoy_s4_rehearsal`, from `agrosoy_staging_copia` at 0029): all applied, the 15 new
   tables there, the append-only trigger on `stock_movements`, and the 74 notes, 116 lines and 120
-  ledger entries unchanged (notes keep no warehouse, so nothing old moves stock). Waiting for the
-  developer's approval to merge `feature/week-4` into `main` and deploy.
+  ledger entries unchanged (notes keep no warehouse, so nothing old moves stock).
+- **Step 6 finished:** each technician's page (Stock → their name): what they hold, since when (the
+  day each lot's holding last rose from zero) and every withdrawal, note (number and customer) and
+  return behind it.
+- **Browser pass as a keeper and a technician** on `agrosoy_listas_revision` (their test logins in
+  the scratchpad, not the repo). Favio recorded a withdrawal and a note from what he held, which his
+  page showed as "Entrega Nº 000008" covering 1 of N-77; Saúl, a technician who keeps Cuatro
+  Cañadas, confirmed the withdrawal and received a transfer from "Pendientes". A purchase whose stock
+  had partly left was refused a void and kept its stock; another was voided; a supplier was edited,
+  deactivated (no longer offered) and reactivated. It found three things, fixed:
+  - Saúl couldn't fill in his warehouse's count: `inventory.count` came only with the keeper role.
+    It is now every role's default; being the warehouse's keeper is what lets someone count it (D50
+    amended).
+  - Administration's "Pendientes" repeated each keeper's transfers and withdrawals. It now shows them
+    only where a warehouse has no keeper, plus transfers more than 3 days in transit (D58).
+  - "1 envases" now reads "1 envase".
+- Waiting for the developer's approval to merge `feature/week-4` into `main` and deploy.
 
 ## 2026-11-20 (branch `feature/week-3`)
 

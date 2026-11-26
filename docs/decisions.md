@@ -850,18 +850,22 @@ technician, because the keeper often also sells; a deactivated zone or keeper st
 warehouses that had it. Warehouses are deactivated, never deleted. Inventory brings five
 permissions, each with its role's default (D3):
 
-| Permission           | What it allows                                                    | Default roles                       |
-| -------------------- | ----------------------------------------------------------------- | ----------------------------------- |
-| `inventory.view`     | Warehouses, stock and kardex                                      | every role                          |
-| `inventory.manage`   | Warehouses and keepers, opening and approving counts, start date  | administration, management          |
-| `inventory.withdraw` | Taking product out of a warehouse under a technician's name (D44) | every role                          |
-| `inventory.count`    | Entering what a count finds                                       | keepers, administration, management |
-| `purchases.manage`   | Suppliers and purchases                                           | administration, management          |
+| Permission           | What it allows                                                    | Default roles              |
+| -------------------- | ----------------------------------------------------------------- | -------------------------- |
+| `inventory.view`     | Warehouses, stock and kardex                                      | every role                 |
+| `inventory.manage`   | Warehouses and keepers, opening and approving counts, start date  | administration, management |
+| `inventory.withdraw` | Taking product out of a warehouse under a technician's name (D44) | every role                 |
+| `inventory.count`    | Entering what a count finds, in the warehouse one keeps           | every role                 |
+| `purchases.manage`   | Suppliers and purchases                                           | administration, management |
 
 **Why:** the proposal lets technicians and keepers see every warehouse's stock (M1), and the meeting
 of 7 November 2026 found that the keeper also sells and that other technicians take product. Who may
 take product out waits on the manager's answer (D44); as a permission, that answer is a setting in
 Usuarios → Permisos, not a change to the code.
+
+**Amended on 26 November 2026:** `inventory.count` is every role's default. A technician named a
+warehouse's keeper couldn't enter its count, because only the keeper role had it; being the keeper
+is what lets someone count a warehouse, and administration counts any of them.
 
 ## D51 · Inventory starts on a day administration sets; unknown lots are "S/L"
 
@@ -991,11 +995,12 @@ cost comparison report is week 5's report 13.
 **Decision:** administration sets a minimum only for the products it wants watched, on the
 warehouse's page (Almacenes → a warehouse → Stock mínimo), in the product's sale unit; empty or zero
 removes it. A warehouse is short when all the product's lots there, S/L included, add up to less
-than the minimum; Stock shows those under "Bajo el mínimo". The home page's "Pendientes" lists, for
-administration across every warehouse and for a keeper in the warehouses they keep: transfers to
-receive (urgent past 3 days), withdrawals to confirm, counts to fill in and, for administration,
-to approve, lots expired or expiring within 30 days, products below their minimum, and late
-interest to confirm. Each opens the list, or the document itself when there is only one.
+than the minimum; Stock shows those under "Bajo el mínimo". The home page's "Pendientes" lists, for a keeper in
+the warehouses they keep: transfers to receive (urgent past 3 days), withdrawals to confirm, counts
+to fill in, lots expired or expiring within 30 days and products below their minimum. Administration
+sees lots and minimums in every warehouse, counts to approve, late interest to confirm, transfers
+more than 3 days in transit, and the rest only where a warehouse has no keeper, so its home doesn't
+repeat each keeper's work. Each opens the list, or the document itself when there is only one.
 Technicians have nothing there to act on.
 
 **Why:** the proposal asks for minimum-stock alerts (M8, M11), but Agrosoil keeps dozens of products
