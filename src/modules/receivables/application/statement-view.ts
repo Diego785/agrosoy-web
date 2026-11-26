@@ -1,6 +1,7 @@
 import type { ChargeConcept } from "@/modules/collections/domain/payment";
 import type { Season } from "@/modules/campaigns/domain/campaign";
 import type { ContentUnit } from "@/modules/catalog/domain/product";
+import type { CustomerIdentification } from "@/modules/customers/domain/customer";
 import type { PaymentMethod } from "@/modules/collections/domain/payment";
 import type { FreeReason } from "@/modules/sales/domain/delivery-note";
 import type { Currency } from "@/shared/domain/money";
@@ -103,6 +104,8 @@ export type CampaignTotalsView = {
 export type CustomerStatementView = {
   source: StatementSource;
   customerName: string;
+  /** What the statement prints under the name (D59). */
+  customerIdentification: CustomerIdentification | null;
   lines: StatementLineView[];
   totals: StatementTotalsView;
   /** Ledger statements only. */

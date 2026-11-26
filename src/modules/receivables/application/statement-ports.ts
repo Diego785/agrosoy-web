@@ -21,6 +21,8 @@ export type StatementCustomer = {
   id: string;
   code: number;
   name: string;
+  taxId: string | null;
+  identityCard: string | null;
   /** Who looks after the customer today. */
   technicianId: string | null;
 };

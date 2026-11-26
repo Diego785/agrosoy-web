@@ -111,6 +111,10 @@ up without re-reading the whole history.
   - Administration's "Pendientes" repeated each keeper's transfers and withdrawals. It now shows them
     only where a warehouse has no keeper, plus transfers more than 3 days in transit (D58).
   - "1 envases" now reads "1 envase".
+- **Week 4, step 10 (D59, asked on 25 November):** notes, receipts and statements, PDF and screen,
+  head with the customer's name larger and its NIT, or its CI without one, saying which; the
+  receipt's customer signature too. Checked in the browser: note 8 (a CI), receipt 3480 and ADAGRO's
+  statement (a NIT). The roadmap's closing became step 11.
 - Waiting for the developer's approval to merge `feature/week-4` into `main` and deploy.
 
 ## 2026-11-20 (branch `feature/week-3`)

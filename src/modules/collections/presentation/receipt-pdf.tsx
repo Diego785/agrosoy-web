@@ -8,6 +8,7 @@ import type { CompanyProfile } from "@/shared/domain/company-profile";
 import { loadCompanyProfile } from "@/shared/presentation/company-profile";
 import { formatDocumentNumber, formatLongDate, formatMoney, formatRate } from "@/shared/presentation/format";
 import { notFoundAsNull } from "@/shared/presentation/not-found";
+import { customerIdBlank } from "@/modules/customers/presentation/customer-labels";
 import { PDF_COLORS, PdfBlank, PdfFormPage, PdfLogo, pdfResponse } from "@/shared/presentation/pdf";
 import type { PaymentView } from "../application/collection-ports";
 import { getPayment } from "../application/collection-use-cases";
@@ -71,7 +72,10 @@ export function ReceiptPdf({ payment, company }: { payment: PaymentView; company
           </View>
 
           {/* Body */}
-          <PdfBlank label="Recibí de:" value={payment.customer.name} />
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <PdfBlank label="Recibí de:" value={payment.customer.name} flex={3} size={12} />
+            <PdfBlank {...customerIdBlank(payment.customer)} flex={1} />
+          </View>
           <PdfBlank label="La suma de:" value={amountInWords(amount)} />
           <PdfBlank label="Por concepto de:" value={paymentConcept(payment)} />
           <PdfBlank label="Forma de pago:" value={paidHow} />
@@ -101,12 +105,12 @@ export function ReceiptPdf({ payment, company }: { payment: PaymentView; company
             <Signature
               title="Firma - Recibí Conforme"
               name={payment.recorded.byName}
-              documentId={payment.recorded.documentId}
+              document={{ label: "C.I.:", value: payment.recorded.documentId }}
             />
             <Signature
               title="Firma - Entregué Conforme"
               name={payment.customer.name}
-              documentId={payment.customer.taxId}
+              document={customerIdBlank(payment.customer)}
             />
           </View>
         </View>
@@ -162,11 +166,11 @@ function BalanceBox({ label, value }: { label: string; value: string }) {
 function Signature({
   title,
   name,
-  documentId,
+  document,
 }: {
   title: string;
   name: string | null;
-  documentId: string | null;
+  document: { label: string; value: string | null };
 }) {
   return (
     <View style={{ flex: 1, gap: 5 }}>
@@ -174,7 +178,7 @@ function Signature({
         <Text style={{ textAlign: "center" }}>{title}</Text>
       </View>
       <PdfBlank label="Nombre:" value={name} />
-      <PdfBlank label="C.I.:" value={documentId} />
+      <PdfBlank {...document} />
     </View>
   );
 }

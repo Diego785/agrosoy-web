@@ -6,6 +6,7 @@ import { DomainError } from "@/shared/domain/domain-error";
 import { Money } from "@/shared/domain/money";
 import { effectiveDueOn } from "@/modules/campaigns/domain/campaign";
 import { splitDebt, standingEntries, type DebtSplit } from "@/modules/collections/domain/interest";
+import { customerIdentification } from "@/modules/customers/domain/customer";
 import { isInterestConcept } from "@/modules/collections/domain/payment";
 import { aging, withoutReversedPairs } from "../domain/aging";
 import { overdueByCampaign, totalOverdue } from "../domain/overdue";
@@ -282,6 +283,7 @@ export async function customerStatement(
     source: LEDGER_SOURCE,
     customerId: customer.id,
     customerName: customer.name,
+    customerIdentification: customerIdentification(customer),
     lines,
     totals: totalsView(ledgerTotals(entries.map(asMoney))),
     byCampaign,

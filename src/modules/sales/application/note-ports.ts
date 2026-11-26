@@ -60,7 +60,7 @@ export type NoteView = {
   /** Returns and transfers: the notes their lines come from, oldest first (D25). */
   sources: NoteSource[];
   noteDate: string;
-  customer: { id: string; code: number; name: string; taxId: string | null };
+  customer: { id: string; code: number; name: string; taxId: string | null; identityCard: string | null };
   property: { id: string; name: string } | null;
   campaign: { id: string; season: Season; year: number };
   technician: { id: string; name: string } | null;

@@ -23,7 +23,7 @@ export type PaymentView = {
   receiptNumber: number;
   status: DocumentStatus;
   paymentDate: string;
-  customer: CustomerRef & { taxId: string | null };
+  customer: CustomerRef & { taxId: string | null; identityCard: string | null };
   currency: "USD" | "BOB";
   amount: string;
   exchangeRate: string;

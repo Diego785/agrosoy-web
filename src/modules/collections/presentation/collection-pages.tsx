@@ -10,6 +10,7 @@ import { campaignLabel } from "@/modules/campaigns/presentation/campaign-labels"
 import { customerOptions } from "@/modules/customers/application/customer-use-cases";
 import { formatCustomerCode } from "@/modules/customers/domain/customer";
 import { customerDeps } from "@/modules/customers/presentation/customer-deps";
+import { customerIdText } from "@/modules/customers/presentation/customer-labels";
 import { customerPath } from "@/modules/customers/presentation/customer-routes";
 import { requireActor } from "@/modules/identity/presentation/current-user";
 import { listNotes } from "@/modules/sales/application/note-use-cases";
@@ -414,10 +415,13 @@ export async function PaymentDetail({ params }: { params: Promise<{ id: string }
             <p className="text-xs tracking-wide text-muted-foreground uppercase">Cliente</p>
             <Link
               href={customerPath(payment.customer.id)}
-              className="mt-1 block text-base font-semibold hover:text-primary"
+              className="mt-1 block text-lg leading-snug font-semibold hover:text-primary"
             >
               {payment.customer.name}
             </Link>
+            {customerIdText(payment.customer) && (
+              <p className="text-sm font-medium tabular-nums">{customerIdText(payment.customer)}</p>
+            )}
             <p className="font-mono text-xs text-muted-foreground">
               {formatCustomerCode(payment.customer.code)}
             </p>

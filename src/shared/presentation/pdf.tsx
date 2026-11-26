@@ -185,11 +185,14 @@ export function PdfBlank({
   value,
   labelColor = PDF_COLORS.ink,
   flex,
+  size,
 }: {
   label: string;
   value?: string | null;
   labelColor?: string;
   flex?: number;
+  /** The value's font size, for the one that must stand out: the customer's name (D59). */
+  size?: number;
 }) {
   return (
     <View style={[{ flexDirection: "row", alignItems: "flex-end", gap: 3 }, flex ? { flex } : {}]}>
@@ -204,7 +207,11 @@ export function PdfBlank({
           paddingBottom: 1,
         }}
       >
-        <Text style={{ fontFamily: "Helvetica-Bold" }}>{value || " "}</Text>
+        <Text
+          style={size ? { fontFamily: "Helvetica-Bold", fontSize: size } : { fontFamily: "Helvetica-Bold" }}
+        >
+          {value || " "}
+        </Text>
       </View>
     </View>
   );

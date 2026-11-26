@@ -57,6 +57,8 @@ export function drizzleStatementReader(executor: DbExecutor): StatementReader {
           id: customers.id,
           code: customers.code,
           name: customers.name,
+          taxId: customers.taxId,
+          identityCard: customers.identityCard,
           technicianId: customers.technicianId,
         })
         .from(customers)

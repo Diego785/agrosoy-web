@@ -94,7 +94,7 @@ warehouses, two kinds of transfer, withdrawals held by the technician (D44), not
 (D18, D29) and "handed over by" defaulting to the keeper. Nothing reaches staging until the whole
 week is done; then week 4 (with D49) is deployed in one go.
 
-**Done:** discounts on interest or capital (D49); steps 1–9; the closing up to the merge, with the
+**Done:** discounts on interest or capital (D49); steps 1–10; the closing up to the merge, with the
 technician's page and the browser pass as a keeper and a technician.
 
 **Agrosoil supplies, without blocking the build:** its warehouses and each one's keeper; the

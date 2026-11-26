@@ -12,6 +12,7 @@ import type { CompanyProfile } from "@/shared/domain/company-profile";
 import { loadCompanyProfile } from "@/shared/presentation/company-profile";
 import { formatDocumentNumber, formatMoney, formatQuantity, formatRate } from "@/shared/presentation/format";
 import { notFoundAsNull } from "@/shared/presentation/not-found";
+import { customerIdBlank } from "@/modules/customers/presentation/customer-labels";
 import { PDF_COLORS, PdfBlank, PdfCheck, PdfFormPage, PdfLogo, pdfResponse } from "@/shared/presentation/pdf";
 import type { NoteLineView, NoteView } from "../application/note-ports";
 import { commercialValue } from "../domain/delivery-note";
@@ -211,8 +212,8 @@ export function NotePdf({ note, company }: { note: NoteView; company: CompanyPro
         {/* Customer */}
         <View style={{ padding: 7, gap: 6, borderBottomWidth: 1, borderColor: GREEN }}>
           <View style={{ flexDirection: "row", gap: 8 }}>
-            <PdfBlank label="Cliente:" value={note.customer.name} flex={2.4} />
-            <PdfBlank label="NIT o C.I.:" value={note.customer.taxId} flex={1.2} />
+            <PdfBlank label="Cliente:" value={note.customer.name} flex={2.4} size={12} />
+            <PdfBlank {...customerIdBlank(note.customer)} flex={1.2} />
             <PdfBlank label="Hac.:" value={note.property?.name} flex={1.2} />
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>

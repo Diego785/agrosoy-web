@@ -1006,3 +1006,15 @@ Technicians have nothing there to act on.
 **Why:** the proposal asks for minimum-stock alerts (M8, M11), but Agrosoil keeps dozens of products
 in two warehouses and doesn't want an alert for each; a minimum per warehouse lets San Pedro and
 Cuatro Cañadas watch different products. The emails go out in week 5 with the other notifications.
+
+## D59 · Documents head with the customer's name, larger, and say whether they print a NIT or a CI
+
+**Decision:** notes, receipts and statements, on paper (PDF) and on screen, print the customer's
+name larger than the rest and, beside or under it, the NIT or, for a person without one, the CI,
+saying which: "NIT:" or "C.I.:" on the printed forms, "NIT 1023456028" or "CI 4567890" on screen and
+on the statement. A customer with neither keeps the paper form's empty "NIT o C.I." blank, and the
+screens show nothing. The receipt's signature for the customer says which one as well. A statement
+previewed from an imported spreadsheet shows only the name, as the sheet does.
+
+**Why:** administration asked for it on 25 November 2026: the name didn't stand out, notes and
+receipts printed one number under "NIT o C.I." without saying which, and statements printed none.

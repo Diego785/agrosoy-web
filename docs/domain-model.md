@@ -67,7 +67,8 @@ inventory (M8) and receivables (M7) inside one transaction.
 - **Aliases (D47):** other ways the sheets write a customer's name. Imports find the customer by
   them; the conversion suggests similar registered customers for a new name.
 - **CI and NIT (D48):** separate and optional; a foreign CI keeps its "E-". Usual payment terms
-  (cash or credit) are suggested on new notes.
+  (cash or credit) are suggested on new notes. Notes, receipts and statements head with the
+  customer's name, larger, and the NIT, or the CI without one, saying which (D59).
 
 ## Products and prices (M3)
 

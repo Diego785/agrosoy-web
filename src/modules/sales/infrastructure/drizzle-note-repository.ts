@@ -98,12 +98,13 @@ export function drizzleNoteRepository(executor: DbExecutor): NoteRepository {
       const [row] = await executor
         .select({
           note: deliveryNotes,
-          // The note's "NIT o C.I." line: the NIT, or the CI of a person without one (D48).
+          // Both, so the note says which one it prints (D48, D59).
           customer: {
             id: customers.id,
             code: customers.code,
             name: customers.name,
-            taxId: sql<string | null>`coalesce(${customers.taxId}, ${customers.identityCard})`,
+            taxId: customers.taxId,
+            identityCard: customers.identityCard,
           },
           propertyName: customerProperties.name,
           campaign: { id: campaigns.id, season: campaigns.season, year: campaigns.year },
