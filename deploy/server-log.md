@@ -20,6 +20,44 @@ How to operate the deployment itself is in [README.md](README.md).
 
 ---
 
+## 2026-11-26 · Hotfix: correcting what a sheet brought in
+
+At 18:48–18:50 server time (midday of 26 November in Bolivia). `main` at `ad28599` (D60) brings
+migration 0030: note and imported-line prices go to 4 decimals, and delivery notes gain three empty
+columns for corrections. It was rehearsed first on a local copy of this database at 0029.
+
+### Summary
+
+| Type                  | What                                                                                                                                                                                                     |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Changed, our database | Migration 0030 applied on start: `unit_price` numeric(14,2) → numeric(14,4) on `delivery_note_lines` and `imported_sales_lines`; `corrected_at`, `corrected_by`, `correction_reason` on `delivery_notes` |
+| Changed, our folder   | App recreated with `docker compose pull app` and `docker compose up -d app`; the database container was not recreated                                                                                    |
+| Added, our folder     | `backups/antes-hotfix-planillas.dump` (600), a copy of the backup taken right before, outside the 30-day rotation                                                                                        |
+| Not touched           | nginx and its files, certificates, the registry login, crontab, firewall, every other project                                                                                                            |
+
+### Verification
+
+| Check                                                           | Result                                                                   |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `docker compose ps`                                             | app on `ghcr.io/diego785/agrosoy-web:main`, starting; db not touched     |
+| `docker compose logs app`                                       | `Migrations applied`, Next.js 16.4.3 ready                               |
+| `select count(*) from drizzle.__drizzle_migrations`             | 31 (0000–0030)                                                           |
+| `docker exec nginx curl http://agrosoy-staging:3000/api/health` | empty: run six seconds after the start, while the app was still starting |
+| From outside, `https://agrosoil.marketia.store/api/health`      | `{"status":"ok","database":true}`                                        |
+| From outside, `/` and `/login`                                  | `307` to `/login`, which answers `200`                                   |
+
+### Pending
+
+1. **Week 4:** its migrations are renumbered after 0030 and re-stamped later before reaching this
+   server; drizzle would otherwise skip them (`docs/progress.md`).
+2. Keep `antes-hotfix-planillas.dump` until the corrections are confirmed in use.
+
+### Undo
+
+The previous version can't read prices with 4 decimals, so undoing takes both steps: set
+`IMAGE_TAG=fc00433` in `.env`, restore `backups/antes-hotfix-planillas.dump` (README, "Restore a
+backup"), then `docker compose up -d app`. Anything recorded after the deploy would be lost.
+
 ## 2026-11-21 · Week 3 deployed; image under the repository's new owner
 
 At 01:42–01:45 server time (the evening of 20 November in Bolivia). The repository moved to

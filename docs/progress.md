@@ -27,7 +27,9 @@ up without re-reading the whole history.
   that already ran this hotfix (26 November). On the merge, week 4's migrations become 0031–0038,
   re-stamped after the hotfix's, with their snapshots chained after it; the week 4 rehearsal is
   then repeated on a staging copy at 0030.
-- Waiting for the developer's approval to merge into `main` and deploy.
+- **Deployed the same day:** merged into `main` (`ad28599`), CI green, image published; on staging
+  migration 0030 applied and the health check answers from outside (`deploy/server-log.md`).
+- **Next:** merge `main` forward into `feature/week-4` with its migrations renumbered after 0030.
 
 ## 2026-11-20 (branch `feature/week-3`)
 
