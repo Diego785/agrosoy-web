@@ -1,6 +1,6 @@
 {
   "id": "0d3a16af-2bfd-4a99-9a53-e3ae18856282",
-  "prevId": "e218f1ee-9ab6-46b4-8257-e9c345c96cb6",
+  "prevId": "fc22a23c-7c4b-42e4-9b51-e5702a6b6f36",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2937,7 +2937,7 @@
         },
         "unit_price": {
           "name": "unit_price",
-          "type": "numeric(14, 2)",
+          "type": "numeric(14, 4)",
           "primaryKey": false,
           "notNull": true
         },
@@ -3316,7 +3316,7 @@
         },
         "unit_price": {
           "name": "unit_price",
-          "type": "numeric(14, 2)",
+          "type": "numeric(14, 4)",
           "primaryKey": false,
           "notNull": true
         },
@@ -3596,6 +3596,24 @@
         },
         "void_reason": {
           "name": "void_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "corrected_at": {
+          "name": "corrected_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "corrected_by": {
+          "name": "corrected_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "correction_reason": {
+          "name": "correction_reason",
           "type": "text",
           "primaryKey": false,
           "notNull": false

@@ -4162,7 +4162,7 @@
         },
         "unit_price": {
           "name": "unit_price",
-          "type": "numeric(14, 2)",
+          "type": "numeric(14, 4)",
           "primaryKey": false,
           "notNull": true
         },
@@ -4541,7 +4541,7 @@
         },
         "unit_price": {
           "name": "unit_price",
-          "type": "numeric(14, 2)",
+          "type": "numeric(14, 4)",
           "primaryKey": false,
           "notNull": true
         },
@@ -4853,6 +4853,24 @@
         },
         "void_reason": {
           "name": "void_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "corrected_at": {
+          "name": "corrected_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "corrected_by": {
+          "name": "corrected_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "correction_reason": {
+          "name": "correction_reason",
           "type": "text",
           "primaryKey": false,
           "notNull": false
