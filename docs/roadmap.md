@@ -95,7 +95,8 @@ warehouses, two kinds of transfer, withdrawals held by the technician (D44), not
 week is done; then week 4 (with D49) is deployed in one go.
 
 **Done:** discounts on interest or capital (D49); steps 1–10; the closing up to the merge, with the
-technician's page and the browser pass as a keeper and a technician.
+technician's page and the browser pass as a keeper and a technician; `main` merged in with the
+hotfix (D60) and the migrations, now 0031–0038, rehearsed again on 27 November.
 
 **Agrosoil supplies, without blocking the build:** its warehouses and each one's keeper; the
 manager's answer on who may take product out (D44); the physical count of each warehouse before
@@ -180,7 +181,8 @@ It goes out on its own, ahead of week 4, because staging already holds real impo
 | 6   | It shows                            | The note's page: "Corregida el 26/11/26 por YANINE: motivo"; the conciliation marks corrected customers. Interest already confirmed on an old amount is not recalculated; an "Ajuste de precio" covers it if needed.                                                                                                                                                                                                                  |
 | 7   | Tests, check and ship               | Unit and integration tests; a browser check on a copy of staging; `hotfix/imported-note-correction` into `main` with the developer's OK and deployed alone (week 4's migrations don't go with it); then `main` merged forward into `feature/week-4`. Migrations: three nullable columns on `delivery_notes` (corrected at, by, reason), and the price's 4 decimals. About a day, plus the deploy.                                     |
 
-**Built on 26 November** (D60); waiting for the developer's approval to ship.
+**Built and deployed to staging on 26 November** (D60); merged forward into `feature/week-4` on
+27 November, with week 4's migrations renumbered 0031–0038 after its 0030.
 
 **Left as it is:** notes with a system number are printed and handed over, so they are still voided
 and done again; the correction is for imported notes only. Notes already imported keep the price

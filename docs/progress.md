@@ -3,6 +3,24 @@
 What has been done, newest first. Each working session adds an entry, so the next one can pick
 up without re-reading the whole history.
 
+## 2026-11-27 (branch `feature/week-4`)
+
+- **`main` merged forward** (`98fff5b`), bringing the hotfix (D60). Week 4's migrations were
+  renumbered first (`b48c655`): those the entries below call 0030–0037 are now 0031–0038,
+  re-stamped on 27 November, after the hotfix's 0030 of 26 November, so a staging that already ran
+  the hotfix still applies them. Their snapshots chain after the hotfix's and carry its columns;
+  `drizzle-kit generate` finds no changes. Only docs and the migration journal conflicted; the code
+  merged on its own (one duplicated import fixed).
+- The local `agrosoy_test` was recreated: it had run week 4's migrations under their old stamps.
+  `agrosoy_listas_revision` and `agrosoy_s4_rehearsal` did too, so drizzle would run them again
+  there; they aren't migrated any further.
+- **Rehearsed again** on `agrosoy_s4_rehearsal2`, a clone of `agrosoy_hotfix_rehearsal` (staging's
+  copy at 0030): 0031–0038 applied (39 migrations in all), the 15 new tables and the append-only
+  trigger on `stock_movements` there; the 75 notes, 117 lines (prices still with 4 decimals, the two
+  corrected notes as they were), 130 ledger entries, 19 customers and 187 change-log rows
+  unchanged; old notes name no warehouse, so nothing moved stock; a second run applies nothing.
+- Next: the developer's own pass in the browser, then `feature/week-4` into `main` and the deploy.
+
 ## 2026-11-26 (branch `hotfix/imported-note-correction`, from `main`)
 
 - **Hotfix (D60), from administration's audios of 26 November:** nothing a sheet brought in could be
