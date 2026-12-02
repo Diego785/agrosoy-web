@@ -218,6 +218,62 @@
       "when": 1795706131597,
       "tag": "0030_imported_note_corrections",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1795782727730,
+      "tag": "0031_warehouses",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1795782728730,
+      "tag": "0032_stock_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1795782729730,
+      "tag": "0033_stock_counts",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1795782730730,
+      "tag": "0034_notes_take_stock",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1795782731730,
+      "tag": "0035_withdrawals",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1795782732730,
+      "tag": "0036_warehouse_transfers",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1795782733730,
+      "tag": "0037_purchases",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1795782734730,
+      "tag": "0038_stock_minimums",
+      "breakpoints": true
     }
   ]
 }

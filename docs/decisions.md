@@ -79,6 +79,12 @@ as each movement, with `CHECK (quantity >= 0)`.
 **Why:** two users confirming deliveries of the last units at the same moment must not both
 succeed. A constraint is the only check that holds under concurrency.
 
+**As built (23 November 2026):** two balances, `warehouse_stock` (warehouse × lot) and
+`technician_stock` (technician × lot, for withdrawals, D44), each with its check. A balance row is
+created at zero and then moved, because Postgres checks an upserted row before it sees the row
+already exists; a shortage is reported as `INSUFFICIENT_STOCK` and writes nothing. A trigger keeps
+`stock_movements` append-only, as `ledger_entries` is.
+
 ## D8 · Authentication with Better Auth, sessions in Postgres
 
 **Decision:** Better Auth 1.7 (username and admin plugins) with sessions in our database and
@@ -633,6 +639,9 @@ rate never grows: it is another 3 % each month, on capital only.
 - Assumed in the scope document (version 1.1) for Agrosoil to confirm: the month of payment is not
   charged if it ends without debt; the rate is the same for everyone, and a case with another rate
   (the 4.5 % mentioned) is settled apart; June is free in summer as December is in winter.
+- **Answered on 21 November 2026:** the rate is always 3 % a month and never grows. The 4.5 % was
+  the old way, before Agrosoil's legal department; anything else a contract adds is charged as legal
+  fees, a fixed amount (D24). A negotiated discount on interest is D49.
 
 ## D39 · Every payment shows its amount in bolivianos
 
@@ -715,8 +724,8 @@ without a technician would be missing from the per-technician report (M11).
 
 ## D44 · Product taken from a warehouse stays with the technician until a note covers it
 
-**Status:** agreed in principle on 7 November 2026. The details are settled when week 4 is planned,
-after Agrosoil's manager says whether technicians other than the keeper may take product.
+**Status:** agreed in principle on 7 November 2026; built in week 4 as D55. Whether technicians other
+than the keeper may take product is the `inventory.withdraw` permission (D50).
 
 **Decision:** whoever physically takes product out of a warehouse records a **withdrawal**
 (warehouse, presentation, lot, quantity, who takes it, date): the technician, or the keeper for
@@ -804,6 +813,213 @@ customers with both, foreigners with "E-" CIs; one list marks each customer cash
 same locality comes written three ways; and administration said customers move between technicians
 from one campaign to the next.
 
+## D49 · A discount lowers the interest or the capital owed
+
+**Decision:** administration can give a customer a discount on what they owe in one campaign
+(Cobros → Descuentos), on the **interest** or on the **capital**, in US$ or as a percent of what was
+owed on its day. It is stored as a charge that only lowers the debt (`interest_discount`,
+`capital_discount`), with its reason; it is voided like any charge and listed on its own page, apart
+from the charges.
+
+- A discount on interest lowers the interest owed and leaves capital as it was: the next payment
+  covers only what is left of the interest (D45), and the months after keep earning the rate on the
+  same capital (D38). One on capital lowers capital, and with it the interest of the months after.
+- It can't take off more than the interest or the capital owed on its day, nor anything when
+  nothing was owed. A percent is worked out on that amount, rounded half up to the cent, and the
+  reason keeps it ("50 % de US$ 300,00 · Paga todo su saldo").
+- A discount that goes with a payment is entered before it, or dated earlier, so the payment covers
+  what is left. Entered after a payment that already covered the interest, it finds none to take
+  off, and the form says so.
+- A closed campaign takes discounts too: its debt is still collected (D37).
+- The statement shows it as "Descuento sobre interés: …" (or "sobre capital"), lowering the balance.
+  In each technician's portfolio (D46) a discount on interest takes off interest; one on capital,
+  debt, as a price adjustment does.
+- Forgiving a whole month of interest stays as it was: waiving the proposal, or voiding the charge.
+
+**Why:** at the demo of 21 November 2026 administration asked how to enter a negotiated case: "se le
+está cobrando 300 dólares de interés, pero el cliente, bueno, quiere negociar: lo voy a pagar todo, pero
+háganme un descuento del 50 % del interés". Rare, but possible. A price adjustment would have lowered
+capital instead of interest, so the payments' split and the next months' interest would have been
+wrong.
+
+## D50 · Warehouses have a zone and a keeper; inventory has permissions of its own
+
+**Decision:** administration creates each warehouse in Inventario → Almacenes with its name, an
+optional zone and an optional **keeper**. The keeper can be a warehouse keeper or a sales
+technician, because the keeper often also sells; a deactivated zone or keeper stays on the
+warehouses that had it. Warehouses are deactivated, never deleted. Inventory brings five
+permissions, each with its role's default (D3):
+
+| Permission           | What it allows                                                    | Default roles              |
+| -------------------- | ----------------------------------------------------------------- | -------------------------- |
+| `inventory.view`     | Warehouses, stock and kardex                                      | every role                 |
+| `inventory.manage`   | Warehouses and keepers, opening and approving counts, start date  | administration, management |
+| `inventory.withdraw` | Taking product out of a warehouse under a technician's name (D44) | every role                 |
+| `inventory.count`    | Entering what a count finds, in the warehouse one keeps           | every role                 |
+| `purchases.manage`   | Suppliers and purchases                                           | administration, management |
+
+**Why:** the proposal lets technicians and keepers see every warehouse's stock (M1), and the meeting
+of 7 November 2026 found that the keeper also sells and that other technicians take product. Who may
+take product out waits on the manager's answer (D44); as a permission, that answer is a setting in
+Usuarios → Permisos, not a change to the code.
+
+**Amended on 26 November 2026:** `inventory.count` is every role's default. A technician named a
+warehouse's keeper couldn't enter its count, because only the keeper role had it; being the keeper
+is what lets someone count a warehouse, and administration counts any of them.
+
+## D51 · Inventory starts on a day administration sets; unknown lots are "S/L"
+
+**Decision:**
+
+- Inventory runs from **"Inventario desde"**, a day administration sets. A note dated before it
+  never moves stock (D18, D29), so the paper notes typed in for go-live don't take stock twice;
+  each warehouse's first approved count is its opening stock. Until the day is set nothing moves.
+  Moving it later only changes what is confirmed from then on.
+- A **lot** is a presentation's code and, when known, its expiry. Codes are compared without case,
+  spaces, hyphens, dots or slashes ("f 22" is "F-22"); a lot found without an expiry takes the first
+  one given. Stock whose lot nobody knows goes under **"S/L"** (sin lote), so a count never gets
+  stuck on a missing code.
+- The kardex can hold stock at a warehouse or with a technician (D44); each has its own balance per
+  lot, never below zero (D7).
+
+**Why:** go-live stock comes from a physical count (proposal, section 11), not from replaying old
+notes, and Agrosoil sets the day it starts counting. Old stock on the shelves often has no readable
+lot, and the proposal tracks stock per lot from the first day.
+
+## D52 · Stock counts in the presentation's sale unit
+
+**Decision:** stock is kept in the unit a note line counts: containers for a presentation sold by
+the container, liters or kilos for one sold by measure (D23). A note takes exactly its line's
+quantity, so 200 L of a 20 L Fulvin are 200, not 10. The stock pages say the unit ("200 litros",
+"12 envases") and the presentation's content ("Fulvin 40-22 · 20 L").
+
+**Why:** the price and the note line already count in the sale unit; keeping stock in another unit
+would turn every delivery into a conversion that rounds, and product sold by the liter can leave a
+container open.
+
+## D53 · A count compares with what the system held when the keeper finished
+
+**Decision:** administration opens a count for a warehouse (one at a time per warehouse). Its keeper,
+or administration, enters each lot found: product, code (empty is "S/L"), expiry and quantity; the
+same lot entered again replaces what was entered. Nobody but administration sees the system's
+figures until the count is approved. When the keeper finishes, the system keeps what it held of
+every lot right then, beside what was counted. Administration then approves the differences with a
+reason, sends the count back to be counted again, or cancels it with a reason.
+
+- Each difference is a movement dated the day of the count: `opening` stock for what a warehouse's
+  first approved count found (D51), a `count_adjustment` otherwise.
+- A lot the system held that nobody counted counts as none: a shortage.
+- Comparing with what was held when the keeper finished, not when administration approves, keeps
+  the deliveries made in between from showing up as differences.
+
+**Why:** the proposal's count (section 7): blind, entered from the phone, approved with a reason,
+and the base of each warehouse's opening stock. Administration rarely approves on the day of the
+count, and the warehouse keeps selling meanwhile.
+
+## D54 · A note says where its product comes from, and each line its lot
+
+**Decision:** once inventory runs (D51), a delivery note says where its product comes from ("Sale
+de"): a warehouse, or what its technician took out with withdrawals (D44); and each line, free lines
+included, says its lot. The draft can wait for both; confirming checks them, checks each lot has
+enough there (the message names the product, the lot and the figures) and takes the stock in the
+same transaction. Voiding gives it back, dated the day of the void.
+
+- Notes dated before "Inventario desde", and notes brought from a spreadsheet, move nothing.
+- A return dated from the start says the warehouse its product goes back to ("Vuelve a"); each line
+  goes back into the lot it left with, or into "S/L" when it took none (a paper note from before
+  inventory, D29). Campaign transfers move nothing: the product stays with the customer.
+- The form offers the lots of the chosen product at the chosen place, the soonest to expire first,
+  with what is left; it picks the first, and marks an expired lot without blocking it (proposal,
+  section 7). A warehouse's keeper is suggested as who hands the product over, or receives a return.
+- The note's page and PDF show the lot of each line.
+
+**Why:** the proposal's notes take stock on confirmation from a warehouse and lot (M5, section 7),
+and D44 lets a technician sell what they took out. Checking before writing gives a message staff can
+act on; the database check (D7) still decides when two notes race for the same last units.
+
+## D55 · Withdrawals as built: stock moves at once, the keeper confirms after
+
+**Decision:** Inventario → Retiros records product a technician takes out of a warehouse without a
+note, and what they bring back unsold ("Devolver al almacén"): warehouse, technician, date and lines
+(product, lot, quantity). The stock moves at once, from the warehouse to the technician or back, so
+neither can hand over more than they hold; the warehouse's keeper (or administration) confirms it
+afterwards, and until then it shows "Por confirmar".
+
+- A technician records their own withdrawals; keepers and administration record them for any
+  technician or keeper. Whether technicians may take product at all is the `inventory.withdraw`
+  permission (D50), set by the manager's answer.
+- What a technician holds shows on the stock page ("En manos de técnicos"), and a delivery note can
+  take from it (D54).
+- A mistake is voided with a reason, putting the stock back: by whoever recorded it or the keeper
+  while it is unconfirmed, by administration at any time. It can't be voided once the technician has
+  sold that product.
+
+**Why:** D44 left the details for week 4. Moving the stock when it is recorded, not when the keeper
+confirms, keeps the warehouse's figures true while the keeper is away selling, which is the reason
+withdrawals exist; the confirmation is the keeper's check, not the movement.
+
+## D56 · Warehouse transfers are shipped by the origin's keeper and received by the destination's
+
+**Decision:** Inventario → Traspasos ("Traspaso entre almacenes", never just "traspaso", which is the
+campaign transfer of D25): the origin's keeper, or administration, ships lots from what the origin
+holds; they leave its stock at once and show "En tránsito" (also on the stock page) until the
+destination's keeper, or administration, receives them, saying what arrived of each line and when.
+What arrived enters the destination's stock; what didn't stays recorded as a difference on the line,
+with the keeper's note, and the transfer shows "Con diferencias" for administration to review. One
+in transit more than 3 days shows how many. A transfer is voided only while in transit, and its
+product goes back to the origin. Only who can ship from some warehouse is offered "Nuevo traspaso"
+(amended 1 December: technicians saw it and found no warehouse to choose).
+
+**Why:** the proposal's transfer (section 7): two steps, product in transit, differences recorded
+and reviewed, unconfirmed after 3 days flagged. Who ships and receives is each warehouse's keeper,
+as with counts and withdrawals (D53, D55), so no new permission was needed. Missing product is not
+put back anywhere: where it went is what administration reviews.
+
+## D57 · A purchase enters the warehouse it names, confirmed as it is saved
+
+**Decision:** Inventario → Compras records a purchase from a supplier (Inventario → Proveedores:
+name, NIT, phone, contact; deactivated, never deleted): date, receiving warehouse, cash or credit,
+exchange rate (the rate in force suggested), optional invoice number, and lines with the product,
+the lot as printed and its expiry, the quantity and the US$ unit price. It is saved confirmed and
+its lots enter that warehouse at once; the list filters by supplier, product and dates to compare
+costs. A purchase entered by mistake is voided with a reason while its stock is still in the
+warehouse; once part of it has left, it can't be. Suppliers and purchases are administration's
+(`purchases.manage`).
+
+**Why:** the proposal says purchases enter "the central warehouse", but Agrosoil has two large
+warehouses and no central one (roadmap, week 4). A purchase is entered when the goods arrive, so
+there is nothing to keep as a draft. Accounts payable stay out of scope (proposal, section 10); the
+cost comparison report is week 5's report 13.
+
+## D58 · Minimum stock is optional per warehouse and product; the home page lists what waits
+
+**Decision:** administration sets a minimum only for the products it wants watched, on the
+warehouse's page (Almacenes → a warehouse → Stock mínimo), in the product's sale unit; empty or zero
+removes it. A warehouse is short when all the product's lots there, S/L included, add up to less
+than the minimum; Stock shows those under "Bajo el mínimo". The home page's "Pendientes" lists, for a keeper in
+the warehouses they keep: transfers to receive (urgent past 3 days), withdrawals to confirm, counts
+to fill in, lots expired or expiring within 30 days and products below their minimum. Administration
+sees lots and minimums in every warehouse, counts to approve, late interest to confirm, transfers
+more than 3 days in transit, and the rest only where a warehouse has no keeper, so its home doesn't
+repeat each keeper's work. Each opens the list, or the document itself when there is only one.
+Technicians have nothing there to act on.
+
+**Why:** the proposal asks for minimum-stock alerts (M8, M11), but Agrosoil keeps dozens of products
+in two warehouses and doesn't want an alert for each; a minimum per warehouse lets San Pedro and
+Cuatro Cañadas watch different products. The emails go out in week 5 with the other notifications.
+
+## D59 · Documents head with the customer's name, larger, and say whether they print a NIT or a CI
+
+**Decision:** notes, receipts and statements, on paper (PDF) and on screen, print the customer's
+name larger than the rest and, beside or under it, the NIT or, for a person without one, the CI,
+saying which: "NIT:" or "C.I.:" on the printed forms, "NIT 1023456028" or "CI 4567890" on screen and
+on the statement. A customer with neither keeps the paper form's empty "NIT o C.I." blank, and the
+screens show nothing. The receipt's signature for the customer says which one as well. A statement
+previewed from an imported spreadsheet shows only the name, as the sheet does.
+
+**Why:** administration asked for it on 25 November 2026: the name didn't stand out, notes and
+receipts printed one number under "NIT o C.I." without saying which, and statements printed none.
+
 ## D60 · What a sheet brought in can be corrected; prices keep 4 decimals
 
 Numbered after week 4's D49–D59, which reach `main` with week 4; this one shipped first, as a
@@ -836,3 +1052,20 @@ decimals and recomputed the totals (300 L at 7.88 makes 2,364.00 where Excel mad
 debt didn't match the sheet, and only undoing the whole sheet could fix one price. Reversing and
 posting again at the document's own date keeps the ledger append-only (D6) while the statement and
 interest read as if the figure had been right from the start.
+
+## D61 · Create and edit pages start afresh when opened from a link
+
+**Decision:** every page that creates or edits something is wrapped in `FreshForm`, which keys it
+by the router's `bfcacheId`: notes, returns and campaign transfers, payments, charges, discounts,
+opening balances, customers, products, campaigns, users, warehouses, suppliers, purchases,
+withdrawals, warehouse transfers, counts, the company's data, an imported note's correction and a
+sheet's payments. Opened from a link, or again after saving, the form starts from what the server
+sends: empty, or what is saved. The browser's back and forward buttons still bring back what was
+typed.
+
+**Why:** with Cache Components, Next keeps the last pages visited alive (React Activity), forms
+included. On 1 December "Registrar compra" opened again showing the purchase just saved, and
+"Editar borrador" showed a quantity typed on an earlier visit instead of the saved one, so a
+purchase or a payment could be entered twice. Next suggests resetting each form in its submit
+handler, which means resetting every piece of each form's state by hand; one wrapper per page does
+it for all of them and leaves the forms as they were.

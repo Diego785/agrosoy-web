@@ -20,6 +20,8 @@ export const CHARGE_CONCEPT_LABELS: Record<ChargeConcept, string> = {
   notarized_contract: "Contrato notariado",
   legal_fees: "Gastos legales",
   other: "Otro cargo",
+  interest_discount: "Descuento sobre interés",
+  capital_discount: "Descuento sobre capital",
 };
 
 /** "US$ 1.250,00" or "Bs 8.700,00". */

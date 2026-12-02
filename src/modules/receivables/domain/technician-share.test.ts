@@ -83,6 +83,18 @@ describe("debt per technician follows the notes (D46)", () => {
     });
   });
 
+  it("takes a discount on interest off the interest, not off another technician's sales (D49)", () => {
+    const entries = [
+      sale("n1", "favio", "1000", "2026-05-01"),
+      entry("charge", "30", { date: "2027-01-31", isInterest: true }),
+      entry("charge", "-30", { date: "2027-02-05", isInterest: true }),
+    ];
+    expect(byTechnician(entries)).toEqual({
+      favio: { paid: "0.00", balance: "1000.00" },
+      saul: { paid: "0.00", balance: "0.00" },
+    });
+  });
+
   it("takes a return off its own technician's sales", () => {
     const entries = [
       sale("n1", "favio", "1000", "2026-05-01"),

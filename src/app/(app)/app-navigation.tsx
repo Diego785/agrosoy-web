@@ -1,16 +1,23 @@
 import {
+  ArrowLeftRightIcon,
+  BoxesIcon,
   Building2Icon,
+  ClipboardCheckIcon,
   ClipboardListIcon,
   FileSpreadsheetIcon,
   HistoryIcon,
   LayoutDashboardIcon,
   PackageIcon,
+  PackageMinusIcon,
   ReceiptTextIcon,
+  ShoppingCartIcon,
   SproutIcon,
   TagsIcon,
+  TruckIcon,
   UserCogIcon,
   UsersRoundIcon,
   WalletIcon,
+  WarehouseIcon,
   type LucideIcon,
 } from "lucide-react";
 import { getCurrentUser, requireActor } from "@/modules/identity/presentation/current-user";
@@ -39,6 +46,38 @@ const NAVIGATION: readonly { title?: string; items: readonly NavigationItem[] }[
       { label: "Productos", href: "/products", icon: PackageIcon, permission: "catalog.view" },
       { label: "Precios", href: "/prices", icon: TagsIcon, permission: "catalog.view" },
       { label: "Campañas", href: "/campaigns", icon: SproutIcon, permission: "catalog.view" },
+    ],
+  },
+  {
+    title: "Inventario",
+    items: [
+      { label: "Stock", href: "/inventory", icon: BoxesIcon, permission: "inventory.view" },
+      {
+        label: "Retiros",
+        href: "/inventory/withdrawals",
+        icon: PackageMinusIcon,
+        permission: "inventory.view",
+      },
+      {
+        label: "Traspasos",
+        href: "/inventory/transfers",
+        icon: ArrowLeftRightIcon,
+        permission: "inventory.view",
+      },
+      { label: "Conteos", href: "/inventory/counts", icon: ClipboardCheckIcon, permission: "inventory.view" },
+      { label: "Almacenes", href: "/warehouses", icon: WarehouseIcon, permission: "inventory.view" },
+      {
+        label: "Compras",
+        href: "/inventory/purchases",
+        icon: ShoppingCartIcon,
+        permission: "purchases.manage",
+      },
+      {
+        label: "Proveedores",
+        href: "/inventory/suppliers",
+        icon: TruckIcon,
+        permission: "purchases.manage",
+      },
     ],
   },
   {

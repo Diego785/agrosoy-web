@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ExchangeRate } from "@/shared/domain/exchange-rate";
-import { customerRecord, formatCustomerCode } from "./customer";
+import { customerIdentification, customerRecord, formatCustomerCode } from "./customer";
 
 describe("customerRecord", () => {
   it("cleans what was typed and derives the comparison name", () => {
@@ -40,5 +40,19 @@ describe("formatCustomerCode", () => {
   it("pads to four digits and grows beyond them", () => {
     expect(formatCustomerCode(42)).toBe("0042");
     expect(formatCustomerCode(12345)).toBe("12345");
+  });
+});
+
+describe("customerIdentification (D48, D59)", () => {
+  it("prints the NIT, the CI of a person without one, or nothing", () => {
+    expect(customerIdentification({ taxId: "1023456028", identityCard: "4567890" })).toEqual({
+      kind: "nit",
+      number: "1023456028",
+    });
+    expect(customerIdentification({ taxId: null, identityCard: "E-13865035" })).toEqual({
+      kind: "ci",
+      number: "E-13865035",
+    });
+    expect(customerIdentification({ taxId: null, identityCard: null })).toBeNull();
   });
 });

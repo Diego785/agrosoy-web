@@ -1,9 +1,10 @@
 import type { ContentUnit, SaleUnit } from "@/modules/catalog/domain/product";
 import type { Season } from "@/modules/campaigns/domain/campaign";
+import type { StockLocation, StockPosting, StockSource } from "@/modules/inventory/domain/stock";
+import type { Quantity } from "@/shared/domain/quantity";
 import type { Carrier, DraftNote, FreeReason, ImportedNote, PaymentTerms } from "../domain/delivery-note";
 import type { FollowUpNote, NoteType, OriginalLine } from "../domain/follow-up";
 import type { Money } from "@/shared/domain/money";
-import type { Quantity } from "@/shared/domain/quantity";
 import type { UnitPrice } from "@/shared/domain/unit-price";
 
 export type NoteStatus = "draft" | "confirmed" | "voided";
@@ -21,6 +22,8 @@ export type NoteLineView = {
   total: string;
   /** Returns and transfers: the note whose line this one gives back or moves (D25). */
   sourceNoteId: string | null;
+  /** The lot it took or gave back (D54). */
+  lot: { id: string; code: string; expiresOn: string | null } | null;
 };
 
 /** A note a return or transfer draws from, as its header and PDF name it (D25). */
@@ -59,7 +62,7 @@ export type NoteView = {
   /** Returns and transfers: the notes their lines come from, oldest first (D25). */
   sources: NoteSource[];
   noteDate: string;
-  customer: { id: string; code: number; name: string; taxId: string | null };
+  customer: { id: string; code: number; name: string; taxId: string | null; identityCard: string | null };
   property: { id: string; name: string } | null;
   campaign: { id: string; season: Season; year: number };
   technician: { id: string; name: string } | null;
@@ -71,6 +74,9 @@ export type NoteView = {
   carrier: Carrier;
   observations: string | null;
   taxInvoiceNumber: string | null;
+  /** Where the product comes from, or a return goes back to (D54). */
+  warehouse: { id: string; name: string } | null;
+  fromTechnician: boolean;
   lines: NoteLineView[];
   createdAt: Date;
   /** byName is null when the user no longer exists (imports run by scripts). */
@@ -179,4 +185,20 @@ export interface NoteLookups {
   isActiveUser(id: string): Promise<boolean>;
   /** Which of these presentations exist and are active. */
   activePresentations(ids: string[]): Promise<Set<string>>;
+}
+
+/** What notes need from inventory (M8, D54). */
+export interface NoteStock {
+  /** The day inventory starts; nothing moves stock before it, nor while it is unset (D51). */
+  startsOn(): Promise<string | null>;
+  activeWarehouse(id: string): Promise<{ id: string; keeperId: string | null } | undefined>;
+  /** The presentation of each of these lots. */
+  lotPresentations(lotIds: readonly string[]): Promise<Map<string, string>>;
+  /** The presentation's "S/L" lot: where a returned line that took no lot goes back (D51). */
+  unknownLot(presentationId: string, actorId: string): Promise<string>;
+  /** What a warehouse, or a technician, holds of a lot now. */
+  available(location: StockLocation, lotId: string): Promise<Quantity>;
+  post(postings: readonly StockPosting[], actorId: string): Promise<void>;
+  /** Cancels what a note moved, dated the day of the void. */
+  reverse(source: StockSource, date: string, actorId: string): Promise<void>;
 }

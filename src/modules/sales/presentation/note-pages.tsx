@@ -10,6 +10,7 @@ import {
   quantityUnitLabel,
 } from "@/modules/catalog/presentation/catalog-labels";
 import { formatCustomerCode } from "@/modules/customers/domain/customer";
+import { customerIdText } from "@/modules/customers/presentation/customer-labels";
 import { customerPath } from "@/modules/customers/presentation/customer-routes";
 import { requireActor } from "@/modules/identity/presentation/current-user";
 import { can } from "@/shared/application/permissions";
@@ -439,10 +440,13 @@ export async function NoteDetail({ params }: { params: Promise<{ id: string }> }
             <p className="text-xs tracking-wide text-muted-foreground uppercase">Cliente</p>
             <Link
               href={customerPath(note.customer.id)}
-              className="mt-1 block text-base font-semibold hover:text-primary"
+              className="mt-1 block text-lg leading-snug font-semibold hover:text-primary"
             >
               {note.customer.name}
             </Link>
+            {customerIdText(note.customer) && (
+              <p className="text-sm font-medium tabular-nums">{customerIdText(note.customer)}</p>
+            )}
             <p className="font-mono text-xs text-muted-foreground">
               {formatCustomerCode(note.customer.code)}
             </p>
@@ -450,6 +454,11 @@ export async function NoteDetail({ params }: { params: Promise<{ id: string }> }
           <dl className="grid gap-x-6 gap-y-4 text-sm sm:grid-cols-3">
             <Item label="Propiedad">{note.property?.name}</Item>
             <Item label="Técnico de venta">{note.technician?.name}</Item>
+            {(note.warehouse || note.fromTechnician) && (
+              <Item label={note.type === "return" ? "Vuelve a" : "Sale de"}>
+                {note.fromTechnician ? "Lo que retiró el técnico" : note.warehouse?.name}
+              </Item>
+            )}
             {isDelivery && <Item label="Pago">{paymentLabel(note.paymentTerms)}</Item>}
             <Item label="Tipo de cambio">
               {note.exchangeRate ? (
@@ -516,6 +525,12 @@ export async function NoteDetail({ params }: { params: Promise<{ id: string }> }
                     {lineSource(line) && (
                       <span className="block text-xs text-muted-foreground">
                         De la boleta {lineSource(line)}
+                      </span>
+                    )}
+                    {line.lot && (
+                      <span className="block text-xs text-muted-foreground tabular-nums">
+                        Lote {line.lot.code}
+                        {line.lot.expiresOn && ` · vence ${formatDate(line.lot.expiresOn)}`}
                       </span>
                     )}
                   </TableCell>
@@ -749,6 +764,8 @@ export async function EditNote({ params }: { params: Promise<{ id: string }> }) 
           carrierDocumentId: note.carrier.documentId ?? "",
           observations: note.observations ?? "",
           taxInvoiceNumber: note.taxInvoiceNumber ?? "",
+          warehouseId: note.warehouse?.id ?? "",
+          fromTechnician: note.fromTechnician,
           lines: note.lines.map((line) => ({
             presentationId: line.presentationId,
             quantity: trimDecimalZeros(line.quantity),
@@ -756,6 +773,7 @@ export async function EditNote({ params }: { params: Promise<{ id: string }> }) 
             unitPrice:
               line.freeOfCharge && Number(line.unitPrice) === 0 ? "" : priceInputValue(line.unitPrice),
             freeOfCharge: line.freeOfCharge ?? "",
+            lotId: line.lot?.id ?? "",
           })),
         },
       }}

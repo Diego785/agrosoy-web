@@ -10,6 +10,7 @@ const original: OriginalLine[] = [
     quantity: Quantity.parse("200"),
     unitPrice: UnitPrice.parse("11"),
     freeOfCharge: null,
+    lotId: "lot-1",
     settled: Quantity.parse("40"),
   },
   {
@@ -18,6 +19,7 @@ const original: OriginalLine[] = [
     quantity: Quantity.parse("2"),
     unitPrice: UnitPrice.zero(),
     freeOfCharge: "sample",
+    lotId: null,
     settled: Quantity.zero(),
   },
 ];

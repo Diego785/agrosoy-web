@@ -16,6 +16,10 @@ import {
 import { drizzleZoneRepository } from "@/modules/customers/infrastructure/drizzle-zone-repository";
 import { identityTechnicianLookup } from "@/modules/customers/infrastructure/identity-technician-lookup";
 import { drizzleUserDirectory } from "@/modules/identity/infrastructure/drizzle-user-directory";
+import { readInventorySettings } from "@/modules/inventory/application/inventory-settings";
+import { drizzleStockReader } from "@/modules/inventory/infrastructure/drizzle-stock-reader";
+import { drizzleWarehouseRepository } from "@/modules/inventory/infrastructure/drizzle-warehouse-repository";
+import { drizzleSettingsStore } from "@/shared/infrastructure/db/app-settings";
 import type { Actor } from "@/shared/application/actor";
 import { assertCan } from "@/shared/application/permissions";
 import { getDb, type DbExecutor } from "@/shared/infrastructure/db/client";
@@ -110,6 +114,45 @@ export async function loadNoteFormOptions(actor: Actor) {
     prices,
     /** Suggested for customers without their own rate; the official one first, if it is followed (D42). */
     currentRate: await rateInForce(actor, db),
+    inventory: await inventoryOptions(db),
+  };
+}
+
+/**
+ * Where the product can come from and what each place holds of each lot (D54): the form offers the
+ * lots of the chosen product there, the soonest to expire first.
+ */
+async function inventoryOptions(db: DbExecutor) {
+  const reader = drizzleStockReader(db);
+  const [settings, warehouses, warehouseStock, technicianStock] = await Promise.all([
+    readInventorySettings(drizzleSettingsStore(db)),
+    drizzleWarehouseRepository(db).list(),
+    reader.warehouseStock({}),
+    reader.technicianStock(),
+  ]);
+  return {
+    startsOn: settings.startsOn,
+    warehouses: warehouses
+      .filter((warehouse) => warehouse.isActive)
+      .map((warehouse) => ({
+        id: warehouse.id,
+        name: warehouse.name,
+        keeperId: warehouse.keeper?.id ?? null,
+      })),
+    lots: [
+      ...warehouseStock.map((row) => ({
+        at: row.warehouse.id,
+        presentationId: row.presentation.id,
+        lot: row.lot,
+        quantity: row.quantity,
+      })),
+      ...technicianStock.map((row) => ({
+        at: `technician:${row.technician.id}`,
+        presentationId: row.presentation.id,
+        lot: row.lot,
+        quantity: row.quantity,
+      })),
+    ],
   };
 }
 

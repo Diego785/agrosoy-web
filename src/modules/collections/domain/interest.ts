@@ -61,7 +61,10 @@ export type InterestEntry = {
   date: string;
   kind: LedgerKind;
   amount: Money;
-  /** Interest charged earlier: payments cover it first, and it never earns interest itself. */
+  /**
+   * Interest charged earlier, or a discount on it (D49): payments cover it first, and it never earns
+   * interest itself.
+   */
   isInterest: boolean;
   /** Set on the entries a void writes (D6). */
   reversesEntryId: string | null;
@@ -89,7 +92,8 @@ export type DebtSplit = {
 /**
  * The debt of one customer in one campaign, from its standing entries in the order they happened,
  * up to a day if given (D45). Each payment covers the interest owed at the time before capital;
- * returns, transfers and adjustments only move capital. Capital below zero is money in favor.
+ * returns, transfers and adjustments only move capital, and a discount moves what it is on (D49).
+ * Capital below zero is money in favor.
  */
 export function splitDebt(entries: readonly InterestEntry[], upTo?: string): DebtSplit {
   let capital = Money.zero();
@@ -219,7 +223,7 @@ export function monthName(month: string): string {
 }
 
 /** "1234567.5" as "1.234.567,50", for the charge's reason, which is stored text. */
-function bolivianAmount(amount: Money): string {
+export function bolivianAmount(amount: Money): string {
   const [whole = "0", cents = "00"] = amount.toDecimalString().split(".");
   return `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ".")},${cents}`;
 }

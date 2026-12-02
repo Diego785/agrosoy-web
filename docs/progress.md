@@ -3,6 +3,41 @@
 What has been done, newest first. Each working session adds an entry, so the next one can pick
 up without re-reading the whole history.
 
+## 2026-12-01 (branch `feature/week-4`)
+
+- **The developer's browser pass** on `agrosoy_s4_rehearsal2` (staging's copy with week 4 migrated),
+  as administration, a keeper and a technician (local test users, logins in the scratchpad): counts
+  sent back and approved, purchases, notes from a warehouse and from what a technician took out,
+  withdrawals, a transfer received with differences, minimums, discounts and the hotfix's
+  correction. Everything worked as the decisions say; it found two things, fixed:
+  - Forms kept what was typed on an earlier visit: "Registrar compra" opened again with the
+    purchase just saved, and "Editar borrador" showed an old quantity instead of the saved one.
+    Every create and edit page now starts afresh when opened from a link (D61); back and forward
+    still restore it. Checked in the browser on a purchase and a draft note.
+  - Technicians saw "Nuevo traspaso" and found no warehouse to ship from. The button shows only to
+    who can ship from some warehouse, and the page explains it to anyone else (D56 amended).
+- A second local server on another port needs `BETTER_AUTH_URL` set to that port, or every sign-in
+  is refused as "Invalid origin".
+- Next: `feature/week-4` into `main` and the deploy.
+
+## 2026-11-27 (branch `feature/week-4`)
+
+- **`main` merged forward** (`98fff5b`), bringing the hotfix (D60). Week 4's migrations were
+  renumbered first (`b48c655`): those the entries below call 0030–0037 are now 0031–0038,
+  re-stamped on 27 November, after the hotfix's 0030 of 26 November, so a staging that already ran
+  the hotfix still applies them. Their snapshots chain after the hotfix's and carry its columns;
+  `drizzle-kit generate` finds no changes. Only docs and the migration journal conflicted; the code
+  merged on its own (one duplicated import fixed).
+- The local `agrosoy_test` was recreated: it had run week 4's migrations under their old stamps.
+  `agrosoy_listas_revision` and `agrosoy_s4_rehearsal` did too, so drizzle would run them again
+  there; they aren't migrated any further.
+- **Rehearsed again** on `agrosoy_s4_rehearsal2`, a clone of `agrosoy_hotfix_rehearsal` (staging's
+  copy at 0030): 0031–0038 applied (39 migrations in all), the 15 new tables and the append-only
+  trigger on `stock_movements` there; the 75 notes, 117 lines (prices still with 4 decimals, the two
+  corrected notes as they were), 130 ledger entries, 19 customers and 187 change-log rows
+  unchanged; old notes name no warehouse, so nothing moved stock; a second run applies nothing.
+- Next: the developer's own pass in the browser, then `feature/week-4` into `main` and the deploy.
+
 ## 2026-11-26 (branch `hotfix/imported-note-correction`, from `main`)
 
 - **Hotfix (D60), from administration's audios of 26 November:** nothing a sheet brought in could be
@@ -30,6 +65,120 @@ up without re-reading the whole history.
 - **Deployed the same day:** merged into `main` (`ad28599`), CI green, image published; on staging
   migration 0030 applied and the health check answers from outside (`deploy/server-log.md`).
 - **Next:** merge `main` forward into `feature/week-4` with its migrations renumbered after 0030.
+
+## 2026-11-23 (branch `feature/week-4`)
+
+- **Demo of 21 November** (week 3 on staging), from its recording: administration found nothing to
+  correct in what was shown, and asked:
+  - how to enter a negotiated discount, "por si acaso" (half of US$ 300 of interest, for example):
+    built, see below;
+  - only two zones, **Norte** and **Este**: staging has "Chiquitos" and "Cuatro Cañadas", which are
+    localities. Administration's data, no code: rename "Cuatro Cañadas" to "Este" (it keeps its
+    customer and prices), rename or deactivate "Chiquitos", and write the places in Localidad;
+  - the 4.5 % is answered: always 3 % a month; anything else a contract adds is legal fees (D38);
+  - "los gastos y la clasificación" for later, to be explained; and a meeting with the manager,
+    who is in town on Mondays until midday.
+- **`feature/week-4`** starts from `feature/week-3` for this week's work (inventory and purchasing,
+  a week behind schedule; roadmap section of 21 November).
+- **Discounts (D49)**: Cobros → Descuentos lists them and "Registrar descuento" enters one: the
+  customer, the campaign, on interest or capital, the day, the amount in US$ or as a percent, and
+  the reason. The form shows what is owed and what is left while typing. The use case checks the
+  limit against what was owed on that day and keeps a percent's origin in the reason. Stored as
+  charges that only credit (`interest_discount`, `capital_discount`, no migration). Interest
+  discounts count as interest wherever the split is worked out: statements, interest proposals and
+  each technician's portfolio. The charges page no longer lists discounts, and the change log reads
+  "Registró un descuento a" / "Anuló un descuento de".
+- **Week 4 mapped** (roadmap, "Week 4 in detail"): ten steps from warehouses and permissions to the
+  deploy, the defaults the week decides, what Agrosoil supplies and what waits for week 5. The
+  developer asked to finish the whole week before anything reaches staging.
+- **Week 4, step 1 (D50):** Inventario → Almacenes: create, edit, deactivate and reactivate a
+  warehouse with its zone and keeper (a keeper or a technician). Five inventory permissions with
+  their roles' defaults (`inventory.view`, `inventory.manage`, `inventory.withdraw`,
+  `inventory.count`, `purchases.manage`); the change log names the warehouse. Migration 0030.
+- **Week 4, step 2 (D51, D7 as built):** lots per presentation ("S/L" when unknown), the append-only
+  kardex and its balances per warehouse and per technician, never below zero (`INSUFFICIENT_STOCK`),
+  the "Inventario desde" setting, and a warehouse can't be deactivated while it holds stock.
+  Migration 0031.
+- **Week 4, step 3 (D52):** Inventario → Stock: each warehouse's lots (search by product or code,
+  one warehouse, or only lots expired or expiring within 90 days), what each technician holds, and
+  the "Inventario desde" card; each product opens its kardex with the running balance. Stock counts
+  in the presentation's sale unit. Checked in the browser on `agrosoy_listas_revision` (migrated to
+  0031): a warehouse created, its repeated name rejected, the start day saved, test stock listed
+  with its expiry badge and kardex, and deactivating a warehouse with stock refused. The minimum
+  stock alert waits for step 9.
+- **Week 4, step 4 (D53):** Inventario → Conteos: administration opens a count; the warehouse's
+  keeper enters lots blind (product, code or S/L, expiry, quantity) and finishes it; administration
+  sees system, counted and difference, then approves with a reason, sends it back or cancels it.
+  The first approved count of a warehouse is its opening stock. Stock movements gained `seq` so
+  movements written together keep their order (migration 0032 with the counts). The menu highlights
+  the most specific link (Conteos, not Stock, on /inventory/counts). Checked in the browser on
+  `agrosoy_listas_revision`: a count opened, two lots entered (one matched an existing lot written
+  in lower case), finished, the differences +10, −5 and −25 (a lot not counted) approved, and the
+  stock page showed the result.
+- **Week 4, step 5 (D54):** notes take stock. A delivery says "Sale de" (a warehouse, or what its
+  technician took out) and each line its lot; confirming checks and takes them (with a message that
+  names the product, lot and figures when there isn't enough), voiding gives them back, and a return
+  says "Vuelve a" and comes back in its lot or S/L. Notes before "Inventario desde" and imported ones
+  move nothing. The form offers the lots there with what is left, picks the first, and suggests the
+  warehouse's keeper as who hands over or receives; the note page and PDF show each line's lot.
+  Sales reaches inventory through one port, `NoteStock`. Migration 0033. Checked in the browser on
+  `agrosoy_listas_revision`: a note from Cuatro Cañadas with lot PRUEBA-1 confirmed (20 → 15, its
+  kardex line links to the note), and a return of 2 from it and 3 from an old note without lot went
+  back (PRUEBA-1 17, S/L 3). Found and fixed there: the lot select is controlled, so the suggested lot
+  sticks; the keeper is suggested when the warehouse comes preselected.
+- **Week 4, step 6 (D55, D44 settled):** Inventario → Retiros: "Registrar retiro" and "Devolver al
+  almacén" (warehouse, technician, date, product, lot, quantity), stock moved at once, confirmed by
+  the warehouse's keeper, voided with a reason. A technician records their own; keepers and
+  administration for anyone. The kardex now links counts and withdrawals too. Migration 0034.
+  Checked in the browser on `agrosoy_listas_revision`: Favio took 3 of lot N-77 out of Cuatro
+  Cañadas (its lot picked by the form), the withdrawal confirmed, the warehouse went 10 → 7 and the
+  stock page showed the 3 under "En manos de técnicos".
+- **Week 4, step 7 (D56):** Inventario → Traspasos: "Traspaso entre almacenes" shipped by the
+  origin's keeper (stock leaves at once, "En tránsito" on the list and the stock page), received by
+  the destination's keeper with what arrived of each line and a note; shortfalls stay as differences
+  ("Con diferencias"), more than 3 days in transit is flagged, and it is voided only while in transit.
+  The kardex links transfers. Migration 0035.
+  Checked in the browser on `agrosoy_listas_revision`: San Pedro created, 4 of lot PRUEBA-1 shipped
+  from Cuatro Cañadas (17 → 13, "En tránsito"), 3 received with a note, the line showed −1 and the
+  transfer "Con diferencias".
+- **Week 4, step 8 (D57):** Inventario → Proveedores (create, edit, deactivate) and Compras: a
+  purchase into the warehouse it names, with lots, expiries, quantities and US$ prices, the rate in
+  force suggested; filtered by supplier, product and dates; voided only while its stock is still
+  there. The kardex links purchases. Migration 0036. Checked in the browser on
+  `agrosoy_listas_revision`: a supplier added and 12 of a new lot with its expiry bought into San
+  Pedro (US$ 114), which its stock showed.
+- **Week 4, step 9 (D58):** minimum stock per warehouse and product, set on the warehouse's page and
+  shown on Stock under "Bajo el mínimo". The home page's "Pendientes" lists what waits for each
+  person: transfers to receive, withdrawals to confirm, counts to fill in or approve, lots expired
+  or expiring within 30 days, products below their minimum and late interest. Migration 0037.
+  Checked in the browser on `agrosoy_listas_revision`: a minimum of 20 for 4-Energy in San Pedro
+  (which holds 15) showed "Bajo el mínimo" on the warehouse, on Stock and in Inicio, next to
+  "2 lotes vencen en 30 días o menos".
+- **Week 4, step 10 (closing):** glossary updated (minimum stock, Pendientes, purchases into the
+  warehouse they name, `count_adjustment`). Migrations 0030–0037 rehearsed on a clone of staging's
+  copy (`agrosoy_s4_rehearsal`, from `agrosoy_staging_copia` at 0029): all applied, the 15 new
+  tables there, the append-only trigger on `stock_movements`, and the 74 notes, 116 lines and 120
+  ledger entries unchanged (notes keep no warehouse, so nothing old moves stock).
+- **Step 6 finished:** each technician's page (Stock → their name): what they hold, since when (the
+  day each lot's holding last rose from zero) and every withdrawal, note (number and customer) and
+  return behind it.
+- **Browser pass as a keeper and a technician** on `agrosoy_listas_revision` (their test logins in
+  the scratchpad, not the repo). Favio recorded a withdrawal and a note from what he held, which his
+  page showed as "Entrega Nº 000008" covering 1 of N-77; Saúl, a technician who keeps Cuatro
+  Cañadas, confirmed the withdrawal and received a transfer from "Pendientes". A purchase whose stock
+  had partly left was refused a void and kept its stock; another was voided; a supplier was edited,
+  deactivated (no longer offered) and reactivated. It found three things, fixed:
+  - Saúl couldn't fill in his warehouse's count: `inventory.count` came only with the keeper role.
+    It is now every role's default; being the warehouse's keeper is what lets someone count it (D50
+    amended).
+  - Administration's "Pendientes" repeated each keeper's transfers and withdrawals. It now shows them
+    only where a warehouse has no keeper, plus transfers more than 3 days in transit (D58).
+  - "1 envases" now reads "1 envase".
+- **Week 4, step 10 (D59, asked on 25 November):** notes, receipts and statements, PDF and screen,
+  head with the customer's name larger and its NIT, or its CI without one, saying which; the
+  receipt's customer signature too. Checked in the browser: note 8 (a CI), receipt 3480 and ADAGRO's
+  statement (a NIT). The roadmap's closing became step 11.
+- Waiting for the developer's approval to merge `feature/week-4` into `main` and deploy.
 
 ## 2026-11-20 (branch `feature/week-3`)
 

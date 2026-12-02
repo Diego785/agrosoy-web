@@ -34,7 +34,16 @@ import { NOTES_PATH, notePath } from "./note-routes";
 /** "Cargo o parentesco" when the customer receives in person. */
 const CUSTOMER_RELATIONSHIP = "Titular";
 
-const EMPTY_LINE: NoteLineInput = { presentationId: "", quantity: "", unitPrice: "", freeOfCharge: "" };
+const EMPTY_LINE: NoteLineInput = {
+  presentationId: "",
+  quantity: "",
+  unitPrice: "",
+  freeOfCharge: "",
+  lotId: "",
+};
+
+/** The "Sale de" value for the technician's withdrawals; any other value is a warehouse id. */
+const FROM_TECHNICIAN = "technician";
 
 type Props = {
   options: NoteFormOptions;
@@ -68,24 +77,72 @@ export const NoteForm = resetOnLeave(function NoteForm({ options, today, draft }
         carrierDocumentId: "",
         observations: "",
         taxInvoiceNumber: "",
+        // The only warehouse is where the product comes from unless another is chosen (D54).
+        warehouseId: options.inventory.warehouses.length === 1 ? options.inventory.warehouses[0]!.id : "",
+        fromTechnician: false,
         lines: [EMPTY_LINE],
       } satisfies DraftNoteInput),
   });
   const lines = useFieldArray({ control: form.control, name: "lines" });
   const { errors } = form.formState;
-  const [noteDate, campaignId, customerId, exchangeRate, paymentTerms, rateAtPayment, watchedLines] =
-    useWatch({
-      control: form.control,
-      name: [
-        "noteDate",
-        "campaignId",
-        "customerId",
-        "exchangeRate",
-        "paymentTerms",
-        "rateAtPayment",
-        "lines",
-      ],
+  const [
+    noteDate,
+    campaignId,
+    customerId,
+    exchangeRate,
+    paymentTerms,
+    rateAtPayment,
+    watchedLines,
+    warehouseId,
+    fromTechnician,
+    technicianId,
+  ] = useWatch({
+    control: form.control,
+    name: [
+      "noteDate",
+      "campaignId",
+      "customerId",
+      "exchangeRate",
+      "paymentTerms",
+      "rateAtPayment",
+      "lines",
+      "warehouseId",
+      "fromTechnician",
+      "technicianId",
+    ],
+  });
+
+  // Stock moves once inventory runs, for notes dated from its start (D51, D54).
+  const { inventory } = options;
+  const takesStock = inventory.startsOn !== null && (noteDate ?? "") >= inventory.startsOn;
+  const stockAt = fromTechnician ? (technicianId ? `technician:${technicianId}` : "") : (warehouseId ?? "");
+  /** The lots of a product where the product comes from, the soonest to expire first. */
+  function lotsOf(presentationId: string, at = stockAt) {
+    return inventory.lots.filter((row) => row.at === at && row.presentationId === presentationId);
+  }
+  /** The first lot left when the product or its place changes; a lot still there stays. */
+  function suggestLots(at: string) {
+    form.getValues("lines").forEach((line, index) => {
+      const choices = lotsOf(line.presentationId, at);
+      if (!choices.some((row) => row.lot.id === line.lotId)) {
+        form.setValue(`lines.${index}.lotId`, choices[0]?.lot.id ?? "");
+      }
     });
+  }
+
+  /** "Sale de": a warehouse, whose keeper hands the product over (D26), or the technician's withdrawals. */
+  function chooseSource(value: string) {
+    const fromWithdrawals = value === FROM_TECHNICIAN;
+    form.setValue("fromTechnician", fromWithdrawals);
+    form.setValue("warehouseId", fromWithdrawals ? "" : value);
+    const keeperId = inventory.warehouses.find((warehouse) => warehouse.id === value)?.keeperId;
+    const handedOver = form.getValues("handedOverById");
+    if (keeperId && (!handedOver || handedOver === form.getValues("technicianId"))) {
+      form.setValue("handedOverById", keeperId);
+    }
+    const technician = form.getValues("technicianId");
+    suggestLots(fromWithdrawals ? (technician ? `technician:${technician}` : "") : value);
+  }
 
   const customer = options.customers.find((option) => option.id === customerId);
   // The date's campaign, or an open one right before or after it if chosen: zones change season on
@@ -142,13 +199,21 @@ export const NoteForm = resetOnLeave(function NoteForm({ options, today, draft }
     form.setValue("receiverRelationship", chosen ? CUSTOMER_RELATIONSHIP : "");
   }
 
-  /** The technician hands the product over unless someone else was chosen (D26). */
+  /**
+   * Who hands the product over unless someone else was chosen (D26): the keeper of the warehouse it
+   * comes from, or the technician.
+   */
   function chooseTechnician(technicianId: string) {
     const handedOver = form.getValues("handedOverById");
-    if (!handedOver || handedOver === form.getValues("technicianId")) {
-      form.setValue("handedOverById", technicianId);
+    const keeperId = form.getValues("fromTechnician")
+      ? null
+      : (inventory.warehouses.find((warehouse) => warehouse.id === form.getValues("warehouseId"))?.keeperId ??
+        null);
+    if (!handedOver || handedOver === form.getValues("technicianId") || handedOver === keeperId) {
+      form.setValue("handedOverById", takesStock && keeperId ? keeperId : technicianId);
     }
     form.setValue("technicianId", technicianId);
+    if (form.getValues("fromTechnician")) suggestLots(technicianId ? `technician:${technicianId}` : "");
   }
 
   function chooseReceiver(receiverId: string) {
@@ -308,6 +373,26 @@ export const NoteForm = resetOnLeave(function NoteForm({ options, today, draft }
         </FormSection>
 
         <FormSection title="Productos">
+          {takesStock && (
+            <Field data-invalid={!!errors.warehouseId} className="sm:max-w-sm">
+              <FieldLabel htmlFor="stockSource">Sale de</FieldLabel>
+              <NativeSelect
+                id="stockSource"
+                value={fromTechnician ? FROM_TECHNICIAN : (warehouseId ?? "")}
+                aria-invalid={!!errors.warehouseId}
+                onChange={(event) => chooseSource(event.target.value)}
+              >
+                <NativeSelectOption value="">Elegir almacén…</NativeSelectOption>
+                {inventory.warehouses.map((warehouse) => (
+                  <NativeSelectOption key={warehouse.id} value={warehouse.id}>
+                    {warehouse.name}
+                  </NativeSelectOption>
+                ))}
+                <NativeSelectOption value={FROM_TECHNICIAN}>Lo que retiró el técnico</NativeSelectOption>
+              </NativeSelect>
+              <FieldError errors={[errors.warehouseId]} />
+            </Field>
+          )}
           {lines.fields.map((field, index) => {
             const line = watchedLines?.[index];
             const presentation = line ? presentationsById.get(line.presentationId) : undefined;
@@ -322,8 +407,10 @@ export const NoteForm = resetOnLeave(function NoteForm({ options, today, draft }
                   aria-label="Producto"
                   aria-invalid={!!lineErrors?.presentationId}
                   {...form.register(`lines.${index}.presentationId`, {
-                    onChange: (event) =>
-                      form.setValue(`lines.${index}.unitPrice`, suggestedPrice(event.target.value)),
+                    onChange: (event) => {
+                      form.setValue(`lines.${index}.unitPrice`, suggestedPrice(event.target.value));
+                      form.setValue(`lines.${index}.lotId`, lotsOf(event.target.value)[0]?.lot.id ?? "");
+                    },
                   })}
                 >
                   <NativeSelectOption value="">Elegir producto…</NativeSelectOption>
@@ -356,6 +443,37 @@ export const NoteForm = resetOnLeave(function NoteForm({ options, today, draft }
                   aria-invalid={!!lineErrors?.unitPrice}
                   {...form.register(`lines.${index}.unitPrice`)}
                 />
+                {takesStock && (
+                  // Controlled: a lot suggested with the product is set before its options render.
+                  <Controller
+                    control={form.control}
+                    name={`lines.${index}.lotId`}
+                    render={({ field: lotField }) => (
+                      <NativeSelect
+                        className="min-w-44"
+                        aria-label="Lote"
+                        aria-invalid={!!lineErrors?.lotId}
+                        disabled={!line?.presentationId}
+                        name={lotField.name}
+                        value={lotField.value ?? ""}
+                        onChange={lotField.onChange}
+                        onBlur={lotField.onBlur}
+                      >
+                        <NativeSelectOption value="">
+                          {line?.presentationId && lotsOf(line.presentationId).length === 0
+                            ? "Sin stock aquí"
+                            : "Lote…"}
+                        </NativeSelectOption>
+                        {line?.presentationId &&
+                          lotsOf(line.presentationId).map((row) => (
+                            <NativeSelectOption key={row.lot.id} value={row.lot.id}>
+                              {lotOptionLabel(row, today)}
+                            </NativeSelectOption>
+                          ))}
+                      </NativeSelect>
+                    )}
+                  />
+                )}
                 <NativeSelect aria-label="Sin costo" {...form.register(`lines.${index}.freeOfCharge`)}>
                   <NativeSelectOption value="">Con precio</NativeSelectOption>
                   <NativeSelectOption value="bonus">Bonificación</NativeSelectOption>
@@ -380,7 +498,12 @@ export const NoteForm = resetOnLeave(function NoteForm({ options, today, draft }
                 )}
                 <FieldError
                   className="w-full"
-                  errors={[lineErrors?.presentationId ?? lineErrors?.quantity ?? lineErrors?.unitPrice]}
+                  errors={[
+                    lineErrors?.presentationId ??
+                      lineErrors?.quantity ??
+                      lineErrors?.unitPrice ??
+                      lineErrors?.lotId,
+                  ]}
                 />
               </div>
             );
@@ -593,4 +716,15 @@ function noteTotals(
     liters: liters.isZero() ? null : formatQuantity(liters.toDecimalString()),
     kilos: kilos.isZero() ? null : formatQuantity(kilos.toDecimalString()),
   };
+}
+
+/** "F-22 · vence 31/08/2027 · quedan 40", and "vencido" for a lot past its expiry, which still can go out. */
+function lotOptionLabel(
+  row: { lot: { code: string; expiresOn: string | null }; quantity: string },
+  today: string,
+): string {
+  const expiry = row.lot.expiresOn
+    ? ` · ${row.lot.expiresOn < today ? "vencido" : "vence"} ${row.lot.expiresOn.split("-").toReversed().join("/")}`
+    : "";
+  return `${row.lot.code}${expiry} · quedan ${formatQuantity(row.quantity)}`;
 }

@@ -15,7 +15,7 @@ import { campaigns } from "@/modules/campaigns/infrastructure/campaigns.table";
 import { customers } from "@/modules/customers/infrastructure/customers.tables";
 import { deliveryNotes } from "@/modules/sales/infrastructure/notes.tables";
 import { createdAt, id, timestamps } from "@/shared/infrastructure/db/columns";
-import { CHARGE_CONCEPTS, CHARGE_DIRECTIONS, CURRENCIES, PAYMENT_METHODS } from "../domain/payment";
+import { ALL_CHARGE_CONCEPTS, CHARGE_DIRECTIONS, CURRENCIES, PAYMENT_METHODS } from "../domain/payment";
 
 export const LATE_INTEREST_KEY = "late_interest_decisions_month_key";
 
@@ -89,7 +89,7 @@ export const paymentAllocations = pgTable(
   ],
 );
 
-/** Movements such as interest or a price adjustment, entered by administration with a reason (D24). */
+/** Movements such as interest, a price adjustment or a discount, entered by administration with a reason (D24, D49). */
 export const charges = pgTable(
   "charges",
   {
@@ -101,7 +101,7 @@ export const charges = pgTable(
     campaignId: uuid()
       .notNull()
       .references(() => campaigns.id),
-    concept: text({ enum: CHARGE_CONCEPTS }).notNull().default("other"),
+    concept: text({ enum: ALL_CHARGE_CONCEPTS }).notNull().default("other"),
     direction: text({ enum: CHARGE_DIRECTIONS }).notNull().default("debit"),
     usdAmount: numeric({ precision: 14, scale: 2 }).notNull(),
     reason: text().notNull(),

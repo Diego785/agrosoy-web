@@ -4,6 +4,7 @@ import { RequirePermission } from "@/modules/identity/presentation/require-permi
 import { CorrectNote, NoteDetailSkeleton } from "@/modules/sales/presentation/note-pages";
 import { NOTES_PATH } from "@/modules/sales/presentation/note-routes";
 import { PageHeader } from "@/shared/presentation/app-shell";
+import { FreshForm } from "@/shared/presentation/fresh-form";
 
 export const metadata: Metadata = { title: "Corregir boleta" };
 
@@ -11,11 +12,13 @@ export default function CorrectNotePage({ params }: PageProps<"/notes/[id]/corre
   return (
     <>
       <PageHeader back={{ href: NOTES_PATH, label: "Boletas" }} title="Corregir boleta de planilla" />
-      <Suspense fallback={<NoteDetailSkeleton />}>
-        <RequirePermission permission="imports.manage">
-          <CorrectNote params={params} />
-        </RequirePermission>
-      </Suspense>
+      <FreshForm>
+        <Suspense fallback={<NoteDetailSkeleton />}>
+          <RequirePermission permission="imports.manage">
+            <CorrectNote params={params} />
+          </RequirePermission>
+        </Suspense>
+      </FreshForm>
     </>
   );
 }

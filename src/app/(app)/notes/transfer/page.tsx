@@ -4,6 +4,7 @@ import { RequirePermission } from "@/modules/identity/presentation/require-permi
 import { FollowUpPage, FollowUpPageSkeleton } from "@/modules/sales/presentation/follow-up-pages";
 import { NOTES_PATH } from "@/modules/sales/presentation/note-routes";
 import { PageHeader } from "@/shared/presentation/app-shell";
+import { FreshForm } from "@/shared/presentation/fresh-form";
 
 export const metadata: Metadata = { title: "Traspaso de campaña" };
 
@@ -15,11 +16,13 @@ export default function TransferNotePage({ searchParams }: PageProps<"/notes/tra
         title="Registrar traspaso"
         description="Producto que el cliente todavía tiene y pasa a la nueva campaña, al precio nuevo."
       />
-      <Suspense fallback={<FollowUpPageSkeleton />}>
-        <RequirePermission permission="notes.manage">
-          <FollowUpPage searchParams={searchParams} mode="transfer" />
-        </RequirePermission>
-      </Suspense>
+      <FreshForm>
+        <Suspense fallback={<FollowUpPageSkeleton />}>
+          <RequirePermission permission="notes.manage">
+            <FollowUpPage searchParams={searchParams} mode="transfer" />
+          </RequirePermission>
+        </Suspense>
+      </FreshForm>
     </>
   );
 }

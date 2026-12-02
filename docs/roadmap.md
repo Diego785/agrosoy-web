@@ -72,8 +72,77 @@ Changes that the proposal's M2, M11 and M12 already cover are adjustments, not s
 
 Week 3's last gaps closed on 19 November: a cash note's payment takes a printed receipt number,
 and a return asks who receives for Agrosoil and the carrier. The signed note's photo waits for S5,
-where travel allowances bring the file storage both use. Waiting on Agrosoil: when 4.5 % applies instead of 3 %, whether
-the month of payment is charged, and the owners of the estates "Suelo Rico" and "Palmarito II".
+where travel allowances bring the file storage both use. Waiting on Agrosoil: whether the month of
+payment is charged, and the owners of the estates "Suelo Rico" and "Palmarito II". The 4.5 % was
+answered on 21 November: always 3 % (D38).
+
+## Added after the demo of 21 November 2026
+
+Recorded on 23 November. The schedule runs a week behind, as the demo guide told Agrosoil:
+inventory and purchasing (S4) are built 23–27 November, and reports and travel allowances (S5)
+30 November–4 December. This week's work goes on `feature/week-4`.
+
+| Week | Added                                                                                                                                                                                                                                                                                               |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S4   | Discounts on the interest or the capital owed, for negotiated cases (D49). Staging's zones become Norte and Este, with the places in Localidad (administration's data, no code). The customer's name larger, with its NIT or else its CI, on notes, receipts and statements (asked on 25 November). |
+
+## Week 4 in detail (23–27 November 2026)
+
+Mapped on 23 November. Week 4 is inventory (M8) and purchasing (M9) as the proposal describes them
+(sections 6 and 7), with what the scope change v1.1 and the roadmap rows above added: real
+warehouses, two kinds of transfer, withdrawals held by the technician (D44), notes that take stock
+(D18, D29) and "handed over by" defaulting to the keeper. Nothing reaches staging until the whole
+week is done; then week 4 (with D49) is deployed in one go.
+
+**Done:** discounts on interest or capital (D49); steps 1–10; the closing up to the merge, with the
+technician's page and the browser pass as a keeper and a technician; `main` merged in with the
+hotfix (D60) and the migrations, now 0031–0038, rehearsed again on 27 November.
+
+**Agrosoil supplies, without blocking the build:** its warehouses and each one's keeper; the
+manager's answer on who may take product out (D44); the physical count of each warehouse before
+go-live; minimum stock where it wants alerts.
+
+**Defaults this week decides, each recorded as a decision when it is built:**
+
+- **Purchases enter the warehouse the purchase names.** The proposal said "central", but Agrosoil
+  has two large warehouses (San Pedro in the north, Cuatro Cañadas in the east) and no central one.
+- **Withdrawals are a permission**, `inventory.withdraw`, which every technician and keeper gets by
+  default. If the manager says only keepers take product, administration takes it from technicians
+  in Usuarios → Permisos; no code changes. The warehouse's keeper confirms each withdrawal.
+- **Inventory starts on a day administration sets** ("Inventario desde"), as interest has its
+  "Desde": notes dated before it never move stock (D18, D29), and each warehouse's first approved
+  count is its opening stock.
+- **A lot is a code and an expiry date per presentation.** Stock whose lot nobody knows goes under
+  "S/L" (sin lote), so an opening count never gets stuck. An expired lot warns on a delivery but
+  doesn't block it (proposal, section 7).
+- **A delivery note says where its product comes from:** a warehouse, or what its technician holds
+  after a withdrawal (D44). A return says which warehouse gets the product back.
+- **Minimum stock is optional**, per presentation and warehouse.
+
+**Build order.** Each step ends with its tests and `pnpm check`; the keeper's control (steps 1–5)
+comes first because the meeting of 7 November called it the most important thing of the week.
+
+| #   | Piece                      | What it includes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| --- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Warehouses and permissions | Almacenes: name, zone, keeper, active; administration manages them. Permissions `inventory.view` (every role), `inventory.manage`, `inventory.withdraw`, `inventory.count`, `purchases.manage`, with each role's defaults (D3).                                                                                                                                                                                                                                                                                               |
+| 2   | Lots, kardex and balances  | Lots (presentation, code, expiry). Append-only stock movements: `opening`, `purchase_receipt`, `delivery`, `return`, `transfer_out`, `transfer_in`, `withdrawal`, `withdrawal_return`, `count_adjustment`, each with its document, user and date (D6). Balances per warehouse × lot and per technician × lot, updated in the same transaction, never below zero by a database check (D7). The "Inventario desde" setting.                                                                                                     |
+| 3   | Stock and kardex pages     | Inventario: stock per warehouse (presentation, lot, expiry, quantity), what is in transit and what each technician holds; lots expiring within 30, 60 or 90 days and stock below its minimum marked. Kardex of a presentation in a warehouse, with its running balance and links to each document. Technicians and keepers see every warehouse (proposal, M1).                                                                                                                                                                |
+| 4   | Counts and opening stock   | Administration opens a count for a warehouse. The keeper enters what is there, by presentation and lot, from the phone and without seeing the system's figures; lots not in the system can be added. Administration sees the differences and approves them with a reason: `count_adjustment` movements, or `opening` ones on the warehouse's first count.                                                                                                                                                                     |
+| 5   | Notes take stock           | A delivery note names its warehouse, or its technician's holdings, and each line its lot, suggesting the earliest expiry with stock. Confirming writes the movements in the same transaction; more than there is is rejected; an expired lot warns. A void reverses them. A return names the warehouse it goes back to, into the lot of the line it returns. Campaign transfers move no stock; free lines do. "Entregado por" defaults to the keeper. Notes dated before "Inventario desde", and imported ones, move nothing. |
+| 6   | Withdrawals (D44)          | Retiros: warehouse, technician, date, lines (presentation, lot, quantity). The product moves to the technician's holdings; the keeper confirms it, and an unconfirmed one stays marked. What is not sold comes back to a warehouse. Per technician: what they hold, since when, and which notes covered it.                                                                                                                                                                                                                   |
+| 7   | Warehouse transfers        | "Traspaso entre almacenes", apart from "Traspaso de campaña" everywhere. The origin ships (in transit); the destination's keeper receives it and reports what didn't arrive, which stays recorded for administration. Voided only before it is received. Transfers unreceived after 3 days are flagged.                                                                                                                                                                                                                       |
+| 8   | Suppliers and purchases    | Proveedores (name, NIT, phone, contact). Compras: date, supplier, receiving warehouse, cash or credit, exchange rate, invoice number, lines (presentation, lot and expiry, quantity, US$ unit price). Confirming receives the stock; a void reverses it while the stock is still there. The list filters by supplier, product and dates.                                                                                                                                                                                      |
+| 9   | Home page                  | What waits for each person: transfers to receive, withdrawals to confirm, counts to enter or approve, lots about to expire, stock below its minimum.                                                                                                                                                                                                                                                                                                                                                                          |
+| 10  | Customer on the documents  | Asked on 25 November. Notes, receipts and statements, on paper (PDF) and on screen, head with the customer's name larger and, under it, "NIT 1023456028", or "CI 4567890" when there is no NIT, saying which one it is; nothing when the customer has neither. Today notes and receipts print "NIT o C.I." without saying which, and statements print neither.                                                                                                                                                                |
+| 11  | Close the week             | Decisions, domain model, glossary and progress; browser check of every flow; the week's migrations rehearsed on a copy of staging; `feature/week-4` into `main`; deploy; the demo guide.                                                                                                                                                                                                                                                                                                                                      |
+
+**Left for week 5 (S5), with the reports:** email notifications (expiring lots, minimum stock,
+transfers unreceived, debt over 90 days), and reports 9–13 as Excel and PDF exports (stock per
+warehouse, kardex, expiring products, count differences, purchases with the cost comparison). If
+week 4 runs short, the minimum-stock alert and the purchase filters move there too; steps 1–7 don't.
+
+**Waiting for a go-ahead, not in the plan:** a campaign transfer's "Pasa a" choice (proposed on 20
+November).
 
 ## Hotfix of 26 November 2026: correcting what a sheet brought in
 
@@ -112,7 +181,8 @@ It goes out on its own, ahead of week 4, because staging already holds real impo
 | 6   | It shows                            | The note's page: "Corregida el 26/11/26 por YANINE: motivo"; the conciliation marks corrected customers. Interest already confirmed on an old amount is not recalculated; an "Ajuste de precio" covers it if needed.                                                                                                                                                                                                                  |
 | 7   | Tests, check and ship               | Unit and integration tests; a browser check on a copy of staging; `hotfix/imported-note-correction` into `main` with the developer's OK and deployed alone (week 4's migrations don't go with it); then `main` merged forward into `feature/week-4`. Migrations: three nullable columns on `delivery_notes` (corrected at, by, reason), and the price's 4 decimals. About a day, plus the deploy.                                     |
 
-**Built on 26 November** (D60); waiting for the developer's approval to ship.
+**Built and deployed to staging on 26 November** (D60); merged forward into `feature/week-4` on
+27 November, with week 4's migrations renumbered 0031–0038 after its 0030.
 
 **Left as it is:** notes with a system number are printed and handed over, so they are still voided
 and done again; the correction is for imported notes only. Notes already imported keep the price

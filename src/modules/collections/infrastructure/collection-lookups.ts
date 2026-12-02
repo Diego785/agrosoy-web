@@ -8,6 +8,7 @@ import { deliveryNotes } from "@/modules/sales/infrastructure/notes.tables";
 import { Money } from "@/shared/domain/money";
 import type { DbExecutor } from "@/shared/infrastructure/db/client";
 import type { CollectionLookups } from "../application/collection-ports";
+import { interestEntries } from "./drizzle-late-interest-repository";
 
 /** Reads what payments and charges refer to in the customers, campaigns, sales and receivables modules. */
 export function collectionLookups(executor: DbExecutor): CollectionLookups {
@@ -53,6 +54,10 @@ export function collectionLookups(executor: DbExecutor): CollectionLookups {
         .where(eq(ledgerEntries.customerId, customerId))
         .groupBy(ledgerEntries.campaignId, campaigns.startsOn);
       return rows.map((row) => ({ ...row, balance: Money.parse(row.balance) }));
+    },
+
+    debtEntries(customerId, campaignId) {
+      return interestEntries(executor, { customerId, campaignId });
     },
   };
 }

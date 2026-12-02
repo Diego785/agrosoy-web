@@ -6,6 +6,8 @@ import { DomainError } from "@/shared/domain/domain-error";
 import { Money } from "@/shared/domain/money";
 import { effectiveDueOn } from "@/modules/campaigns/domain/campaign";
 import { splitDebt, standingEntries, type DebtSplit } from "@/modules/collections/domain/interest";
+import { customerIdentification } from "@/modules/customers/domain/customer";
+import { isInterestConcept } from "@/modules/collections/domain/payment";
 import { aging, withoutReversedPairs } from "../domain/aging";
 import { overdueByCampaign, totalOverdue } from "../domain/overdue";
 import { collectedPerMille, ledgerTotals } from "../domain/statement";
@@ -140,7 +142,7 @@ export async function customerStatement(
     entries.map((entry) => ({
       ...entry,
       amount: Money.parse(entry.amount),
-      isInterest: entry.source.type === "charge" && charges.get(entry.source.id)?.concept === "interest",
+      isInterest: entry.source.type === "charge" && isInterestConcept(charges.get(entry.source.id)?.concept),
     })),
   );
   for (const [campaignOfEntries, own] of Map.groupBy(standing, (entry) => entry.campaignId)) {
@@ -281,6 +283,7 @@ export async function customerStatement(
     source: LEDGER_SOURCE,
     customerId: customer.id,
     customerName: customer.name,
+    customerIdentification: customerIdentification(customer),
     lines,
     totals: totalsView(ledgerTotals(entries.map(asMoney))),
     byCampaign,

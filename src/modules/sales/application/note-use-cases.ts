@@ -10,14 +10,14 @@ import { Quantity } from "@/shared/domain/quantity";
 import { UnitPrice } from "@/shared/domain/unit-price";
 import { normalizeForComparison, optionalText } from "@/shared/domain/text";
 import { draftNote, noteLine, type DraftNote } from "../domain/delivery-note";
-import type { NoteListItem, NoteLookups, NoteRepository, NoteView } from "./note-ports";
+import type { NoteListItem, NoteLookups, NoteRepository, NoteStock, NoteView } from "./note-ports";
 import { draftNoteSchema, noteSearchSchema } from "./note-schemas";
 
-export type NoteDeps = { notes: NoteRepository; lookups: NoteLookups; audit: AuditTrail };
+export type NoteDeps = { notes: NoteRepository; lookups: NoteLookups; stock: NoteStock; audit: AuditTrail };
 
 export async function createDraftNote(deps: NoteDeps, actor: Actor, input: unknown): Promise<{ id: string }> {
   assertCan(actor, "notes.manage");
-  const note = await validNote(deps.lookups, input);
+  const note = await validNote(deps, input);
   const created = await deps.notes.insertDraft(note, actor.id);
   await deps.audit.record({
     actorId: actor.id,
@@ -37,7 +37,7 @@ export async function updateDraftNote(
 ): Promise<void> {
   assertCan(actor, "notes.manage");
   const id = validateInput(z.uuid(), noteId);
-  const note = await validNote(deps.lookups, input);
+  const note = await validNote(deps, input);
   await deps.notes.replaceDraft(id, note);
   await deps.audit.record({
     actorId: actor.id,
@@ -95,8 +95,13 @@ export async function listNotes(
   return paged({ page, pages }, result);
 }
 
-/** Validates the form data and the facts it points at; the campaign comes from the date (D37). */
-async function validNote(lookups: NoteLookups, input: unknown): Promise<DraftNote> {
+/**
+ * Validates the form data and the facts it points at; the campaign comes from the date (D37). Where
+ * the product comes from and each line's lot can wait for confirmation, but what is given must fit:
+ * an active warehouse, a technician to take from, lots of the line's product (D54).
+ */
+async function validNote(deps: Pick<NoteDeps, "lookups" | "stock">, input: unknown): Promise<DraftNote> {
+  const { lookups, stock } = deps;
   const data = validateInput(draftNoteSchema, input);
   const fieldErrors: Record<string, string[]> = {};
   const fail = (field: string, message: string) => (fieldErrors[field] = [message]);
@@ -119,10 +124,18 @@ async function validNote(lookups: NoteLookups, input: unknown): Promise<DraftNot
     fail("handedOverById", "Elige un usuario activo.");
   }
   const available = await lookups.activePresentations(data.lines.map((line) => line.presentationId));
+  const lotsOf = await stock.lotPresentations(data.lines.flatMap((line) => line.lotId || []));
   data.lines.forEach((line, index) => {
     if (!available.has(line.presentationId))
       fail(`lines.${index}.presentationId`, "Ese producto ya no está disponible.");
+    if (line.lotId && lotsOf.get(line.lotId) !== line.presentationId)
+      fail(`lines.${index}.lotId`, "Ese lote no es de este producto.");
   });
+  if (data.fromTechnician && !data.technicianId) {
+    fail("technicianId", "Elige el técnico: el producto sale de lo que él retiró.");
+  } else if (!data.fromTechnician && data.warehouseId && !(await stock.activeWarehouse(data.warehouseId))) {
+    fail("warehouseId", "Elige un almacén activo.");
+  }
   if (Object.keys(fieldErrors).length > 0 || !campaign)
     throw new DomainError("VALIDATION_FAILED", { fieldErrors });
 
@@ -147,12 +160,15 @@ async function validNote(lookups: NoteLookups, input: unknown): Promise<DraftNot
     },
     observations: optionalText(data.observations) ?? null,
     taxInvoiceNumber: optionalText(data.taxInvoiceNumber) ?? null,
+    warehouseId: data.fromTechnician ? null : data.warehouseId || null,
+    fromTechnician: data.fromTechnician,
     lines: data.lines.map((line) =>
       noteLine({
         presentationId: line.presentationId,
         quantity: Quantity.parse(line.quantity),
         unitPrice: line.unitPrice ? UnitPrice.parse(line.unitPrice) : UnitPrice.zero(),
         freeOfCharge: line.freeOfCharge || null,
+        lotId: line.lotId || null,
       }),
     ),
   });

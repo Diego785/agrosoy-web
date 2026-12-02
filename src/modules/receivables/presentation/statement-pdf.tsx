@@ -1,6 +1,7 @@
 import "server-only";
 import { Text, View } from "@react-pdf/renderer";
 import { campaignLabel } from "@/modules/campaigns/presentation/campaign-labels";
+import { identificationText } from "@/modules/customers/presentation/customer-labels";
 import type { CompanyProfile } from "@/shared/domain/company-profile";
 import { Money } from "@/shared/domain/money";
 import { bankAccountLines, bankAccountsHeading } from "@/shared/presentation/bank-accounts";
@@ -41,11 +42,13 @@ export function StatementPdf({
   const accounts = bankAccountLines(company.bankAccounts);
 
   return (
-    <PdfPage
-      title="ESTADO DE CUENTA"
-      subtitle={`${statement.customerName} · ${scope} · al ${formatDate(asOf)}`}
-      company={company}
-    >
+    <PdfPage title="ESTADO DE CUENTA" subtitle={`${scope} · al ${formatDate(asOf)}`} company={company}>
+      <View style={{ gap: 2, marginBottom: 10 }}>
+        <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 14 }}>{statement.customerName}</Text>
+        {statement.customerIdentification && (
+          <Text>{identificationText(statement.customerIdentification)}</Text>
+        )}
+      </View>
       <PdfFields
         items={[
           ["Entregas", `US$ ${formatMoney(totals.delivered)}`],

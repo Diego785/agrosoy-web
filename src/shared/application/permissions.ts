@@ -18,6 +18,11 @@ export const PERMISSIONS = [
   "notes.void",
   "notes.invoice",
   "payments.manage",
+  "inventory.view",
+  "inventory.manage",
+  "inventory.withdraw",
+  "inventory.count",
+  "purchases.manage",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -35,10 +40,28 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   admin: PERMISSIONS,
   manager: PERMISSIONS,
   // Technicians can look up any customer and statement, also outside their portfolio (proposal, M7).
-  // Technicians write the delivery notes of their sales.
-  sales_technician: ["customers.view", "statements.view", "catalog.view", "notes.view", "notes.manage"],
-  // Warehouse keepers need customers and products, and see the notes they dispatch.
-  warehouse_keeper: ["customers.view", "catalog.view", "notes.view"],
+  // Technicians write the delivery notes of their sales, see every warehouse's stock (proposal, M1),
+  // take product out with a withdrawal (D44) and count the warehouse they keep, if any (D50).
+  sales_technician: [
+    "customers.view",
+    "statements.view",
+    "catalog.view",
+    "notes.view",
+    "notes.manage",
+    "inventory.view",
+    "inventory.withdraw",
+    "inventory.count",
+  ],
+  // Warehouse keepers need customers and products, see the notes they dispatch, record withdrawals
+  // for others and count their warehouse (proposal, section 7).
+  warehouse_keeper: [
+    "customers.view",
+    "catalog.view",
+    "notes.view",
+    "inventory.view",
+    "inventory.withdraw",
+    "inventory.count",
+  ],
 };
 
 /** Administration always keeps every permission, so nobody can lock the system without an administrator. */

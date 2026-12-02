@@ -8,6 +8,7 @@ import {
   payments,
 } from "@/modules/collections/infrastructure/collections.tables";
 import { customers } from "@/modules/customers/infrastructure/customers.tables";
+import { INTEREST_CONCEPTS } from "@/modules/collections/domain/payment";
 import { deliveryNoteLines, deliveryNotes } from "@/modules/sales/infrastructure/notes.tables";
 import type { DbExecutor } from "@/shared/infrastructure/db/client";
 import type { NoteDetail, StatementReader } from "../application/statement-ports";
@@ -56,6 +57,8 @@ export function drizzleStatementReader(executor: DbExecutor): StatementReader {
           id: customers.id,
           code: customers.code,
           name: customers.name,
+          taxId: customers.taxId,
+          identityCard: customers.identityCard,
           technicianId: customers.technicianId,
         })
         .from(customers)
@@ -85,7 +88,9 @@ export function drizzleStatementReader(executor: DbExecutor): StatementReader {
           : executor
               .select({ id: charges.id })
               .from(charges)
-              .where(and(inArray(charges.id, [...chargeIds]), eq(charges.concept, "interest"))),
+              .where(
+                and(inArray(charges.id, [...chargeIds]), inArray(charges.concept, [...INTEREST_CONCEPTS])),
+              ),
       ]);
       return {
         noteTechnicians: new Map(notes.map((note) => [note.id, note.technicianId])),

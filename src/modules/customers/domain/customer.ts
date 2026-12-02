@@ -66,3 +66,15 @@ export function identityCard(value: string | undefined): string | undefined {
   const cleaned = optionalText(value)?.replace(/[\s.]/g, "").toUpperCase();
   return cleaned || undefined;
 }
+
+export type CustomerIdentification = { kind: "nit" | "ci"; number: string };
+
+/** What a document prints under the customer's name: the NIT, or the CI of a person without one (D48, D59). */
+export function customerIdentification(customer: {
+  taxId: string | null;
+  identityCard: string | null;
+}): CustomerIdentification | null {
+  if (customer.taxId) return { kind: "nit", number: customer.taxId };
+  if (customer.identityCard) return { kind: "ci", number: customer.identityCard };
+  return null;
+}

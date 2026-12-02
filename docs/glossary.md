@@ -50,28 +50,29 @@ tables and docs, and the Spanish column in the user interface.
 
 ## Collections
 
-| Spanish (UI)              | English (code)                                                                                | Notes                                                                                                 |
-| ------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Cobranza / pago           | `payment`                                                                                     | Money (or goods) received from a customer.                                                            |
-| Medio de pago             | `payment_method`: `cash`, `transfer`, `qr`, `in_kind`                                         | No cards.                                                                                             |
-| Pago en especie           | `in_kind` payment                                                                             | Soy, machinery or products, at an agreed value.                                                       |
-| Tipo de cambio            | `exchange_rate`                                                                               | Bolivianos per US dollar, stored on every operation.                                                  |
-| Tipo de cambio vigente    | `rate_in_force`                                                                               | The last rate recorded, used until replaced (D36).                                                    |
-| Seguir el oficial         | `follow_official_rate`                                                                        | The official rate becomes the rate in force each day (D42).                                           |
-| Acuerdo de tipo de cambio | `exchange_rate_agreement`: `fixed` / `daily`                                                  | Per customer.                                                                                         |
-| Cargo adicional           | `charge`                                                                                      | Added by administration with a concept and a reason (D24).                                            |
-| Concepto del cargo        | `charge_concept`: `interest`, `price_adjustment`, `notarized_contract`, `legal_fees`, `other` | Codes 079, 080 and 081 of Agrosoil's list; legal fees added on 7 Nov 2026.                            |
-| Interés por mora          | `interest` charge (D38)                                                                       | 3 % of the capital owed each month after the due date; proposed monthly, confirmed by administration. |
-| Alias (de un cliente)     | `customer_alias` (D47)                                                                        | Another way a sheet writes the customer's name; imports find the customer by it.                      |
-| Condición habitual        | `usual_payment_terms` (D48)                                                                   | Cash or credit, as the customer usually buys; suggested on new notes.                                 |
-| Capital                   | `capital` (D45)                                                                               | What the customer owes apart from interest; payments cover interest first.                            |
-| Descartar (un interés)    | `waive` an interest proposal (D38)                                                            | Not charged and never proposed again; it can still be charged by hand.                                |
-| Recibo                    | `payment_receipt`                                                                             | PDF given for a payment, like the paper receipt (D26).                                                |
-| Total / a cuenta / saldo  | `balance_before` / payment amount / `balance_after`                                           | Kept as they were when the receipt was issued (D27).                                                  |
-| Estado de cuenta          | `account_statement`                                                                           | Debt per customer, total and per campaign.                                                            |
-| Deuda / saldo             | `balance`                                                                                     | Sum of the customer's ledger entries.                                                                 |
-| Cancelado / debe          | `settled` / `owing`                                                                           | Status shown in the statement.                                                                        |
-| Antigüedad de la deuda    | `debt_aging`                                                                                  | Age of unpaid deliveries.                                                                             |
+| Spanish (UI)              | English (code)                                                                                | Notes                                                                                                       |
+| ------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Cobranza / pago           | `payment`                                                                                     | Money (or goods) received from a customer.                                                                  |
+| Medio de pago             | `payment_method`: `cash`, `transfer`, `qr`, `in_kind`                                         | No cards.                                                                                                   |
+| Pago en especie           | `in_kind` payment                                                                             | Soy, machinery or products, at an agreed value.                                                             |
+| Tipo de cambio            | `exchange_rate`                                                                               | Bolivianos per US dollar, stored on every operation.                                                        |
+| Tipo de cambio vigente    | `rate_in_force`                                                                               | The last rate recorded, used until replaced (D36).                                                          |
+| Seguir el oficial         | `follow_official_rate`                                                                        | The official rate becomes the rate in force each day (D42).                                                 |
+| Acuerdo de tipo de cambio | `exchange_rate_agreement`: `fixed` / `daily`                                                  | Per customer.                                                                                               |
+| Cargo adicional           | `charge`                                                                                      | Added by administration with a concept and a reason (D24).                                                  |
+| Concepto del cargo        | `charge_concept`: `interest`, `price_adjustment`, `notarized_contract`, `legal_fees`, `other` | Codes 079, 080 and 081 of Agrosoil's list; legal fees added on 7 Nov 2026.                                  |
+| Interés por mora          | `interest` charge (D38)                                                                       | 3 % of the capital owed each month after the due date; proposed monthly, confirmed by administration.       |
+| Descuento                 | `interest_discount` / `capital_discount` charge (D49)                                         | On the interest or the capital owed, in US$ or as a percent; only lowers the debt, never past what is owed. |
+| Alias (de un cliente)     | `customer_alias` (D47)                                                                        | Another way a sheet writes the customer's name; imports find the customer by it.                            |
+| Condición habitual        | `usual_payment_terms` (D48)                                                                   | Cash or credit, as the customer usually buys; suggested on new notes.                                       |
+| Capital                   | `capital` (D45)                                                                               | What the customer owes apart from interest; payments cover interest first.                                  |
+| Descartar (un interés)    | `waive` an interest proposal (D38)                                                            | Not charged and never proposed again; it can still be charged by hand.                                      |
+| Recibo                    | `payment_receipt`                                                                             | PDF given for a payment, like the paper receipt (D26).                                                      |
+| Total / a cuenta / saldo  | `balance_before` / payment amount / `balance_after`                                           | Kept as they were when the receipt was issued (D27).                                                        |
+| Estado de cuenta          | `account_statement`                                                                           | Debt per customer, total and per campaign.                                                                  |
+| Deuda / saldo             | `balance`                                                                                     | Sum of the customer's ledger entries.                                                                       |
+| Cancelado / debe          | `settled` / `owing`                                                                           | Status shown in the statement.                                                                              |
+| Antigüedad de la deuda    | `debt_aging`                                                                                  | Age of unpaid deliveries.                                                                                   |
 
 ## Inventory and purchasing
 
@@ -86,12 +87,17 @@ tables and docs, and the Spanish column in the user interface.
 | Presentación             | `presentation`                                    | Container with content and unit, e.g. 20 L can, 50-unit bag.                       |
 | Unidad de venta          | `sale_unit`: `per_unit_measure` / `per_container` | Price per liter or kilo, or per container (frasco, bolsa, sobre).                  |
 | Lote / vencimiento       | `lot` / `expires_on`                              | Tracked per warehouse.                                                             |
+| S/L (sin lote)           | `NO_LOT_CODE`                                     | The lot of stock whose code nobody knows (D51).                                    |
+| Inventario desde         | `inventory.startsOn`                              | The day inventory starts; earlier notes never move stock (D51).                    |
+| Sale de / Vuelve a       | `delivery_note.warehouse` / `from_technician`     | Where a note's product comes from, or a return goes back to (D54).                 |
 | Kardex                   | `stock_movement`                                  | Every stock change, with document, user and date.                                  |
 | Traspaso entre almacenes | `warehouse_transfer`                              | Two steps: shipped by origin, received by destination.                             |
 | En tránsito              | `in_transit`                                      | Shipped but not yet received.                                                      |
 | Conteo físico            | `stock_count`                                     | Blind count; differences become an approved adjustment.                            |
-| Ajuste                   | `stock_adjustment`                                | The only manual stock change, approved with a reason.                              |
-| Proveedor / compra       | `supplier` / `purchase`                           | A purchase receives stock into the central warehouse.                              |
+| Ajuste                   | `count_adjustment`                                | The only manual stock change: an approved count's difference (D53).                |
+| Stock mínimo             | `stock_minimum`                                   | Optional, per warehouse and presentation; shown on Stock and Inicio (D58).         |
+| Proveedor / compra       | `supplier` / `purchase`                           | A purchase receives stock into the warehouse it names (D57).                       |
+| Pendientes               | `InventoryTasks` (home page)                      | What waits for each person: transfers, withdrawals, counts, lots, minimums (D58).  |
 
 ## Travel allowances
 

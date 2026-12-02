@@ -21,6 +21,8 @@ export type StatementCustomer = {
   id: string;
   code: number;
   name: string;
+  taxId: string | null;
+  identityCard: string | null;
   /** Who looks after the customer today. */
   technicianId: string | null;
 };
@@ -31,7 +33,7 @@ export type ShareDetails = {
   noteTechnicians: Map<string, string | null>;
   /** `${paymentId}|${campaignId}` → the note administration applied it to. */
   paidNotes: Map<string, string>;
-  /** Charges that are interest. */
+  /** Charges that are interest, or a discount on it (D49). */
   interestCharges: Set<string>;
 };
 

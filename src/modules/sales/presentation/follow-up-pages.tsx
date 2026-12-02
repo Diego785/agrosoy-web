@@ -9,6 +9,9 @@ import { formatCustomerCode } from "@/modules/customers/domain/customer";
 import { customerDeps } from "@/modules/customers/presentation/customer-deps";
 import { drizzleUserDirectory } from "@/modules/identity/infrastructure/drizzle-user-directory";
 import { requireActor } from "@/modules/identity/presentation/current-user";
+import { readInventorySettings } from "@/modules/inventory/application/inventory-settings";
+import { drizzleWarehouseRepository } from "@/modules/inventory/infrastructure/drizzle-warehouse-repository";
+import { drizzleSettingsStore } from "@/shared/infrastructure/db/app-settings";
 import { getDb } from "@/shared/infrastructure/db/client";
 import { todayInBolivia } from "@/shared/presentation/business-date";
 import { EmptyState } from "@/shared/presentation/empty-state";
@@ -105,11 +108,33 @@ export async function FollowUpPage({
   let suggested: Record<string, string> = {};
   let exchangeRate = "";
   let staff: { id: string; name: string; position: string | null }[] = [];
+  let stock: {
+    startsOn: string | null;
+    warehouses: { id: string; name: string; keeperId: string | null }[];
+  } = {
+    startsOn: null,
+    warehouses: [],
+  };
   if (mode === "return") {
     // Whoever receives the product for Agrosoil: any active user, as on a delivery's "Entrega".
     staff = (await drizzleUserDirectory(db).list())
       .filter((user) => user.active)
       .map(({ id, name, position }) => ({ id, name, position }));
+    // Where the product goes back to, once inventory runs (D54).
+    const [settings, warehouses] = await Promise.all([
+      readInventorySettings(drizzleSettingsStore(db)),
+      drizzleWarehouseRepository(db).list(),
+    ]);
+    stock = {
+      startsOn: settings.startsOn,
+      warehouses: warehouses
+        .filter((warehouse) => warehouse.isActive)
+        .map((warehouse) => ({
+          id: warehouse.id,
+          name: warehouse.name,
+          keeperId: warehouse.keeper?.id ?? null,
+        })),
+    };
   }
   if (mode === "transfer") {
     const formOptions = await loadNoteFormOptions(actor);
@@ -131,6 +156,7 @@ export async function FollowUpPage({
         today={today}
         defaults={{ receiverName: customer.name, exchangeRate }}
         staff={staff}
+        stock={stock}
         lines={lines.map((line) => ({
           id: line.id,
           source: `${sourceLabel(line.source)} · ${formatDate(line.source.noteDate)}${

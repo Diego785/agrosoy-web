@@ -72,6 +72,8 @@ export async function customerStatementFromImport(
   return {
     source: sourceOf(batch),
     customerName: name,
+    // A sheet names the customer only; its NIT or CI lives in the customer list.
+    customerIdentification: null,
     lines: statementLines(lines, summary),
     totals: totalsView(sheetTotalsFor(customerKey, lines, summary)),
   };

@@ -46,6 +46,7 @@ type Values = {
   noteDate: string;
   receiverName: string;
   handedOverById: string;
+  warehouseId: string;
   carrierName: string;
   carrierVehicle: string;
   carrierDocumentId: string;
@@ -67,6 +68,7 @@ export const FollowUpForm = resetOnLeave(function FollowUpForm({
   today,
   defaults,
   staff = [],
+  stock = { startsOn: null, warehouses: [] },
 }: {
   mode: "return" | "transfer";
   /** Whose product, from which campaign. */
@@ -76,6 +78,8 @@ export const FollowUpForm = resetOnLeave(function FollowUpForm({
   defaults: { receiverName: string; exchangeRate: string };
   /** Returns: who can receive the product for Agrosoil, with their position. */
   staff?: { id: string; name: string; position: string | null }[];
+  /** Returns: the warehouses the product can go back to, and the day inventory starts (D54). */
+  stock?: { startsOn: string | null; warehouses: { id: string; name: string; keeperId: string | null }[] };
 }) {
   const router = useRouter();
   const [isPaper, setIsPaper] = useState(false);
@@ -84,7 +88,9 @@ export const FollowUpForm = resetOnLeave(function FollowUpForm({
     defaultValues: {
       noteDate: today,
       receiverName: defaults.receiverName,
-      handedOverById: "",
+      // The only warehouse is where the product goes back to unless another is chosen.
+      handedOverById: stock.warehouses.length === 1 ? (stock.warehouses[0]!.keeperId ?? "") : "",
+      warehouseId: stock.warehouses.length === 1 ? stock.warehouses[0]!.id : "",
       carrierName: "",
       carrierVehicle: "",
       carrierDocumentId: "",
@@ -100,7 +106,10 @@ export const FollowUpForm = resetOnLeave(function FollowUpForm({
   });
   const { errors } = form.formState;
   const watched = useWatch({ control: form.control, name: "lines" });
+  const noteDate = useWatch({ control: form.control, name: "noteDate" });
   const isTransfer = mode === "transfer";
+  // A return dated from the day inventory starts brings its product back into a warehouse (D29, D54).
+  const intoStock = !isTransfer && stock.startsOn !== null && noteDate >= stock.startsOn;
   const credit = Money.sum(
     lines.map((line, index) => valueOf(watched?.[index]?.quantity, line.isFree ? "0" : line.unitPrice)),
   );
@@ -125,6 +134,7 @@ export const FollowUpForm = resetOnLeave(function FollowUpForm({
             noteDate: values.noteDate,
             receiverName: values.receiverName,
             handedOverById: values.handedOverById,
+            warehouseId: intoStock ? values.warehouseId : "",
             carrierName: values.carrierName,
             carrierVehicle: values.carrierVehicle,
             carrierDocumentId: values.carrierDocumentId,
@@ -259,6 +269,32 @@ export const FollowUpForm = resetOnLeave(function FollowUpForm({
             </Field>
           )}
         </div>
+        {intoStock && (
+          <Field data-invalid={!!errors.warehouseId} className="sm:max-w-sm">
+            <FieldLabel htmlFor="warehouseId">Vuelve a</FieldLabel>
+            <NativeSelect
+              id="warehouseId"
+              aria-invalid={!!errors.warehouseId}
+              {...form.register("warehouseId", {
+                // The warehouse's keeper receives the product unless someone else was chosen.
+                onChange: (event) => {
+                  const keeperId = stock.warehouses.find(
+                    (warehouse) => warehouse.id === event.target.value,
+                  )?.keeperId;
+                  if (keeperId) form.setValue("handedOverById", keeperId);
+                },
+              })}
+            >
+              <NativeSelectOption value="">Elegir almacén…</NativeSelectOption>
+              {stock.warehouses.map((warehouse) => (
+                <NativeSelectOption key={warehouse.id} value={warehouse.id}>
+                  {warehouse.name}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+            <FieldError errors={[errors.warehouseId]} />
+          </Field>
+        )}
         {!isTransfer && (
           <div className="grid gap-5 sm:grid-cols-[1fr_2fr]">
             <Field data-invalid={!!errors.handedOverById}>

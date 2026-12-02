@@ -39,4 +39,24 @@ export const PERMISSION_LABELS: Record<Permission, { label: string; description:
     label: "Importar planillas",
     description: "Subir planillas de Excel y revisar sus observaciones.",
   },
+  "inventory.view": {
+    label: "Ver inventario",
+    description: "Ver los almacenes, su stock y el kárdex.",
+  },
+  "inventory.manage": {
+    label: "Administrar inventario",
+    description: "Almacenes y sus encargados, abrir y aprobar conteos, y desde cuándo rige el inventario.",
+  },
+  "inventory.withdraw": {
+    label: "Retirar producto",
+    description: "Registrar el producto que sale de un almacén sin boleta, a nombre de un técnico.",
+  },
+  "inventory.count": {
+    label: "Contar almacén",
+    description: "Registrar lo que hay en el almacén en un conteo físico.",
+  },
+  "purchases.manage": {
+    label: "Compras",
+    description: "Proveedores y compras que ingresan producto a un almacén.",
+  },
 };

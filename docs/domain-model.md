@@ -67,7 +67,8 @@ inventory (M8) and receivables (M7) inside one transaction.
 - **Aliases (D47):** other ways the sheets write a customer's name. Imports find the customer by
   them; the conversion suggests similar registered customers for a new name.
 - **CI and NIT (D48):** separate and optional; a foreign CI keeps its "E-". Usual payment terms
-  (cash or credit) are suggested on new notes.
+  (cash or credit) are suggested on new notes. Notes, receipts and statements head with the
+  customer's name, larger, and the NIT, or the CI without one, saying which (D59).
 
 ## Products and prices (M3)
 
@@ -151,7 +152,11 @@ A note has a header and lines.
 
 Rules:
 
-- A delivery cannot take more than the warehouse + lot has, and warns when the lot is expired.
+- **Stock (D54):** from "Inventario desde" (D51), a delivery takes each line's lot from its
+  warehouse, or from what its technician took out (D44); it can't take more than is there, and an
+  expired lot warns without blocking. A return brings its lines back into the warehouse it names, in
+  the lot each left with ("S/L" when it took none). Notes dated before the start, and imported ones,
+  move nothing.
 - Returns and campaign transfers take lines from the confirmed deliveries of the same customer and
   campaign, and from the campaign transfers into it (D25), and are saved already confirmed (with
   their number, or the printed one). Each line can be returned or transferred only up to what is
@@ -184,6 +189,10 @@ Rules:
   notarized contract, legal fees, other) and a reason, in an open campaign. A price adjustment can
   also lower the debt. Interest also comes from the proposals of D38. Payments and charges are
   voided with a reason, never deleted.
+- **Discount (D49):** administration takes off part of the interest or of the capital a customer
+  owes in a campaign, in US$ or as a percent, never more than was owed on its day. Stored as a charge
+  that only credits (`interest_discount`, `capital_discount`) and listed in Cobros → Descuentos. A
+  discount on interest leaves capital, and the next months' interest, as they were.
 - **Who records payments:** administration only. It checks that a transfer arrived and that cash
   reached the office before recording them (meeting of 7 November 2026).
 - A payment in bolivianos stores both amounts: `usd = bob ÷ rate`, rounded half up to the cent.
@@ -220,24 +229,45 @@ The **ledger** is an append-only table of entries:
 
 ## Inventory (M8)
 
-- **Warehouses:** the large ones are Cuatro Cañadas (zona este) and San Pedro (zona norte); San
-  Pablo and Chiquitos are small, with a keeper who is the only one taking product; Yapacaní will get
-  its own. Product moves between them often (meeting of 7 November 2026); the list is confirmed when
-  week 4 starts.
-- **Stock movements** (the kardex) are append-only: warehouse, lot, signed quantity, kind
-  (`purchase_receipt`, `delivery`, `return`, `transfer_out`, `transfer_in`, `count_adjustment`,
-  `opening`), source document, user and time.
-- **Stock balances** per warehouse + lot are a projection updated in the same transaction as the
-  movement, with a database check that the quantity is never negative. That check, not
-  application code, is what stops two people from selling the same last can at once.
-- **Warehouse transfer:** the origin ships (`transfer_out`, product shows as in transit), the
-  destination receives (`transfer_in`) and reports differences. Unconfirmed after 3 days → alert.
-- **Stock count:** administration opens a count; the keeper enters what is physically there
-  without seeing the system quantity; differences are approved with a reason and become a
-  `count_adjustment`.
-- **Withdrawal (D44, settled in week 4):** whoever takes product out of a warehouse records it; the
-  product is held by the technician until delivery notes cover it or it comes back, and the keeper
-  confirms each withdrawal from their warehouse.
+- **Warehouses (D50):** the large ones are Cuatro Cañadas (zona este) and San Pedro (zona norte);
+  San Pablo and Chiquitos are small, with a keeper who is the only one taking product; Yapacaní will
+  get its own. Product moves between them often (meeting of 7 November 2026). Administration creates
+  them in Inventario → Almacenes, each with an optional zone and keeper (a keeper or a technician),
+  and deactivates them instead of deleting them.
+- **Lots (D51):** a presentation's code and, when known, its expiry; "S/L" holds stock whose lot
+  nobody knows. Codes are compared without case, spaces, hyphens, dots or slashes.
+- **Stock movements** (the kardex) are append-only: a warehouse or a technician (D44), lot, signed
+  quantity, kind (`opening`, `purchase_receipt`, `delivery`, `return`, `transfer_out`,
+  `transfer_in`, `withdrawal`, `withdrawal_return`, `count_adjustment`), source document, date,
+  user and time. A void writes the opposite movements, dated the day of the void.
+- **Stock balances** per warehouse × lot and per technician × lot are a projection updated in the
+  same transaction as the movement, with a database check that the quantity is never negative.
+  That check, not application code, is what stops two people from selling the same last can at
+  once (D7).
+- **"Inventario desde" (D51):** nothing moves stock before the day administration sets; notes dated
+  before it never do.
+- **Units (D52):** stock counts in the presentation's sale unit, as note lines do: containers, or
+  liters or kilos when it is sold by measure.
+- **Stock pages:** Inventario → Stock lists what each warehouse holds, lot by lot, with lots expired
+  or expiring within 30, 60 or 90 days marked, and what each technician holds; each product opens
+  its kardex in that warehouse, oldest to newest with the balance after each movement (shown newest
+  first). Every role sees every warehouse (proposal, M1).
+- **Warehouse transfer (D56):** the origin's keeper ships (`transfer_out`, product shows as in
+  transit), the destination's keeper receives what arrived of each line (`transfer_in`); what didn't
+  arrive stays as a difference with a note. In transit more than 3 days → flagged. Voided only while
+  in transit, back into the origin.
+- **Stock count (D53):** administration opens a count for a warehouse, one at a time; its keeper
+  (or administration) enters each lot found without seeing the system quantity, and finishes it,
+  which keeps what the system held right then. Administration approves the differences with a
+  reason (movements dated the day of the count: `opening` on the warehouse's first approved count,
+  `count_adjustment` after), sends it back to be counted again, or cancels it. A lot held but not
+  counted is a shortage.
+- **Withdrawal (D44, D55):** whoever takes product out of a warehouse records it (a technician their
+  own; keepers and administration for anyone); the stock moves at once to the technician, who holds
+  it until delivery notes cover it (D54) or it comes back with a withdrawal return. The warehouse's
+  keeper confirms each one afterwards; a mistake is voided with a reason.
+- **What a technician holds:** per lot, since the day its holding last rose from zero, with every
+  withdrawal, note (number and customer) and return behind it (Stock → a technician's name).
 - Every stock change comes from a document: note, purchase, transfer, withdrawal or approved
   adjustment.
 - Agrosoil uses one paper "traspaso" form for both moves; in the system a **warehouse transfer**
@@ -245,9 +275,13 @@ The **ledger** is an append-only table of entries:
 
 ## Purchasing (M9)
 
-- **Supplier** and **purchase:** date, lines (presentation, lot, expiry, quantity, USD price),
-  exchange rate, terms (`cash` / `credit`). Receiving it creates `purchase_receipt` movements in
-  the central warehouse. Accounts payable are out of scope.
+- **Supplier** and **purchase (D57):** date, receiving warehouse, lines (presentation, lot as printed,
+  expiry, quantity, USD price), exchange rate, terms (`cash` / `credit`), optional invoice number.
+  Saved confirmed, it creates `purchase_receipt` movements in the warehouse it names; voided with a
+  reason while its stock is still there. Accounts payable are out of scope.
+- **Minimum stock (D58):** optional, per warehouse and presentation, in the sale unit. Short when the
+  warehouse's lots of the presentation add up to less; shown on Stock and in the home page's
+  "Pendientes".
 
 ## Travel allowances (M10)
 

@@ -177,6 +177,30 @@ describe("payments cover interest first (D45)", () => {
     expect(split.payments.get("pay")?.toCapital.toDecimalString()).toBe("50.00");
   });
 
+  it("lowers interest with a discount on it, and capital, with the months after it, with one on capital (D49)", () => {
+    // Liz's example: US$ 300 of interest, half of it discounted, then a payment.
+    const owed = [
+      entry("w26", "2026-05-10", "10000"),
+      entry("w26", "2027-01-31", "300", { isInterest: true }),
+    ];
+    const onInterest = [
+      ...owed,
+      entry("w26", "2027-02-05", "-150", { kind: "charge", isInterest: true }),
+      entry("w26", "2027-02-10", "-1000", { id: "pay" }),
+    ];
+    const split = splitDebt(onInterest);
+    expect(split.payments.get("pay")?.toInterest.toDecimalString()).toBe("150.00");
+    expect(split.capital.toDecimalString()).toBe("9150.00");
+    expect(split.interest.toDecimalString()).toBe("0.00");
+    // The interest discount leaves February's base alone; one on capital lowers it.
+    const decided = decidedOf("2027-01");
+    expect(propose(onInterest.slice(0, 3), "2027-03-01", { decided })).toEqual([
+      ["w26", "2027-02", "10000.00", "300.00"],
+    ]);
+    const onCapital = [...owed, entry("w26", "2027-02-05", "-1000", { kind: "charge" })];
+    expect(propose(onCapital, "2027-03-01", { decided })).toEqual([["w26", "2027-02", "9000.00", "270.00"]]);
+  });
+
   it("sends a payment made before any interest to capital, and returns never to interest", () => {
     const entries = [
       entry("w26", "2026-05-10", "200"),

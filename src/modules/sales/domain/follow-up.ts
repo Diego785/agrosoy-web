@@ -18,6 +18,8 @@ export type OriginalLine = {
   quantity: Quantity;
   unitPrice: UnitPrice;
   freeOfCharge: FreeReason | null;
+  /** The lot it took, if it took stock (D54); a return brings it back to that lot. */
+  lotId: string | null;
   /** Already returned or transferred by confirmed follow-up notes. */
   settled: Quantity;
 };
@@ -33,6 +35,8 @@ export type FollowUpLine = {
   total: Money;
   /** Transfers: what the line was worth at the original price, credited in the old campaign. */
   originalTotal: Money;
+  /** The lot of the line it gives back or moves. */
+  lotId: string | null;
 };
 
 export function remaining(line: OriginalLine): Quantity {
@@ -80,6 +84,7 @@ export function returnLines(
       freeOfCharge: line.freeOfCharge,
       total,
       originalTotal: total,
+      lotId: line.lotId,
     };
   });
 }
@@ -108,6 +113,7 @@ export function transferLines(
       freeOfCharge: null,
       total: quantity.times(unitPrice),
       originalTotal: quantity.times(line.unitPrice),
+      lotId: line.lotId,
     };
   });
 }

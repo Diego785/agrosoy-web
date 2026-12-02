@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { campaignLabel } from "@/modules/campaigns/presentation/campaign-labels";
 import { technicianOptions } from "@/modules/customers/application/customer-use-cases";
 import { customerDeps } from "@/modules/customers/presentation/customer-deps";
+import { identificationText } from "@/modules/customers/presentation/customer-labels";
 import { customerPath } from "@/modules/customers/presentation/customer-routes";
 import { requireActor } from "@/modules/identity/presentation/current-user";
 import { can } from "@/shared/application/permissions";
@@ -125,6 +126,11 @@ export async function LedgerCustomerStatement({
               {statement.customerName}
             </Link>
           </h2>
+          {statement.customerIdentification && (
+            <p className="mt-0.5 text-sm font-medium tabular-nums">
+              {identificationText(statement.customerIdentification)}
+            </p>
+          )}
           <p className="mt-1 text-sm text-muted-foreground">
             {campaign ? `Campaña ${campaignLabel(campaign)}` : "Todas las campañas"} · al{" "}
             {formatDate(todayInBolivia())}

@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, ilike, lte, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, lte, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { campaigns } from "@/modules/campaigns/infrastructure/campaigns.table";
 import { customers } from "@/modules/customers/infrastructure/customers.tables";
@@ -80,11 +80,8 @@ export function drizzlePaymentRepository(executor: DbExecutor): PaymentRepositor
       const [row] = await executor
         .select({
           payment: payments,
-          // The receipt's "NIT o C.I." line: the NIT, or the CI of a person without one (D48).
-          customer: {
-            ...customerRef,
-            taxId: sql<string | null>`coalesce(${customers.taxId}, ${customers.identityCard})`,
-          },
+          // Both, so the receipt says which one it prints (D48, D59).
+          customer: { ...customerRef, taxId: customers.taxId, identityCard: customers.identityCard },
           settledNoteNumber: settledNote.number,
           recorderName: recorder.name,
           recorderDocumentId: recorder.documentId,
@@ -261,8 +258,9 @@ export function drizzleChargeRepository(executor: DbExecutor): ChargeRepository 
       return row ? view(row) : undefined;
     },
 
-    async list({ text, status, limit, offset }) {
+    async list({ text, status, concepts, limit, offset }) {
       const where = and(
+        inArray(charges.concept, [...concepts]),
         text ? ilike(customers.comparisonName, `%${escapeLike(text)}%`) : undefined,
         status ? eq(charges.status, status) : undefined,
       );
