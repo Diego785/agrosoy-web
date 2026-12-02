@@ -98,6 +98,7 @@ export function PdfPage({
   subtitle,
   stamp,
   company,
+  orientation = "portrait",
   children,
 }: {
   title: string;
@@ -105,11 +106,13 @@ export function PdfPage({
   /** Shown in red under the title, e.g. "ANULADA" or "BORRADOR". */
   stamp?: string | null;
   company: CompanyProfile;
+  /** Landscape for wide tables, like some reports'. */
+  orientation?: "portrait" | "landscape";
   children: ReactNode;
 }) {
   return (
     <Document title={title} author={company.brand} creator={company.brand}>
-      <Page size="LETTER" style={pdfStyles.page}>
+      <Page size="LETTER" orientation={orientation} style={pdfStyles.page}>
         <View style={pdfStyles.header}>
           <View style={pdfStyles.brand}>
             {/* react-pdf's Image takes no alt text; the PDF's text names the company. */}

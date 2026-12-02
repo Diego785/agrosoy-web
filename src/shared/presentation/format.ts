@@ -139,3 +139,13 @@ export function priceInputValue(value: string): string {
 export function trimDecimalZeros(value: string): string {
   return value.includes(".") ? value.replace(/0+$/, "").replace(/\.$/, "") : value;
 }
+
+/** "Agro Sur Ñandú" becomes "agro-sur-nandu", safe in a file name. */
+export function fileSlug(name: string): string {
+  return name
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}

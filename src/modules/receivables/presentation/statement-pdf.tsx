@@ -6,7 +6,7 @@ import type { CompanyProfile } from "@/shared/domain/company-profile";
 import { Money } from "@/shared/domain/money";
 import { bankAccountLines, bankAccountsHeading } from "@/shared/presentation/bank-accounts";
 import { loadCompanyProfile } from "@/shared/presentation/company-profile";
-import { formatDate, formatMoney, formatPrice, formatQuantity } from "@/shared/presentation/format";
+import { fileSlug, formatDate, formatMoney, formatPrice, formatQuantity } from "@/shared/presentation/format";
 import { PdfFields, PdfPage, PdfTable, pdfResponse, pdfStyles } from "@/shared/presentation/pdf";
 import { requireActor } from "@/modules/identity/presentation/current-user";
 import { todayInBolivia } from "@/shared/presentation/business-date";
@@ -171,14 +171,4 @@ export async function statementPdfResponse(customerId: string, campaignId: strin
     <StatementPdf statement={statement} scope={scope} asOf={today} company={await loadCompanyProfile()} />,
     `estado-de-cuenta-${fileSlug(statement.customerName)}-${today}.pdf`,
   );
-}
-
-/** "Agro Sur Ñandú" becomes "agro-sur-nandu", safe in a file name. */
-function fileSlug(name: string): string {
-  return name
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
 }

@@ -147,6 +147,9 @@ const AREA_LABELS: Record<string, string> = {
   imports: "Importación",
   catalog: "Catálogo",
   notes: "Boletas",
+  inventory: "Inventario",
+  purchases: "Inventario",
+  reports: "Reportes",
 };
 
 const PERMISSION_AREAS = groupByArea();

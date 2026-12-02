@@ -302,6 +302,13 @@ Modeled on Agrosoil's weekly expense spreadsheet (D30). Amounts in bolivianos.
 - Documents: the weekly report as a PDF to sign, the monthly summary per category and week, and
   the monthly cost per vehicle.
 
+## Reports (M11)
+
+Read models only: a report's use case reads the ledger and the documents and never writes. Each
+returns its figures, and the screen, Excel and PDF draw the same table from them (D62). Whoever
+lacks `reports.all` sees only their own figures. Report 1, the technician's summary, splits sales
+and collections by whose notes they are, as the portfolio does (D46, D63).
+
 ## Notifications (M11)
 
 In-app and by email to the people responsible: lots expiring in 30, 60 and 90 days, stock below

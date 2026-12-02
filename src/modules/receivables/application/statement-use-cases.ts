@@ -11,7 +11,7 @@ import { isInterestConcept } from "@/modules/collections/domain/payment";
 import { aging, withoutReversedPairs } from "../domain/aging";
 import { overdueByCampaign, totalOverdue } from "../domain/overdue";
 import { collectedPerMille, ledgerTotals } from "../domain/statement";
-import { shareByTechnician } from "../domain/technician-share";
+import { shareByTechnician, type ShareEntry, type SharedEntry } from "../domain/technician-share";
 import type {
   LedgerRow,
   StatementCampaign,
@@ -304,6 +304,30 @@ async function technicianEntries(
   customers: readonly StatementCustomer[],
   technicianId: string,
 ): Promise<LedgerRow[]> {
+  return (await ledgerByTechnician(reader, entries, customers))
+    .filter((piece) => piece.technicianId === technicianId)
+    .map((piece) => ({
+      id: piece.id,
+      customerId: piece.customerId,
+      campaignId: piece.campaignId,
+      date: piece.date,
+      kind: piece.kind,
+      amount: piece.amount.toDecimalString(),
+      source: piece.source,
+      reversesEntryId: null,
+    }));
+}
+
+/**
+ * The ledger split among the technicians who sold it (D46), for every technician at once: each
+ * piece carries its technician, null for a customer without one. Voided documents are left out.
+ * The customers are those the entries belong to, for the technician who looks after them today.
+ */
+export async function ledgerByTechnician(
+  reader: StatementReader,
+  entries: readonly LedgerRow[],
+  customers: readonly StatementCustomer[],
+): Promise<SharedEntry<Omit<LedgerRow, "amount"> & ShareEntry>[]> {
   const standing = withoutReversedPairs(entries);
   const idsOf = (type: LedgerRow["source"]["type"]) => [
     ...new Set(standing.filter((entry) => entry.source.type === type).map((entry) => entry.source.id)),
@@ -314,7 +338,7 @@ async function technicianEntries(
     chargeIds: idsOf("charge"),
   });
   const currentTechnician = new Map(customers.map((customer) => [customer.id, customer.technicianId]));
-  const shared = shareByTechnician(
+  return shareByTechnician(
     standing.map((entry) => {
       const noteId = entry.source.type === "delivery_note" ? entry.source.id : null;
       return {
@@ -331,18 +355,6 @@ async function technicianEntries(
     }),
     (customerId) => currentTechnician.get(customerId) ?? null,
   );
-  return shared
-    .filter((piece) => piece.technicianId === technicianId)
-    .map((piece) => ({
-      id: piece.id,
-      customerId: piece.customerId,
-      campaignId: piece.campaignId,
-      date: piece.date,
-      kind: piece.kind,
-      amount: piece.amount.toDecimalString(),
-      source: piece.source,
-      reversesEntryId: null,
-    }));
 }
 
 /**

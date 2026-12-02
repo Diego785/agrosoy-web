@@ -2,6 +2,7 @@ import {
   ArrowLeftRightIcon,
   BoxesIcon,
   Building2Icon,
+  ChartColumnIcon,
   ClipboardCheckIcon,
   ClipboardListIcon,
   FileSpreadsheetIcon,
@@ -32,7 +33,12 @@ type NavigationItem = { label: string; href: string; icon: LucideIcon; permissio
 
 /** Only modules that already work are listed; each appears as it is delivered. */
 const NAVIGATION: readonly { title?: string; items: readonly NavigationItem[] }[] = [
-  { items: [{ label: "Inicio", href: "/", icon: LayoutDashboardIcon }] },
+  {
+    items: [
+      { label: "Inicio", href: "/", icon: LayoutDashboardIcon },
+      { label: "Reportes", href: "/reports", icon: ChartColumnIcon, permission: "reports.view" },
+    ],
+  },
   {
     title: "Ventas",
     items: [

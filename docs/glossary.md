@@ -73,6 +73,10 @@ tables and docs, and the Spanish column in the user interface.
 | Deuda / saldo             | `balance`                                                                                     | Sum of the customer's ledger entries.                                                                       |
 | Cancelado / debe          | `settled` / `owing`                                                                           | Status shown in the statement.                                                                              |
 | Antigüedad de la deuda    | `debt_aging`                                                                                  | Age of unpaid deliveries.                                                                                   |
+| Ventas netas              | `netSales`                                                                                    | Deliveries minus returns (D63).                                                                             |
+| Cobrado / % cobrado       | `collected` / `collectedPerMille`                                                             | Payments that settled a technician's notes, and their share of net sales (D63).                             |
+| Reporte                   | `report` (module `reporting`)                                                                 | One of the proposal's 14, on screen, in Excel and in PDF (D62).                                             |
+| Resumen del técnico       | `technician-summary`                                                                          | Report 1: the base of the commission (D63).                                                                 |
 
 ## Inventory and purchasing
 

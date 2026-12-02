@@ -24,7 +24,23 @@ up without re-reading the whole history.
 - **Week 4's demo guide** written as a doc, like week 3's: what to set up on staging, the demo's
   13 screens in order, what to decide with administration and what Agrosoil supplies, the two weeks
   left, and the payments.
-- **Next:** week 5, step 1 (the reports frame).
+- **Step 1, the reports frame (D62),** with report 1 as its first report (D63), so the frame is
+  checked end to end:
+  - "Reportes" next to Inicio; an index of the reports the user may open; a page per report with
+    its filters in the URL, and Excel and PDF buttons that carry them. One table per report feeds
+    the screen (cards on a phone), the Excel (numbers and dates stored as such) and the PDF
+    (letterhead, landscape, column titles repeated on each page).
+  - Permissions `reports.view` (own figures; technicians and keepers by default) and `reports.all`
+    (everyone's; administration and management). Usuarios → Permisos also gets the Spanish names of
+    the inventory, purchases and reports areas, which showed as "inventory" and "purchases".
+  - Report 1: net sales, without agrochemicals, cash and credit, collected, % collected and total
+    debt per technician and campaign, as each technician's sheet adds them up. The portfolio's
+    split by technician (D46) is now `ledgerByTechnician`, shared by both.
+  - Tests: report 1 against the database (two technicians, cash and credit, a return and a payment
+    split between them; a technician asking for another's figures), and the Excel's typed cells. A
+    sample PDF was rendered and looked at.
+  - Not checked in the browser yet: the local server was off.
+- **Next:** step 2, reports 2–8.
 
 ## 2026-12-01 (branch `feature/week-4`)
 

@@ -59,4 +59,12 @@ export const PERMISSION_LABELS: Record<Permission, { label: string; description:
     label: "Compras",
     description: "Proveedores y compras que ingresan producto a un almacén.",
   },
+  "reports.view": {
+    label: "Ver reportes",
+    description: "Los reportes que su rol permite, con las cifras de sus propias ventas y cobros.",
+  },
+  "reports.all": {
+    label: "Reportes de todos",
+    description: "Ver en los reportes las cifras de todos los técnicos, no solo las propias.",
+  },
 };

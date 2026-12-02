@@ -1072,3 +1072,46 @@ twice. The first needs D31 on every form; the second needs the key, since a form
 the server's data changed while it was hidden. Next suggests resetting each form in its submit
 handler, which means resetting every piece of each form's state by hand; one wrapper per page does
 it for all of them and leaves the forms as they were.
+
+## D62 · Reports: one table for the screen, Excel and PDF, and each technician sees their own
+
+**Decision:** "Reportes" is a menu item next to Inicio, with a page per report (`/reports/<slug>`)
+and an index of those the user may open, by area. A report's use case returns its figures; the
+page turns them into a table (columns that say whether they hold text, a date, money, a quantity
+or a share), and the screen, the Excel and the PDF all draw that same table, so an export holds
+exactly what the filters show. The filters live in the URL, as in the lists (D33), and the Excel
+and PDF buttons carry them. Excel files are plain: one sheet with the report's name, what it
+covers and when it was made, then the tables, with numbers and dates stored as such; amounts
+become binary numbers only there, after every figure was worked out exactly (D5). PDFs carry the
+documents' letterhead, landscape when the table is wide, with the column titles on every page.
+Two permissions: `reports.view` opens the reports a role may see, with its own figures only, and
+`reports.all` adds everyone's. Technicians and keepers get the first by default, administration
+and management both; a report that needs more (purchases, inventory) also asks for that
+permission. Without `reports.all`, the technician filter is the user, whatever the URL says. The
+module's code is `reporting`, as the domain model named it.
+
+**Why:** the proposal asks for 14 reports with filters, exportable to Excel and PDF (M11). Drawing
+the exports from the table on the screen keeps them from drifting apart. Technicians read their
+own sheet's summary today and their commission depends on it, so they see their figures and not
+their colleagues' (D46); administration decides otherwise in Usuarios → Permisos, without code.
+
+## D63 · The technician's summary follows each technician's sheet
+
+**Decision:** report 1 has a row per technician and campaign, newest campaign first, with the
+columns of the summary beside each sales sheet:
+
+- **Ventas netas:** deliveries minus returns of the technician's notes (D46), from the ledger.
+- **Sin agroquímicos:** the net sales of fertilizers; the sheet subtracted the agrochemicals by hand.
+- **Contado / Crédito:** net sales by the note's terms; a return takes the terms of the note it
+  returns, so both columns add up to the net sales.
+- **Cobrado:** the payments that settled the technician's notes, cash notes included, split as in
+  the portfolio (D45, D46). **% cobrado** is collected over net sales, as the sheet's `Q72/O72`.
+- **Deuda total:** what the technician's customers still owe for those sales, interest and other
+  charges included, as in the portfolio.
+
+Customers without a technician add a "Sin técnico" row for administration. Campaign transfers are
+not sales: they move debt, which stays in the debt column.
+
+**Why:** the summary is the base of the commission (proposal, M11), and each technician checks it
+against their sheet, so it keeps the sheet's names and arithmetic. Splitting it as the portfolio
+does means a payment counts for the technician whose sale it settled, wherever it is looked at.
