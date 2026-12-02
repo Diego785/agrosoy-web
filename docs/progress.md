@@ -6,8 +6,10 @@ up without re-reading the whole history.
 ## 2026-12-02 (branch `feature/week-5`, from `main`)
 
 - **Week 5 mapped** (roadmap, "Week 5 in detail"): the 14 reports with Excel and PDF exports, the
-  daily email, files and the signed note's photo, travel allowances, and what moves to 7–8 December
-  if the week runs short.
+  daily email, files with the signed note's and the payment proof's photos, travel allowances, and
+  what moves to 7–8 December if the week runs short. Checked against the proposal, the scope change
+  v1.1 and both meetings' summaries; the payment proof's photo (M6) and the keeper's report of what
+  each technician holds (7 November) were added.
 - Found while mapping: D31 already resets forms when their screen is hidden (`resetOnLeave`), but
   week 4's inventory forms and the hotfix's forms never got it, and it mounts them again with the
   data they had, which is why "Editar borrador" showed the previous save. D61's `FreshForm` fixes
