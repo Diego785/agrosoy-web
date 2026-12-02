@@ -20,6 +20,43 @@ How to operate the deployment itself is in [README.md](README.md).
 
 ---
 
+## 2026-12-02 · Week 4: inventory and purchasing
+
+At 04:42 server time (late on 1 December in Bolivia). `main` at `c3c2e66` brings week 4 (D49–D59,
+D61) and migrations 0031–0038. They were rehearsed first on a local copy of this database at 0030.
+
+### Summary
+
+| Type                  | What                                                                                                                                                                                                                                                                                                                                       |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Changed, our database | Migrations 0031–0038 applied on start: 15 new tables (warehouses, lots, stock movements and balances, counts, withdrawals, transfers, suppliers, purchases, minimums), the append-only trigger on `stock_movements`; `warehouse_id` and `from_technician` on `delivery_notes`, `lot_id` on `delivery_note_lines`, empty for existing notes |
+| Changed, our folder   | App recreated with `docker compose pull app` and `docker compose up -d app`; the database container was not recreated                                                                                                                                                                                                                      |
+| Added, our folder     | `backups/antes-semana-4.dump` (600), a copy of the backup taken right before, outside the 30-day rotation                                                                                                                                                                                                                                  |
+| Not touched           | nginx and its files, certificates, the registry login, crontab, firewall, every other project                                                                                                                                                                                                                                              |
+
+### Verification
+
+| Check                                                      | Result                                     |
+| ---------------------------------------------------------- | ------------------------------------------ |
+| `./backup.sh`                                              | `agrosoy-2026-12-02.dump` (388K)           |
+| `docker compose logs app`                                  | `Migrations applied`, Next.js 16.4.3 ready |
+| `select count(*) from drizzle.__drizzle_migrations`        | 39 (0000–0038)                             |
+| From outside, `https://agrosoil.marketia.store/api/health` | `{"status":"ok","database":true}`          |
+| From outside, `/login`                                     | `200`                                      |
+
+### Pending
+
+1. Agrosoil's data, no code: its warehouses and keepers, "Inventario desde", each warehouse's
+   opening count and the minimums it wants.
+2. Keep `antes-semana-4.dump` until week 4 is confirmed in use.
+
+### Undo
+
+Set `IMAGE_TAG=ad28599` in `.env`, restore `backups/antes-semana-4.dump` (README, "Restore a
+backup"), then `docker compose up -d app`. Anything recorded after the deploy would be lost.
+
+---
+
 ## 2026-11-26 · Hotfix: correcting what a sheet brought in
 
 At 18:48–18:50 server time (midday of 26 November in Bolivia). `main` at `ad28599` (D60) brings

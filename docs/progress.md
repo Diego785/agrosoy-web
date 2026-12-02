@@ -18,7 +18,11 @@ up without re-reading the whole history.
     who can ship from some warehouse, and the page explains it to anyone else (D56 amended).
 - A second local server on another port needs `BETTER_AUTH_URL` set to that port, or every sign-in
   is refused as "Invalid origin".
-- Next: `feature/week-4` into `main` and the deploy.
+- **Deployed:** `feature/week-4` merged into `main` (`c3c2e66`), CI green and image published;
+  on staging migrations 0031–0038 applied (39 in all) and the health check answers from outside
+  (`deploy/server-log.md`, 2 December server time).
+- Next: the demo guide for week 4, then week 5 (reports, exports, notifications, travel
+  allowances).
 
 ## 2026-11-27 (branch `feature/week-4`)
 

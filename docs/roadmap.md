@@ -96,7 +96,9 @@ week is done; then week 4 (with D49) is deployed in one go.
 
 **Done:** discounts on interest or capital (D49); steps 1–10; the closing up to the merge, with the
 technician's page and the browser pass as a keeper and a technician; `main` merged in with the
-hotfix (D60) and the migrations, now 0031–0038, rehearsed again on 27 November.
+hotfix (D60) and the migrations, now 0031–0038, rehearsed again on 27 November; the developer's
+browser pass and its two fixes (D61), then merged into `main` and deployed to staging on 1 December.
+Left: the demo guide.
 
 **Agrosoil supplies, without blocking the build:** its warehouses and each one's keeper; the
 manager's answer on who may take product out (D44); the physical count of each warehouse before
