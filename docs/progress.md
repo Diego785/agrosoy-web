@@ -3,6 +3,16 @@
 What has been done, newest first. Each working session adds an entry, so the next one can pick
 up without re-reading the whole history.
 
+## 2026-12-02 (branch `feature/week-5`, from `main`)
+
+- **Week 5 mapped** (roadmap, "Week 5 in detail"): the 14 reports with Excel and PDF exports, the
+  daily email, files and the signed note's photo, travel allowances, and what moves to 7–8 December
+  if the week runs short.
+- Found while mapping: D31 already resets forms when their screen is hidden (`resetOnLeave`), but
+  week 4's inventory forms and the hotfix's forms never got it, and it mounts them again with the
+  data they had, which is why "Editar borrador" showed the previous save. D61's `FreshForm` fixes
+  the second part; step 0 of week 5 adds `resetOnLeave` to the forms that missed it and rewords D61.
+
 ## 2026-12-01 (branch `feature/week-4`)
 
 - **The developer's browser pass** on `agrosoy_s4_rehearsal2` (staging's copy with week 4 migrated),
