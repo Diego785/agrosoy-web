@@ -1,4 +1,4 @@
-import { ArrowLeftRightIcon, ChevronRightIcon } from "lucide-react";
+import { ArrowLeftRightIcon, ChevronRightIcon, PlusIcon } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireActor } from "@/modules/identity/presentation/current-user";
@@ -19,6 +19,7 @@ import {
   TableSkeleton,
 } from "@/shared/presentation/skeletons";
 import { Badge } from "@/shared/presentation/ui/badge";
+import { buttonVariants } from "@/shared/presentation/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/shared/presentation/ui/native-select";
 import {
   Table,
@@ -41,7 +42,7 @@ import { isOverdue, missing, type TransferStatus } from "../domain/transfer";
 import { drizzleStockReader } from "../infrastructure/drizzle-stock-reader";
 import { inventoryLookups } from "../infrastructure/inventory-lookups";
 import { transferDeps } from "./inventory-deps";
-import { TRANSFERS_PATH, transferPath } from "./inventory-routes";
+import { NEW_TRANSFER_PATH, TRANSFERS_PATH, transferPath } from "./inventory-routes";
 import { stockPresentationLabel, stockQuantityLabel } from "./stock-labels";
 import { ReceiveTransferForm, TransferForm, VoidTransferForm } from "./transfer-forms";
 
@@ -178,6 +179,22 @@ export function TransfersTableSkeleton() {
   );
 }
 
+/** Only who can ship from some warehouse (its keeper, or administration) is offered one (D56). */
+export async function NewTransferButton() {
+  const actor = await requireActor();
+  const warehouses = await transferDeps(getDb()).warehouses.list();
+  const canShip = warehouses.some(
+    (warehouse) => warehouse.isActive && canShipFrom(actor, { keeperId: warehouse.keeper?.id ?? null }),
+  );
+  if (!canShip) return null;
+  return (
+    <Link href={NEW_TRANSFER_PATH} className={buttonVariants()}>
+      <PlusIcon aria-hidden />
+      Nuevo traspaso
+    </Link>
+  );
+}
+
 export async function NewTransfer() {
   const actor = await requireActor();
   const db = getDb();
@@ -188,15 +205,23 @@ export async function NewTransfer() {
     inventoryLookups(db).presentationOptions(),
     reader.warehouseStock({}),
   ]);
+  const options = warehouses
+    .filter((warehouse) => warehouse.isActive)
+    .map((warehouse) => ({
+      id: warehouse.id,
+      name: warehouse.name,
+      canShip: canShipFrom(actor, { keeperId: warehouse.keeper?.id ?? null }),
+    }));
+  if (!options.some((warehouse) => warehouse.canShip)) {
+    return (
+      <EmptyState icon={<ArrowLeftRightIcon />} title="No tienes un almacén desde el cual enviar">
+        Un traspaso lo envía el encargado del almacén de donde sale el producto, o administración.
+      </EmptyState>
+    );
+  }
   return (
     <TransferForm
-      warehouses={warehouses
-        .filter((warehouse) => warehouse.isActive)
-        .map((warehouse) => ({
-          id: warehouse.id,
-          name: warehouse.name,
-          canShip: canShipFrom(actor, { keeperId: warehouse.keeper?.id ?? null }),
-        }))}
+      warehouses={options}
       presentations={presentations}
       held={stock.map((row) => ({
         at: row.warehouse.id,

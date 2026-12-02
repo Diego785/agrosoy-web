@@ -3,6 +3,23 @@
 What has been done, newest first. Each working session adds an entry, so the next one can pick
 up without re-reading the whole history.
 
+## 2026-12-01 (branch `feature/week-4`)
+
+- **The developer's browser pass** on `agrosoy_s4_rehearsal2` (staging's copy with week 4 migrated),
+  as administration, a keeper and a technician (local test users, logins in the scratchpad): counts
+  sent back and approved, purchases, notes from a warehouse and from what a technician took out,
+  withdrawals, a transfer received with differences, minimums, discounts and the hotfix's
+  correction. Everything worked as the decisions say; it found two things, fixed:
+  - Forms kept what was typed on an earlier visit: "Registrar compra" opened again with the
+    purchase just saved, and "Editar borrador" showed an old quantity instead of the saved one.
+    Every create and edit page now starts afresh when opened from a link (D61); back and forward
+    still restore it. Checked in the browser on a purchase and a draft note.
+  - Technicians saw "Nuevo traspaso" and found no warehouse to ship from. The button shows only to
+    who can ship from some warehouse, and the page explains it to anyone else (D56 amended).
+- A second local server on another port needs `BETTER_AUTH_URL` set to that port, or every sign-in
+  is refused as "Invalid origin".
+- Next: `feature/week-4` into `main` and the deploy.
+
 ## 2026-11-27 (branch `feature/week-4`)
 
 - **`main` merged forward** (`98fff5b`), bringing the hotfix (D60). Week 4's migrations were

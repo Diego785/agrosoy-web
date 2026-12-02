@@ -967,7 +967,8 @@ destination's keeper, or administration, receives them, saying what arrived of e
 What arrived enters the destination's stock; what didn't stays recorded as a difference on the line,
 with the keeper's note, and the transfer shows "Con diferencias" for administration to review. One
 in transit more than 3 days shows how many. A transfer is voided only while in transit, and its
-product goes back to the origin.
+product goes back to the origin. Only who can ship from some warehouse is offered "Nuevo traspaso"
+(amended 1 December: technicians saw it and found no warehouse to choose).
 
 **Why:** the proposal's transfer (section 7): two steps, product in transit, differences recorded
 and reviewed, unconfirmed after 3 days flagged. Who ships and receives is each warehouse's keeper,
@@ -1051,3 +1052,20 @@ decimals and recomputed the totals (300 L at 7.88 makes 2,364.00 where Excel mad
 debt didn't match the sheet, and only undoing the whole sheet could fix one price. Reversing and
 posting again at the document's own date keeps the ledger append-only (D6) while the statement and
 interest read as if the figure had been right from the start.
+
+## D61 · Create and edit pages start afresh when opened from a link
+
+**Decision:** every page that creates or edits something is wrapped in `FreshForm`, which keys it
+by the router's `bfcacheId`: notes, returns and campaign transfers, payments, charges, discounts,
+opening balances, customers, products, campaigns, users, warehouses, suppliers, purchases,
+withdrawals, warehouse transfers, counts, the company's data, an imported note's correction and a
+sheet's payments. Opened from a link, or again after saving, the form starts from what the server
+sends: empty, or what is saved. The browser's back and forward buttons still bring back what was
+typed.
+
+**Why:** with Cache Components, Next keeps the last pages visited alive (React Activity), forms
+included. On 1 December "Registrar compra" opened again showing the purchase just saved, and
+"Editar borrador" showed a quantity typed on an earlier visit instead of the saved one, so a
+purchase or a payment could be entered twice. Next suggests resetting each form in its submit
+handler, which means resetting every piece of each form's state by hand; one wrapper per page does
+it for all of them and leaves the forms as they were.

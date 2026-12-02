@@ -9,6 +9,7 @@ import { PageHeader } from "@/shared/presentation/app-shell";
 import { CompanyProfileForm } from "@/shared/presentation/company-profile-form";
 import { FormSectionSkeleton } from "@/shared/presentation/form-section";
 import { Loading, Skeleton } from "@/shared/presentation/skeletons";
+import { FreshForm } from "@/shared/presentation/fresh-form";
 
 export const metadata: Metadata = { title: "Datos de la empresa" };
 
@@ -22,28 +23,30 @@ export default function CompanySettingsPage() {
   return (
     <>
       <PageHeader title="Datos de la empresa" />
-      <Suspense
-        fallback={
-          <Loading label="Cargando datos de la empresa" className="max-w-3xl gap-6">
-            <FormSectionSkeleton>
-              {[0, 1, 2, 3].map((row) => (
-                <div key={row} className="grid gap-5 sm:grid-cols-3">
-                  {[0, 1, 2].map((cell) => (
-                    <div key={cell} className="flex flex-col gap-2">
-                      <Skeleton className="my-0.5 h-3.5 w-24" />
-                      <Skeleton className="h-9 w-full rounded-lg" />
-                    </div>
-                  ))}
-                </div>
-              ))}
-            </FormSectionSkeleton>
-          </Loading>
-        }
-      >
-        <RequirePermission permission="company.manage">
-          <CompanyProfileSettings />
-        </RequirePermission>
-      </Suspense>
+      <FreshForm>
+        <Suspense
+          fallback={
+            <Loading label="Cargando datos de la empresa" className="max-w-3xl gap-6">
+              <FormSectionSkeleton>
+                {[0, 1, 2, 3].map((row) => (
+                  <div key={row} className="grid gap-5 sm:grid-cols-3">
+                    {[0, 1, 2].map((cell) => (
+                      <div key={cell} className="flex flex-col gap-2">
+                        <Skeleton className="my-0.5 h-3.5 w-24" />
+                        <Skeleton className="h-9 w-full rounded-lg" />
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </FormSectionSkeleton>
+            </Loading>
+          }
+        >
+          <RequirePermission permission="company.manage">
+            <CompanyProfileSettings />
+          </RequirePermission>
+        </Suspense>
+      </FreshForm>
     </>
   );
 }

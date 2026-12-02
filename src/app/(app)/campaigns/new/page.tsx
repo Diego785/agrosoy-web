@@ -4,6 +4,7 @@ import { CampaignForm } from "@/modules/campaigns/presentation/campaign-form";
 import { CampaignFormSkeleton } from "@/modules/campaigns/presentation/campaign-pages";
 import { RequirePermission } from "@/modules/identity/presentation/require-permission";
 import { PageHeader } from "@/shared/presentation/app-shell";
+import { FreshForm } from "@/shared/presentation/fresh-form";
 
 export const metadata: Metadata = { title: "Crear campaña" };
 
@@ -15,11 +16,13 @@ export default function NewCampaignPage() {
         title="Crear campaña"
         description="Las fechas de dos campañas no pueden cruzarse."
       />
-      <Suspense fallback={<CampaignFormSkeleton />}>
-        <RequirePermission permission="catalog.manage">
-          <CampaignForm />
-        </RequirePermission>
-      </Suspense>
+      <FreshForm>
+        <Suspense fallback={<CampaignFormSkeleton />}>
+          <RequirePermission permission="catalog.manage">
+            <CampaignForm />
+          </RequirePermission>
+        </Suspense>
+      </FreshForm>
     </>
   );
 }
