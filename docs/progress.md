@@ -21,6 +21,10 @@ up without re-reading the whole history.
   or reopen a count, deactivate) stay as they were, like the earlier modules' status buttons.
   "Inventario desde" is keyed by the saved date. D61 is reworded as completing D31, and no longer
   says back and forward bring back what was typed.
+- **Week 4's demo guide** written as a doc, like week 3's: what to set up on staging, the demo's
+  13 screens in order, what to decide with administration and what Agrosoil supplies, the two weeks
+  left, and the payments.
+- **Next:** week 5, step 1 (the reports frame).
 
 ## 2026-12-01 (branch `feature/week-4`)
 
