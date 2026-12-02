@@ -21,6 +21,7 @@ import { Button, buttonVariants } from "@/shared/presentation/ui/button";
 import { Field, FieldError, FieldLabel } from "@/shared/presentation/ui/field";
 import { Input } from "@/shared/presentation/ui/input";
 import { Textarea } from "@/shared/presentation/ui/textarea";
+import { resetOnLeave } from "@/shared/presentation/reset-on-leave";
 import { correctImportedNoteSchema, type CorrectImportedNoteInput } from "../application/note-schemas";
 import { correctImportedNoteAction } from "./note-actions";
 import { notePath } from "./note-routes";
@@ -49,7 +50,13 @@ function typedTotal(quantity: string | undefined, price: string | undefined, ori
 }
 
 /** Correct each line's quantity and price of an imported note, with a reason (D60). */
-export function NoteCorrectionForm({ noteId, lines }: { noteId: string; lines: CorrectableLine[] }) {
+export const NoteCorrectionForm = resetOnLeave(function NoteCorrectionForm({
+  noteId,
+  lines,
+}: {
+  noteId: string;
+  lines: CorrectableLine[];
+}) {
   const router = useRouter();
   const [isSaving, startSaving] = useTransition();
   const form = useForm({
@@ -168,4 +175,4 @@ export function NoteCorrectionForm({ noteId, lines }: { noteId: string; lines: C
       </div>
     </form>
   );
-}
+});

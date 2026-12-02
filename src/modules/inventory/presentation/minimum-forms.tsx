@@ -13,13 +13,14 @@ import { Button } from "@/shared/presentation/ui/button";
 import { Field, FieldError, FieldLabel } from "@/shared/presentation/ui/field";
 import { Input } from "@/shared/presentation/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/shared/presentation/ui/native-select";
+import { resetOnLeave } from "@/shared/presentation/reset-on-leave";
 import type { StockPresentation } from "../application/inventory-ports";
 import { stockMinimumSchema, type StockMinimumInput } from "../application/inventory-schemas";
 import { setStockMinimumAction } from "./minimum-actions";
 import { stockPresentationLabel } from "./stock-labels";
 
 /** Sets a product's minimum in the warehouse; a product that already has one gets the new figure. */
-export function StockMinimumForm({
+export const StockMinimumForm = resetOnLeave(function StockMinimumForm({
   warehouseId,
   presentations,
 }: {
@@ -79,7 +80,7 @@ export function StockMinimumForm({
       <FieldError className="w-full" errors={[errors.presentationId, errors.minimum, errors.root]} />
     </form>
   );
-}
+});
 
 export function RemoveMinimumButton({
   warehouseId,

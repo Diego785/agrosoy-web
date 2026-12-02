@@ -1053,19 +1053,22 @@ debt didn't match the sheet, and only undoing the whole sheet could fix one pric
 posting again at the document's own date keeps the ledger append-only (D6) while the statement and
 interest read as if the figure had been right from the start.
 
-## D61 · Create and edit pages start afresh when opened from a link
+## D61 · Create and edit pages start from what the server sends when opened from a link
 
-**Decision:** every page that creates or edits something is wrapped in `FreshForm`, which keys it
+**Decision:** completes D31. `resetOnLeave` mounts a form again when its screen is hidden, but with
+the data it had then, so a form whose saved data changed in the meantime came back with the old
+values. Every page that creates or edits something is also wrapped in `FreshForm`, which keys it
 by the router's `bfcacheId`: notes, returns and campaign transfers, payments, charges, discounts,
 opening balances, customers, products, campaigns, users, warehouses, suppliers, purchases,
 withdrawals, warehouse transfers, counts, the company's data, an imported note's correction and a
 sheet's payments. Opened from a link, or again after saving, the form starts from what the server
-sends: empty, or what is saved. The browser's back and forward buttons still bring back what was
-typed.
+sends now: empty, or what is saved. The browser's back and forward buttons keep the same
+`bfcacheId`, so for them D31 alone applies.
 
-**Why:** with Cache Components, Next keeps the last pages visited alive (React Activity), forms
-included. On 1 December "Registrar compra" opened again showing the purchase just saved, and
-"Editar borrador" showed a quantity typed on an earlier visit instead of the saved one, so a
-purchase or a payment could be entered twice. Next suggests resetting each form in its submit
+**Why:** on 1 December "Registrar compra" opened again showing the purchase just saved, because
+week 4's forms had missed `resetOnLeave`, and "Editar borrador", which had it, showed the quantity
+saved before the last edit instead of the current one, so a purchase or a payment could be entered
+twice. The first needs D31 on every form; the second needs the key, since a form can't tell that
+the server's data changed while it was hidden. Next suggests resetting each form in its submit
 handler, which means resetting every piece of each form's state by hand; one wrapper per page does
 it for all of them and leaves the forms as they were.

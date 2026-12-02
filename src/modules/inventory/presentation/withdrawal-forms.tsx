@@ -18,6 +18,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "@/shared/presen
 import { Input } from "@/shared/presentation/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/shared/presentation/ui/native-select";
 import { Textarea } from "@/shared/presentation/ui/textarea";
+import { resetOnLeave } from "@/shared/presentation/reset-on-leave";
 import type { StockPresentation } from "../application/inventory-ports";
 import {
   countReasonSchema,
@@ -44,7 +45,7 @@ const EMPTY_LINE = { presentationId: "", lotId: "", quantity: "" };
  * lots offered are the ones the product leaves from: the warehouse going out, the technician's coming
  * back.
  */
-export function WithdrawalForm({
+export const WithdrawalForm = resetOnLeave(function WithdrawalForm({
   direction,
   warehouses,
   technicians,
@@ -271,7 +272,7 @@ export function WithdrawalForm({
       </div>
     </form>
   );
-}
+});
 
 export function ConfirmWithdrawalButton({ withdrawalId }: { withdrawalId: string }) {
   const router = useRouter();
@@ -295,7 +296,11 @@ export function ConfirmWithdrawalButton({ withdrawalId }: { withdrawalId: string
   );
 }
 
-export function VoidWithdrawalForm({ withdrawalId }: { withdrawalId: string }) {
+export const VoidWithdrawalForm = resetOnLeave(function VoidWithdrawalForm({
+  withdrawalId,
+}: {
+  withdrawalId: string;
+}) {
   const router = useRouter();
   const [isSaving, startSaving] = useTransition();
   const form = useForm({
@@ -333,4 +338,4 @@ export function VoidWithdrawalForm({ withdrawalId }: { withdrawalId: string }) {
       </div>
     </form>
   );
-}
+});

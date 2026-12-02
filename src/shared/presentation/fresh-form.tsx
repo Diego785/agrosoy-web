@@ -4,10 +4,10 @@ import { useRouter } from "next/navigation";
 import { Fragment, type ReactNode } from "react";
 
 /**
- * Wraps a create or edit page (D61). Next keeps the last pages visited alive, forms included, so
- * opening "Registrar compra" again showed the purchase just saved, and "Editar borrador" what was
- * typed on an earlier visit instead of what is saved. Opened from a link, the form now starts
- * afresh from what the server sends; the browser's back and forward buttons still restore it.
+ * Wraps a create or edit page (D61, completing D31). `resetOnLeave` mounts a form again when its
+ * screen is hidden, but with the data it had then, so "Editar borrador" could show what was saved
+ * before the last edit. Opened from a link, or again after saving, the page now starts from what
+ * the server sends; back and forward keep the same `bfcacheId` and are left to `resetOnLeave`.
  */
 export function FreshForm({ children }: { children: ReactNode }) {
   const { bfcacheId } = useRouter();

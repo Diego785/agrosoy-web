@@ -9,11 +9,12 @@ import { applyActionError } from "@/shared/presentation/form-errors";
 import { Button } from "@/shared/presentation/ui/button";
 import { Field, FieldError, FieldLabel } from "@/shared/presentation/ui/field";
 import { Input } from "@/shared/presentation/ui/input";
+import { resetOnLeave } from "@/shared/presentation/reset-on-leave";
 import { correctSheetEntrySchema, type CorrectSheetEntryInput } from "../application/sheet-entry-schemas";
 import { correctSheetEntryAction } from "./conversion-actions";
 
 /** One payment or return the sheet brought in: its new amount and why (D60). */
-export function SheetEntryForm({
+export const SheetEntryForm = resetOnLeave(function SheetEntryForm({
   batchId,
   entryId,
   amount,
@@ -69,4 +70,4 @@ export function SheetEntryForm({
       <FieldError className="w-full" errors={[errors.amount, errors.reason, errors.root]} />
     </form>
   );
-}
+});

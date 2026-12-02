@@ -14,6 +14,13 @@ up without re-reading the whole history.
   week 4's inventory forms and the hotfix's forms never got it, and it mounts them again with the
   data they had, which is why "Editar borrador" showed the previous save. D61's `FreshForm` fixes
   the second part; step 0 of week 5 adds `resetOnLeave` to the forms that missed it and rewords D61.
+- **Step 0, D31 on every form:** `resetOnLeave` now wraps the 14 forms that missed it: suppliers,
+  purchases, warehouse transfers and their receipt, withdrawals, counts (opening, entering a lot,
+  administration's decision), stock minimums, "Inventario desde", the voiding forms with a reason,
+  an imported note's correction and a sheet's payments. One-click buttons (confirm, remove, finish
+  or reopen a count, deactivate) stay as they were, like the earlier modules' status buttons.
+  "Inventario desde" is keyed by the saved date. D61 is reworded as completing D31, and no longer
+  says back and forward bring back what was typed.
 
 ## 2026-12-01 (branch `feature/week-4`)
 

@@ -18,6 +18,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "@/shared/presen
 import { Input } from "@/shared/presentation/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/shared/presentation/ui/native-select";
 import { Textarea } from "@/shared/presentation/ui/textarea";
+import { resetOnLeave } from "@/shared/presentation/reset-on-leave";
 import type { StockPresentation, TransferView } from "../application/inventory-ports";
 import {
   countReasonSchema,
@@ -35,7 +36,7 @@ import type { HeldLot } from "./withdrawal-forms";
 const EMPTY_LINE = { presentationId: "", lotId: "", quantity: "" };
 
 /** "Traspaso entre almacenes": the origin ships, lot by lot, from what it holds. */
-export function TransferForm({
+export const TransferForm = resetOnLeave(function TransferForm({
   warehouses,
   presentations,
   held,
@@ -251,10 +252,16 @@ export function TransferForm({
       </div>
     </form>
   );
-}
+});
 
 /** The destination says what arrived of each line; it starts as everything that left. */
-export function ReceiveTransferForm({ transfer, today }: { transfer: TransferView; today: string }) {
+export const ReceiveTransferForm = resetOnLeave(function ReceiveTransferForm({
+  transfer,
+  today,
+}: {
+  transfer: TransferView;
+  today: string;
+}) {
   const router = useRouter();
   const [isSaving, startSaving] = useTransition();
   const form = useForm({
@@ -319,9 +326,13 @@ export function ReceiveTransferForm({ transfer, today }: { transfer: TransferVie
       </div>
     </form>
   );
-}
+});
 
-export function VoidTransferForm({ transferId }: { transferId: string }) {
+export const VoidTransferForm = resetOnLeave(function VoidTransferForm({
+  transferId,
+}: {
+  transferId: string;
+}) {
   const router = useRouter();
   const [isSaving, startSaving] = useTransition();
   const form = useForm({
@@ -359,4 +370,4 @@ export function VoidTransferForm({ transferId }: { transferId: string }) {
       </div>
     </form>
   );
-}
+});

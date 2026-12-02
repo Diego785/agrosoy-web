@@ -20,6 +20,7 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "@/shared/presentation
 import { Input } from "@/shared/presentation/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/shared/presentation/ui/native-select";
 import { Textarea } from "@/shared/presentation/ui/textarea";
+import { resetOnLeave } from "@/shared/presentation/reset-on-leave";
 import type { StockPresentation, Supplier } from "../application/inventory-ports";
 import {
   countReasonSchema,
@@ -39,7 +40,7 @@ import {
 import { PURCHASES_PATH, SUPPLIERS_PATH, purchasePath } from "./inventory-routes";
 import { stockPresentationLabel } from "./stock-labels";
 
-export function SupplierForm({ supplier }: { supplier?: Supplier }) {
+export const SupplierForm = resetOnLeave(function SupplierForm({ supplier }: { supplier?: Supplier }) {
   const router = useRouter();
   const [isSaving, startSaving] = useTransition();
   const form = useForm({
@@ -106,7 +107,7 @@ export function SupplierForm({ supplier }: { supplier?: Supplier }) {
       </div>
     </form>
   );
-}
+});
 
 export function SupplierStatusButton({ supplier }: { supplier: Supplier }) {
   const router = useRouter();
@@ -147,7 +148,7 @@ function lineTotalText(quantity: string, unitPrice: string): string {
 }
 
 /** A purchase received into a warehouse: each lot with its expiry, quantity and dollar price (M9, D57). */
-export function PurchaseForm({
+export const PurchaseForm = resetOnLeave(function PurchaseForm({
   suppliers,
   warehouses,
   presentations,
@@ -394,9 +395,13 @@ export function PurchaseForm({
       </div>
     </form>
   );
-}
+});
 
-export function VoidPurchaseForm({ purchaseId }: { purchaseId: string }) {
+export const VoidPurchaseForm = resetOnLeave(function VoidPurchaseForm({
+  purchaseId,
+}: {
+  purchaseId: string;
+}) {
   const router = useRouter();
   const [isSaving, startSaving] = useTransition();
   const form = useForm({
@@ -434,4 +439,4 @@ export function VoidPurchaseForm({ purchaseId }: { purchaseId: string }) {
       </div>
     </form>
   );
-}
+});
