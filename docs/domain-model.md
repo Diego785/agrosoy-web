@@ -318,8 +318,15 @@ a product's cost is compared as the average of what was paid, by supplier and pe
 
 ## Notifications (M11)
 
-In-app and by email to the people responsible: lots expiring in 30, 60 and 90 days, stock below
-minimum, transfers unconfirmed for 3 days, customers with overdue debt (D37).
+What waits for each person shows on Inicio's "Pendientes" (D58); whoever records payments also
+finds there the customers with overdue debt (D37). Once a day from 7:00 Bolivia time the server
+emails the same to each active user with a real address who has something waiting (D66): a keeper
+gets the warehouses they keep (lots expired or expiring within 30 days, presentations below their
+minimum, transfers on their way there); administration gets warehouses nobody keeps, transfers
+more than 3 days in transit anywhere else, and the customers past due. Each daily email is written
+down before it goes, one per person and day, so a restart or a second server never sends it twice;
+one the mail server refuses stays recorded with its error and isn't retried that day. Without an
+SMTP account nothing is sent and nothing fails.
 
 ## Storage conventions
 

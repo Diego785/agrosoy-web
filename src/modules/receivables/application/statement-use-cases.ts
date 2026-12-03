@@ -40,7 +40,8 @@ export const portfolioFilterSchema = z.object({
     .union([z.literal("all"), z.uuid()])
     .optional()
     .catch(undefined),
-  status: z.enum(["all", "owing"]).catch("all"),
+  /** Everyone, those who owe, or those whose debt is past due (D37). */
+  status: z.enum(["all", "owing", "overdue"]).catch("all"),
 });
 
 export const customerStatementFilterSchema = z.object({
@@ -88,7 +89,11 @@ export async function portfolioStatement(
       );
       return { key: customer.id, name: customer.name, totals, over90, overdue };
     })
-    .filter((row) => filter.status === "all" || row.totals.status === "owing")
+    .filter(
+      (row) =>
+        filter.status === "all" ||
+        (filter.status === "owing" ? row.totals.status === "owing" : row.overdue.isPositive()),
+    )
     .toSorted((a, b) => a.name.localeCompare(b.name, "es"));
   const totals = ledgerTotals(rows.flatMap((row) => (byCustomer.get(row.key) ?? []).map(asMoney)));
 

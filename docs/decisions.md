@@ -1174,3 +1174,33 @@ presentation's sale unit (D52).
 **Why:** the proposal lists these five (M11) and the roadmap builds them on week 4's queries, so a
 report never disagrees with the stock page. Liters and kilos are what Agrosoil already compares in
 report 5; valuing differences in dollars would need a cost the system doesn't keep yet.
+
+## D66 · One email a day, sent by the app itself, written down before it goes
+
+**Decision:** each active user with a real email who has something waiting gets one email a day,
+from 7:00 Bolivia time, built from the same rules as Inicio's "Pendientes". A keeper gets the
+warehouses they keep: lots with stock expired or expiring within 30 days, presentations below their
+minimum (D58), transfers on their way there. Whoever manages inventory also gets the warehouses
+nobody keeps and transfers more than 3 days in transit to anyone else's (D56); whoever records
+payments and sees statements, the customers with overdue debt (D37), the largest first. An email
+lists ten of each kind and links to the page with the rest.
+
+- **The app sends it.** The production server checks every five minutes from `instrumentation.ts`;
+  `next dev`, a build and an environment without `SMTP_HOST` and `SMTP_FROM` never send. No cron,
+  queue or extra container on the borrowed server.
+- **Written down first.** `sent_emails` gets the person's row for the day before the email goes; a
+  unique index on day and person makes that row the lock, so a restart, an overlapping check or a
+  second server skips whoever already has one. `daily_email_runs` marks a day finished so later
+  checks don't read anything. An email the mail server refuses is recorded with the error and not
+  retried that day: a wrong account would otherwise send again every five minutes.
+- **Overdue customers on Inicio too,** for whoever records payments, linking to the statements
+  filtered by "Solo con deuda vencida", the new portfolio filter.
+- **Administración → Correos** (`company.manage`) shows whether the account is set, sends the
+  signed-in user today's email marked as a test (or a short one saying the account works when
+  nothing waits), and lists the last 50 emails with how each went.
+
+**Why:** one daily summary per person was the roadmap's choice over one email per event, which
+would bury people. Sending from the app keeps the deployment as it is; writing each email down
+before sending trades a rare lost email (the server dies between the row and the send) for never
+sending one twice, which is the mistake people notice. Overdue follows D37 instead of the
+proposal's 90 days, as the roadmap set.

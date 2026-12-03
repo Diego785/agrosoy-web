@@ -7,6 +7,7 @@ export * from "@/modules/identity/infrastructure/auth.tables";
 export * from "@/modules/identity/infrastructure/permissions.table";
 export * from "@/modules/inventory/infrastructure/inventory.tables";
 export * from "@/modules/migration/infrastructure/import.tables";
+export * from "@/modules/notifications/infrastructure/notifications.tables";
 export * from "@/modules/receivables/infrastructure/ledger.tables";
 export * from "@/modules/sales/infrastructure/notes.tables";
 export * from "@/shared/infrastructure/db/document-counters";

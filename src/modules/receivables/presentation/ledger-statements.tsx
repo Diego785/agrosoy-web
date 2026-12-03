@@ -66,6 +66,7 @@ export async function LedgerPortfolio({ searchParams }: { searchParams: SearchPa
         <NativeSelect name="status" defaultValue={first(params.status) ?? "all"} aria-label="Estado">
           <NativeSelectOption value="all">Todos los clientes</NativeSelectOption>
           <NativeSelectOption value="owing">Solo con deuda</NativeSelectOption>
+          <NativeSelectOption value="overdue">Solo con deuda vencida</NativeSelectOption>
         </NativeSelect>
       </LiveFilterForm>
       <p className="text-sm text-muted-foreground">

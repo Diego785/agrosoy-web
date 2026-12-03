@@ -69,7 +69,27 @@ up without re-reading the whole history.
     unconfirmed withdrawal, a transfer in transit, an opening count and a later one with
     differences), the average cost and the totals row.
   - Not checked in the browser yet.
-- **Next:** step 4, notifications; or the browser pass of reports 1–13.
+- **Step 4, notifications (D66):**
+  - Inicio's "Pendientes" now lists the customers with overdue debt for whoever records payments,
+    with the amount, linking to the statements with the new filter "Solo con deuda vencida"; the
+    "Deuda vencida" figure links there too.
+  - The daily email: module `notifications`. From 7:00 Bolivia time, each active user with a real
+    address and something waiting gets one email (keepers their warehouses; administration the
+    warehouses nobody keeps, late transfers and overdue customers), in text and simple HTML, ten
+    items of each kind and a link to the rest. The production server checks every five minutes
+    from `instrumentation.ts`, only with `SMTP_HOST` and `SMTP_FROM` set (`nodemailer`).
+    Migration 0039: `sent_emails` (each email written down before it goes; a unique index per day
+    and person keeps a restart or a second server from sending it twice) and `daily_email_runs`.
+  - Administración → Correos: the account's state, "Enviarme una prueba" and the last 50 emails
+    with how each went. SMTP variables in both `.env.example` files and an "Email" section in
+    `deploy/README.md`.
+  - Tests: the emails against the database with a fake mail server (keeper and administration,
+    nobody else; overdue customers before and after the due date; nothing before 7:00, without an
+    account or twice in a day, also after a restart; a refused email recorded and not retried; the
+    test email and its refusals), the overdue filter, the 7:00 boundary and the email's wording.
+    `next build` passes, and `next start` with a fake account boots the scheduler without errors.
+  - Not checked in the browser yet; no real SMTP account yet (the developer supplies it).
+- **Next:** step 5, files and photos; or the browser pass of reports 1–13 and Correos.
 
 ## 2026-12-01 (branch `feature/week-4`)
 

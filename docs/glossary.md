@@ -108,6 +108,8 @@ tables and docs, and the Spanish column in the user interface.
 | Por vencer               | `expiring`                                        | Report 11: lots expired or expiring within 30, 60 or 90 days (D65).                |
 | Faltante / sobrante      | short / over                                      | A counted lot below or above what the system held (report 12, D65).                |
 | Costo promedio           | `average` (`UnitPrice.average`)                   | What was paid over the quantity bought, to four decimals (report 13, D65).         |
+| Correo del día           | `daily` email (`sendDailyEmails`)                 | One a day from 7:00, only to whoever has something waiting (D66).                  |
+| Correo de prueba         | `test` email (`sendTestEmail`)                    | Administration sends itself today's email to check the account (D66).              |
 
 ## Travel allowances
 
