@@ -13,6 +13,7 @@ describe("effectivePermissions", () => {
       "inventory.withdraw",
       "inventory.count",
       "reports.view",
+      "travel.report",
     ]);
   });
 
@@ -33,6 +34,7 @@ describe("effectivePermissions", () => {
       "inventory.withdraw",
       "inventory.count",
       "reports.view",
+      "travel.report",
     ]);
   });
 

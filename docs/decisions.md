@@ -1233,3 +1233,47 @@ changing the screens. Linking a photo by kind and id instead of a column per doc
 and payments as they were and serves travel allowances unchanged; a document with a photo is never
 deleted (only drafts are, and they take none). A replaced photo is deleted because nobody could
 see it any more and it would only grow the backups; the change log keeps who changed it and when.
+
+## D68 · Travel allowances: one report per week, counted once it is sent
+
+**Decision:** M10 follows D30 with these rules, where the spreadsheet left them open:
+
+- **Who.** `travel.report` ("Rendir viáticos", technicians by default) fills in one's own reports;
+  `travel.manage` ("Viáticos de todos", administration and management) sees every report,
+  approves, returns and marks them paid, and keeps vehicles and monthly limits. Only the
+  technician changes their report, and only while it is a draft; a draft can be deleted with its
+  receipts.
+- **The week.** A report starts from any day of a week that has begun and covers Monday to
+  Saturday as the form prints it; a Sunday's expense goes on the week ending that day. One report
+  per technician and week. Position and zone of work are copied from the user when the report is
+  created or saved, so an old report keeps what it said.
+- **Expenses.** Date in the week, category, amount in Bs, control code, an observation (required
+  for entertainment, "what it was for", and for "other"), the odometer for fuel only, and a vehicle
+  for maintenance and accessories. Only those two can be paid by Agrosoil; everything else is the
+  technician's. Each expense takes one receipt photo (`expense_receipt`, D67), added on the expense
+  once saved, while the report is a draft.
+- **States.** Draft → submitted (the technician) → approved → paid (`travel.manage`), each with who
+  and when. A submitted or approved report can be returned to draft with a reason, which the
+  technician sees until sending it again; a paid one is closed.
+- **Money.** Subtotal = what the technician paid; minus the cash advanced, a positive balance is
+  reimbursed and a negative one returned. What Agrosoil paid shows apart, is never reimbursed and
+  doesn't count for the limit.
+- **Monthly limit.** Bs 4,800 unless administration sets another per technician. A month adds up
+  the expenses dated in it from reports already sent (submitted, approved or paid); a draft adds its
+  own on its page and PDF only, so the technician sees where they stand before sending.
+- **Reports.** Report 14 adds up what each technician paid per category by week or month (with the
+  limit and the difference by month); one technician by week over a month is the spreadsheet's
+  monthly summary per category and week. Report 15, "Costo de vehículos", added to the proposal's
+  list, gives each vehicle's maintenance and accessories per month, whoever paid. Both read only
+  reports already sent. A technician sees only their own figures in report 14; report 15 needs
+  `travel.manage`.
+- **The weekly PDF** prints the header, every expense with what the technician and Agrosoil paid,
+  the totals per category, the settlement and the month's limit, with the form's three signatures
+  ("Ing.", "Aprobado", "Revisado y cancelado") named and dated as the report moves on; a report not
+  yet paid carries its state as a stamp.
+
+**Why:** a draft is still being written, so counting it in management's figures would move them
+under their feet; counting it on the technician's own page answers "how much do I have left?".
+Keeping company-paid costs out of the allowance follows the spreadsheet's two columns, "Monto
+viáticos" and "Agrosoil". Returning instead of rejecting keeps one report per week, as the paper
+has. Vehicles are deactivated, never deleted, so their history stays in the reports.

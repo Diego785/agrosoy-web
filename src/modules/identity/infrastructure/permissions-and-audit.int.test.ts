@@ -35,6 +35,7 @@ describe("permission matrix", () => {
         "inventory.withdraw",
         "inventory.count",
         "reports.view",
+        "travel.report",
       ],
       editable: true,
     });
@@ -62,6 +63,7 @@ describe("permission matrix", () => {
         "inventory.withdraw",
         "inventory.count",
         "reports.view",
+        "travel.report",
       ],
     });
     expect(await drizzlePermissionSettings(testDb).overrides()).toEqual([]);

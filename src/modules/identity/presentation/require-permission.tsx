@@ -11,18 +11,20 @@ const NO_ACCESS = (
 );
 
 /**
- * Renders its children only for users with the permission; `fallback` otherwise (pass null to
- * hide a button). A convenience for the UI: the use case behind it checks again.
+ * Renders its children only for users with the permission, or with any of several; `fallback`
+ * otherwise (pass null to hide a button). A convenience for the UI: the use case behind it checks
+ * again.
  */
 export async function RequirePermission({
   permission,
   fallback = NO_ACCESS,
   children,
 }: {
-  permission: Permission;
+  permission: Permission | readonly Permission[];
   fallback?: ReactNode;
   children: ReactNode;
 }) {
   const actor = await requireActor();
-  return can(actor, permission) ? children : fallback;
+  const anyOf: readonly Permission[] = typeof permission === "string" ? [permission] : permission;
+  return anyOf.some((one) => can(actor, one)) ? children : fallback;
 }

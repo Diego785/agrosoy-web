@@ -17,7 +17,23 @@ up without re-reading the whole history.
   - Tests: both photos against the database (replace, remove, drafts and voided documents, who may
     upload and see them), the photo check and the image response (headers, 304).
   - Not checked in the browser yet, so the reduction on a real phone photo is still to see.
-- **Next:** step 6, travel allowances; or the browser pass of reports 1–13, Correos and the photos.
+- **Step 6, travel allowances (D68):**
+  - New `travel-allowances` module (migration 0041): vehicles, each technician's monthly limit,
+    weekly expense reports and their expenses. Menu "Viáticos" with Informes, Vehículos and Límites
+    mensuales; permissions `travel.report` (technicians) and `travel.manage`.
+  - The technician starts the week's report, adds each expense (category, amount, control code,
+    odometer for fuel, vehicle and who paid for maintenance and accessories) and photographs its
+    receipt on the expense, then sends it. Management approves or returns it with a reason;
+    administration marks it paid. The page shows the totals per category, what is reimbursed or
+    returned, and the month against the limit.
+  - The weekly PDF to sign, report 14 (per technician and category, by week or month, with the
+    limit by month) and report 15, the monthly cost per vehicle.
+  - Tests: the week's totals and limit across two months, the states with who may move them,
+    receipts, vehicles and limits, reports 14 and 15; the technicians' default permissions in two
+    older tests now include `travel.report`.
+  - Not checked in the browser yet.
+- **Next:** step 7, close the week: the browser pass of reports 1–15, Correos, the photos and
+  travel allowances; rehearsing migrations 0039–0041 on a copy of staging.
 
 ## 2026-12-02 (branch `feature/week-5`, from `main`)
 

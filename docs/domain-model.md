@@ -288,22 +288,28 @@ The **ledger** is an append-only table of entries:
 
 ## Travel allowances (M10)
 
-Modeled on Agrosoil's weekly expense spreadsheet (D30). Amounts in bolivianos.
+Modeled on Agrosoil's weekly expense spreadsheet (D30, D68). Amounts in bolivianos.
 
-- **Expense report:** one per technician and week (Monday to Saturday), with position and zone of
-  work. States: `draft` → `submitted` (technician) → `approved` (management) → `paid`
-  (administration); only drafts are edited.
+- **Expense report:** one per technician and week (Monday to Saturday; a Sunday's expense goes on
+  the week ending that day), with position and zone of work copied from the user. States: `draft`
+  → `submitted` (technician) → `approved` → `paid` (`travel.manage`), each with who and when. Only
+  the technician edits, and only a draft; a draft can be deleted. Management returns a submitted
+  or approved report to draft with a reason.
 - **Expense:** date, category (`fuel`, `lodging`, `food`, `tolls`, `entertainment`,
   `vehicle_repairs`, `vehicle_accessories`, `other`), amount, invoice control code, observation,
-  optional receipt photo. Fuel records the odometer; food is entered per day; entertainment says
-  what it was for. Vehicle costs say who paid: the technician or the company.
+  optional receipt photo. Fuel records the odometer; entertainment says what it was for and
+  "other" what it was. Maintenance and accessories name a vehicle and say who paid: the technician
+  or the company; everything else is the technician's.
 - **Result:** subtotal of what the technician paid minus the **cash advanced** = amount reimbursed
-  (positive) or returned (negative).
-- **Monthly limit** per technician (Bs 4,800 by default): the month's total and the difference.
-- **Vehicle:** plate or name and person in charge; its maintenance and accessories add up per
-  month, whoever paid them.
-- Documents: the weekly report as a PDF to sign, the monthly summary per category and week, and
-  the monthly cost per vehicle.
+  (positive) or returned (negative). What the company paid shows apart and is never reimbursed.
+- **Monthly limit** per technician (Bs 4,800 by default): the expenses dated in the month from
+  reports already sent, without what the company paid, against the limit. A draft counts on its
+  own page only.
+- **Vehicle:** plate or name and person in charge; deactivated, never deleted. Its maintenance and
+  accessories add up per month, whoever paid them.
+- Documents: the weekly report as a PDF to sign, report 14 (per technician and category, by week
+  or month; by week for one technician it is the monthly summary per category and week) and report
+  15, the monthly cost per vehicle.
 
 ## Reports (M11)
 
@@ -317,7 +323,8 @@ and belong to the note's technician. A customer's zone in a report is their zone
 Inventory reports (9 to 12) read the stock pages' queries, the kardex and approved counts, for
 whoever sees the stock; purchases (13) need `purchases.manage`. Stock per warehouse includes what
 travels and what each technician holds; count differences leave out each warehouse's opening count;
-a product's cost is compared as the average of what was paid, by supplier and period (D65).
+a product's cost is compared as the average of what was paid, by supplier and period (D65). Travel
+allowances (14) and vehicle costs (15) read only expense reports already sent (D68).
 
 ## Notifications (M11)
 
@@ -334,7 +341,7 @@ SMTP account nothing is sent and nothing fails.
 ## Files and photos
 
 A photo belongs to one document by kind: the signed paper copy of a confirmed delivery note (M5),
-the proof of a payment (M6), and later a travel expense's receipt (M10). A document has at most
+the proof of a payment (M6), and a travel expense's receipt (M10, D68). A document has at most
 one of each kind; a new one replaces the old. Photos are reduced in the browser to a JPEG of at
 most 1,600 px and kept in the database (`stored_files`), so backups carry them. The document's own
 address serves its photo to whoever may see the document, and the change log records who added or

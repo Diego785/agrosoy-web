@@ -5,8 +5,10 @@ import { getDb } from "@/shared/infrastructure/db/client";
 import { todayInBolivia } from "@/shared/presentation/business-date";
 import type { InventoryReportDeps } from "../application/inventory-report-ports";
 import type { ReportDeps } from "../application/report-ports";
+import type { TravelReportDeps } from "../application/travel-report-ports";
 import { drizzleInventoryReportReader } from "../infrastructure/drizzle-inventory-report-reader";
 import { drizzleReportReader } from "../infrastructure/drizzle-report-reader";
+import { drizzleTravelReportReader } from "../infrastructure/drizzle-travel-report-reader";
 
 /** Composition root for reports: the ledger and the documents behind it, aged at today in Bolivia. */
 export function reportDeps(): ReportDeps {
@@ -26,4 +28,9 @@ export function inventoryReportDeps(): InventoryReportDeps {
     inventory: drizzleInventoryReportReader(db),
     today: () => todayInBolivia(),
   };
+}
+
+/** Travel-allowance reports: the expenses of the reports already sent (D68). */
+export function travelReportDeps(): TravelReportDeps {
+  return { travel: drizzleTravelReportReader(getDb()) };
 }

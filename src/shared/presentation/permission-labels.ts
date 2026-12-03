@@ -67,4 +67,12 @@ export const PERMISSION_LABELS: Record<Permission, { label: string; description:
     label: "Reportes de todos",
     description: "Ver en los reportes las cifras de todos los técnicos, no solo las propias.",
   },
+  "travel.report": {
+    label: "Rendir viáticos",
+    description: "Llenar su informe semanal de viáticos, con las fotos de las facturas, y enviarlo.",
+  },
+  "travel.manage": {
+    label: "Viáticos de todos",
+    description: "Ver, aprobar, devolver y marcar como pagados los informes; vehículos y límites mensuales.",
+  },
 };

@@ -184,7 +184,8 @@ technician, product and date. This week's work goes on `feature/week-5`, from `m
   technician and editable; a vehicle has a plate or name and a person in charge.
 
 **Done:** step 0 (2 December); step 1 with report 1 (2 December); step 2 with reports 2–8 (2 December);
-step 3 with reports 9–13 (2 December); step 4 with the notifications (2 December, D66); step 5 with files and photos (3 December, D67).
+step 3 with reports 9–13 (2 December); step 4 with the notifications (2 December, D66); step 5 with files and photos (3 December, D67);
+step 6 with travel allowances and reports 14–15 (3 December, D68).
 
 **Build order.** Each step ends with its tests and `pnpm check`.
 

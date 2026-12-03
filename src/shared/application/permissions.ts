@@ -25,6 +25,8 @@ export const PERMISSIONS = [
   "purchases.manage",
   "reports.view",
   "reports.all",
+  "travel.report",
+  "travel.manage",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -44,7 +46,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   // Technicians can look up any customer and statement, also outside their portfolio (proposal, M7).
   // Technicians write the delivery notes of their sales, see every warehouse's stock (proposal, M1),
   // take product out with a withdrawal (D44) and count the warehouse they keep, if any (D50).
-  // Their reports show only their own figures (D62).
+  // Their reports show only their own figures (D62). They fill in their weekly travel allowances (D68).
   sales_technician: [
     "customers.view",
     "statements.view",
@@ -55,6 +57,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "inventory.withdraw",
     "inventory.count",
     "reports.view",
+    "travel.report",
   ],
   // Warehouse keepers need customers and products, see the notes they dispatch, record withdrawals
   // for others and count their warehouse (proposal, section 7).

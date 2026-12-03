@@ -9,6 +9,7 @@ import { countDifferences } from "../application/count-differences-report";
 import { purchasesReport } from "../application/purchases-report";
 import { expiringLots, kardexReport, stockReport } from "../application/stock-reports";
 import { technicianSummary } from "../application/technician-summary";
+import { travelAllowances, vehicleCosts } from "../application/travel-reports";
 import {
   countDifferencesSections,
   expiringSections,
@@ -21,7 +22,7 @@ import {
   receivablesSection,
   zonesAndTechniciansSections,
 } from "./receivables-report-tables";
-import { inventoryReportDeps, reportDeps } from "./report-deps";
+import { inventoryReportDeps, reportDeps, travelReportDeps } from "./report-deps";
 import type { ReportSection } from "./report-table";
 import {
   bonusesAndSamplesSection,
@@ -30,6 +31,7 @@ import {
   returnsAndTransfersSections,
 } from "./sales-report-tables";
 import { technicianSummarySection } from "./technician-summary-report";
+import { travelAllowancesSection, vehicleCostsSection } from "./travel-report-tables";
 
 export type ReportArea = "sales" | "inventory" | "travel";
 
@@ -41,7 +43,7 @@ export const REPORT_AREAS: Record<ReportArea, string> = {
 
 export type ReportEntry = {
   slug: string;
-  /** Its number in the proposal's list (M11). */
+  /** Its number in the proposal's list (M11); 15 was added with travel allowances (D68). */
   number: number;
   title: string;
   summary: string;
@@ -250,6 +252,37 @@ export const REPORTS: readonly ReportEntry[] = [
     notes: ["Montos en US$", "Costo promedio: total sobre cantidad", "Sin compras anuladas"],
     load: async (actor, input, filter) =>
       purchasesSections(await purchasesReport(inventoryReportDeps(), actor, input), filter),
+  },
+  {
+    slug: "travel-allowances",
+    number: 14,
+    title: "Viáticos",
+    summary:
+      "Lo gastado por cada técnico en cada categoría, por semana o por mes, y cuánto le queda de su límite.",
+    area: "travel",
+    filters: ["period", "technician", "from", "to"],
+    requires: ["travel.report"],
+    landscape: true,
+    notes: [
+      "Montos en Bs, de los informes ya enviados",
+      "Por mes: diferencia con el límite del técnico; en negativo, lo que se pasó",
+      "Lo que pagó Agrosoil no cuenta para el límite",
+    ],
+    load: async (actor, input, filter) => [
+      travelAllowancesSection(await travelAllowances(travelReportDeps(), actor, input), filter),
+    ],
+  },
+  {
+    slug: "vehicle-costs",
+    number: 15,
+    title: "Costo de vehículos",
+    summary: "Mantenimiento y accesorios de cada vehículo por mes, los haya pagado el técnico o Agrosoil.",
+    area: "travel",
+    filters: ["from", "to"],
+    requires: ["travel.manage"],
+    landscape: false,
+    notes: ["Montos en Bs, de los informes ya enviados"],
+    load: async (actor, input) => [vehicleCostsSection(await vehicleCosts(travelReportDeps(), actor, input))],
   },
 ];
 
