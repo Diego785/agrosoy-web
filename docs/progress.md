@@ -40,7 +40,19 @@ up without re-reading the whole history.
     split between them; a technician asking for another's figures), and the Excel's typed cells. A
     sample PDF was rendered and looked at.
   - Not checked in the browser yet: the local server was off.
-- **Next:** step 2, reports 2–8.
+- **Step 2, reports 2–8 (D64),** on the frame of step 1:
+  - 2 Cuentas por cobrar (aging and overdue per customer, campaign and technician), 3 Clientes con
+    deuda y cancelados, 4 Ingresos (by day, week or month and method, US$ and Bs), 5 Ventas por
+    producto (sale unit, liters, kilos, US$), 6 Zonas y técnicos, 7 Devoluciones y traspasos and
+    8 Bonificaciones y muestras.
+  - The ledger reports (2, 3, 4, 6) split the ledger by technician first and filter after, so a
+    filter never moves a payment between technicians; the line reports (5, 7, 8) read confirmed
+    notes' lines. New filters: zone, customer, product and period. A column the filter fixed is
+    left out. Unit prices get their own column kind, with up to 4 decimals (D60).
+  - Tests: every report against the database (aging and overdue before and after the due date, a
+    Bs payment kept exact, a technician's part of a payment, a transfer under both campaigns, a
+    zone), and the weeks of the period. `next build` passes.
+- **Next:** step 3, reports 9–13.
 
 ## 2026-12-01 (branch `feature/week-4`)
 

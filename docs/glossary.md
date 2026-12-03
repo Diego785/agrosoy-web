@@ -77,6 +77,9 @@ tables and docs, and the Spanish column in the user interface.
 | Cobrado / % cobrado       | `collected` / `collectedPerMille`                                                             | Payments that settled a technician's notes, and their share of net sales (D63).                             |
 | Reporte                   | `report` (module `reporting`)                                                                 | One of the proposal's 14, on screen, in Excel and in PDF (D62).                                             |
 | Resumen del técnico       | `technician-summary`                                                                          | Report 1: the base of the commission (D63).                                                                 |
+| Cuentas por cobrar        | `receivables`                                                                                 | Report 2: balances still to collect, aged, with the overdue part (D64).                                     |
+| Ingresos                  | `income`                                                                                      | Report 4: payments by period and method, in US$ and Bs (D64).                                               |
+| Período (día/semana/mes)  | `period` (`day` / `week` / `month`)                                                           | How income is added up; a week runs Monday to Sunday (D64).                                                 |
 
 ## Inventory and purchasing
 

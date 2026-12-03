@@ -307,7 +307,10 @@ Modeled on Agrosoil's weekly expense spreadsheet (D30). Amounts in bolivianos.
 Read models only: a report's use case reads the ledger and the documents and never writes. Each
 returns its figures, and the screen, Excel and PDF draw the same table from them (D62). Whoever
 lacks `reports.all` sees only their own figures. Report 1, the technician's summary, splits sales
-and collections by whose notes they are, as the portfolio does (D46, D63).
+and collections by whose notes they are, as the portfolio does (D46, D63); so do receivables,
+customer status, income and the zone and technician comparison (reports 2, 3, 4 and 6). Sales by
+product, returns and transfers, and bonuses and samples (5, 7 and 8) read the confirmed notes' lines
+and belong to the note's technician. A customer's zone in a report is their zone today (D64).
 
 ## Notifications (M11)
 

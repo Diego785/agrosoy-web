@@ -68,6 +68,12 @@ const MONTHS = [
   "diciembre",
 ];
 
+/** The month of an ISO date: "2026-11-30" is "noviembre 2026". */
+export function formatMonth(isoDate: string): string {
+  const [year, month] = isoDate.split("-");
+  return `${MONTHS[Number(month) - 1]} ${year}`;
+}
+
 /** ISO date "2026-10-28" as "28 de octubre de 2026", the way receipts write it. */
 export function formatLongDate(isoDate: string): string {
   const [year, month, day] = isoDate.split("-");

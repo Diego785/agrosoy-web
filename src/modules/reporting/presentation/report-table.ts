@@ -3,6 +3,7 @@ import {
   formatDate,
   formatMoney,
   formatPerMille,
+  formatPrice,
   formatQuantity,
 } from "@/shared/presentation/format";
 
@@ -18,6 +19,8 @@ export type ReportColumnKind =
   | "date"
   /** Dollars or bolivianos, 2 decimals. */
   | "money"
+  /** A note line's unit price: 2 decimals, up to 4 when it has them (D60). */
+  | "price"
   /** Units, liters or kilos, up to 3 decimals. */
   | "quantity"
   /** Whole numbers: counts, note numbers. */
@@ -66,6 +69,8 @@ export function formatReportValue(kind: ReportColumnKind, value: ReportValue): s
       return formatDate(String(value));
     case "money":
       return formatMoney(String(value));
+    case "price":
+      return formatPrice(String(value));
     case "quantity":
       return formatQuantity(String(value));
     case "integer":

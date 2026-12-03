@@ -13,6 +13,7 @@ const NUMBER_FORMATS: Record<ReportColumnKind, string | undefined> = {
   text: undefined,
   date: "dd/mm/yyyy",
   money: "#,##0.00",
+  price: "#,##0.00##",
   quantity: "#,##0.###",
   integer: "#,##0",
   perMille: "0.0%",

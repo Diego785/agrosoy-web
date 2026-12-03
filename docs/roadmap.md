@@ -183,7 +183,7 @@ technician, product and date. This week's work goes on `feature/week-5`, from `m
   the states, categories, advance and monthly limit of D30. The limit (Bs 4,800 by default) is per
   technician and editable; a vehicle has a plate or name and a person in charge.
 
-**Done:** step 0 (2 December); step 1 with report 1 (2 December).
+**Done:** step 0 (2 December); step 1 with report 1 (2 December); step 2 with reports 2–8 (2 December).
 
 **Build order.** Each step ends with its tests and `pnpm check`.
 

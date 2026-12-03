@@ -326,7 +326,7 @@ async function technicianEntries(
 export async function ledgerByTechnician(
   reader: StatementReader,
   entries: readonly LedgerRow[],
-  customers: readonly StatementCustomer[],
+  customers: readonly Pick<StatementCustomer, "id" | "technicianId">[],
 ): Promise<SharedEntry<Omit<LedgerRow, "amount"> & ShareEntry>[]> {
   const standing = withoutReversedPairs(entries);
   const idsOf = (type: LedgerRow["source"]["type"]) => [
@@ -361,7 +361,7 @@ export async function ledgerByTechnician(
  * When a customer's debt in a campaign falls due: their extension when it is later than the
  * campaign's date, otherwise the campaign's (D37).
  */
-function dueDates(campaigns: readonly StatementCampaign[], extensions: readonly StatementExtension[]) {
+export function dueDates(campaigns: readonly StatementCampaign[], extensions: readonly StatementExtension[]) {
   const campaignDue = new Map(campaigns.map((campaign) => [campaign.id, campaign.dueOn]));
   const extensionOf = new Map(
     extensions.map((extension) => [`${extension.customerId}|${extension.campaignId}`, extension]),

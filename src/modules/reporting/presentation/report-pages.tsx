@@ -26,6 +26,7 @@ import {
   TableRow,
 } from "@/shared/presentation/ui/table";
 import type { ReportFilter } from "../application/report-filter";
+import { PERIODS } from "../domain/period";
 import {
   canSeeReport,
   findReport,
@@ -37,7 +38,8 @@ import {
 import { ReportExports } from "./report-exports";
 import { REPORTS_PATH, reportPath } from "./report-routes";
 import { filterInput, runReport } from "./report-run";
-import type { ReportOptions } from "./report-scope";
+import type { ReportOption, ReportOptions } from "./report-scope";
+import { PERIOD_LABELS } from "./report-columns";
 import { formatReportValue, isEmptyReport, isNumeric, type ReportSection } from "./report-table";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -171,11 +173,31 @@ function ReportFilters({
   ownFigures: boolean;
 }) {
   const has = (key: keyof ReportFilter) => report.filters.includes(key);
+  const choose = (key: "zone" | "customer" | "product", label: string, all: string, list: ReportOption[]) =>
+    has(key) && (
+      <NativeSelect name={key} defaultValue={filter[key] ?? ""} aria-label={label}>
+        <NativeSelectOption value="">{all}</NativeSelectOption>
+        {list.map((option) => (
+          <NativeSelectOption key={option.id} value={option.id}>
+            {option.label}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+    );
   return (
     <LiveFilterForm
       action={reportPath(report.slug)}
       className="flex flex-wrap items-center gap-2 print:hidden"
     >
+      {has("period") && (
+        <NativeSelect name="period" defaultValue={filter.period ?? "month"} aria-label="Período">
+          {PERIODS.map((period) => (
+            <NativeSelectOption key={period} value={period}>
+              {PERIOD_LABELS[period]}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      )}
       {has("campaign") && (
         <NativeSelect name="campaign" defaultValue={filter.campaign ?? ""} aria-label="Campaña">
           <NativeSelectOption value="">Todas las campañas</NativeSelectOption>
@@ -196,6 +218,9 @@ function ReportFilters({
           ))}
         </NativeSelect>
       )}
+      {choose("zone", "Zona", "Todas las zonas", options.zones)}
+      {choose("customer", "Cliente", "Todos los clientes", options.customers)}
+      {choose("product", "Producto", "Todos los productos", options.products)}
       {has("from") && (
         <DateFilter key={filter.from ?? ""} name="from" label="Desde" defaultValue={filter.from ?? ""} />
       )}

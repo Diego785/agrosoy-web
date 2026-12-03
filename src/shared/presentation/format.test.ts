@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatDate,
   formatMoney,
+  formatMonth,
   formatPerMille,
   formatQuantity,
   formatRate,
@@ -27,6 +28,7 @@ describe("Bolivian display formats", () => {
 
   it("formats dates and percentages", () => {
     expect(formatDate("2026-04-30")).toBe("30/04/2026");
+    expect(formatMonth("2026-11-30")).toBe("noviembre 2026");
     expect(formatPerMille(67)).toBe("6,7 %");
   });
 

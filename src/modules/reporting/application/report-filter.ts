@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Actor } from "@/shared/application/actor";
 import { assertCan, can } from "@/shared/application/permissions";
 import { validateInput } from "@/shared/application/validate-input";
+import { PERIODS } from "../domain/period";
 
 const id = z.uuid().optional().catch(undefined);
 const day = z.iso.date().optional().catch(undefined);
@@ -20,6 +21,8 @@ export const reportFilterSchema = z.object({
   product: id,
   warehouse: id,
   supplier: id,
+  /** How income is added up (report 4); by month unless the URL says otherwise. */
+  period: z.enum(PERIODS).optional().catch(undefined),
 });
 
 export type ReportFilter = z.output<typeof reportFilterSchema>;

@@ -1115,3 +1115,31 @@ not sales: they move debt, which stays in the debt column.
 **Why:** the summary is the base of the commission (proposal, M11), and each technician checks it
 against their sheet, so it keeps the sheet's names and arithmetic. Splitting it as the portfolio
 does means a payment counts for the technician whose sale it settled, wherever it is looked at.
+
+## D64 · Reports 2 to 8: what each counts
+
+**Decision:** the rest of the sales and collections reports read the same ledger split as report 1
+(D46) or the confirmed notes' lines, and keep these definitions:
+
+- **2 Cuentas por cobrar:** a row per customer, campaign and technician with a balance still to
+  collect; its aging (up to 30, 60, 90 and over 90 days, from each delivery or charge, oldest paid
+  first) and the overdue part (D37). A balance in the customer's favor is left to report 3.
+- **3 Clientes con deuda y cancelados:** the statement's columns per customer. "Cancelados" are those
+  with nothing to pay or a balance in their favor, as the sheet's "Cancelado".
+- **4 Ingresos:** payments by day, week (Monday to Sunday) or month and by method. Bolivianos are
+  what was received for a payment in Bs, and the equivalent at the payment's rate for one in dollars
+  (D39); a technician's part of a payment converts at that rate.
+- **5 Ventas por producto:** per presentation, deliveries minus returns, in its sale unit, in liters
+  or kilos and in dollars. Free lines are report 8's, and campaign transfers move a sale already
+  counted, so neither is here; the total matches report 1's net sales.
+- **6 Zonas y técnicos:** report 1's figures by zone and by technician. A customer counts in the zone
+  they are in today: zones are areas of work, not of history.
+- **7 Devoluciones y traspasos:** each line given back or moved, with its campaigns. Choosing a
+  campaign shows the transfers that leave it and those that reach it.
+- **8 Bonificaciones y muestras:** each free line of a delivery, its reason and commercial value
+  (D41); a line without a price has none.
+
+Filters fix what they choose, so the column that would repeat it is left out.
+
+**Why:** each report answers one question the sheets answered by hand, and the totals agree across
+them: what report 5 sold is report 1's net sales, and what report 2 lists is report 1's debt.
