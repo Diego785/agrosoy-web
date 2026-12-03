@@ -294,6 +294,25 @@ describe("zones and technicians (report 6)", () => {
     ]);
     expect(report.totals).toMatchObject({ customers: 2, netSales: "4100.00", debt: "850.00" });
   });
+
+  it("keeps one customer's credit out of another's debt, apart under A favor", async () => {
+    const { ids } = await seedSales();
+    await recordPayment(collectionDeps(), admin, {
+      customerId: ids.otherId,
+      paymentDate: "2026-11-02",
+      amount: "100",
+      exchangeRate: "6.96",
+      currency: "USD",
+      method: "cash",
+      target: "oldest_debt",
+    });
+
+    const report = await zonesAndTechnicians(deps, admin, {});
+
+    // Before, the totals said a debt of 750: the 850 owed less the other customer's 100.
+    expect(report.totals).toMatchObject({ debt: "850.00", inFavor: "100.00", overdue: "0.00" });
+    expect((await receivables(deps, admin, {})).totals.balance).toBe("850.00");
+  });
 });
 
 describe("returns and transfers (report 7)", () => {

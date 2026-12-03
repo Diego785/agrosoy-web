@@ -96,6 +96,15 @@ function balanceText(balance: string): string {
     : `Devuelve ${bs(amount.negate().toDecimalString())}`;
 }
 
+/** What marking it paid settles, told to whoever pays it: who gives the balance to whom. */
+function settlementText(balance: string): string {
+  const amount = Money.parse(balance, "BOB");
+  if (amount.isZero()) return "No queda saldo";
+  return amount.isPositive()
+    ? `Se reembolsan ${bs(balance)} al técnico`
+    : `El técnico devuelve ${bs(amount.negate().toDecimalString())}`;
+}
+
 const listBalance = (report: ExpenseReportListItem) =>
   balanceText(
     Money.parse(report.subtotal, "BOB").subtract(Money.parse(report.cashAdvance, "BOB")).toDecimalString(),
@@ -352,6 +361,7 @@ function ExpenseItem({ report, expense }: { report: ExpenseReportView; expense: 
               hasPhoto={expense.receiptId !== null}
               upload={attachExpenseReceiptAction.bind(null, report.id, expense.id)}
               remove={removeExpenseReceiptAction.bind(null, report.id, expense.id)}
+              removeLabel="Quitar foto"
             />
             <Link
               href={expensePath(report.id, expense.id)}
@@ -501,7 +511,8 @@ export async function ExpenseReportDetail({ params }: { params: Promise<{ id: st
               "Cuando esté completo, envíalo: ya no se podrá cambiar salvo que te lo devuelvan."}
             {allowed.approve &&
               "Revisa los gastos y sus facturas; si algo no está bien, devuélvelo al técnico."}
-            {allowed.pay && `Al pagarlo queda cerrado: ${balanceText(report.totals.balance).toLowerCase()}.`}
+            {allowed.pay &&
+              `${settlementText(report.totals.balance)}; al marcarlo pagado, el informe queda cerrado.`}
           </p>
           {allowed.edit && <DeleteReportButton reportId={report.id} />}
           {allowed.returnIt && <ReturnReportButton reportId={report.id} />}
@@ -530,7 +541,7 @@ export async function ExpenseReportDetail({ params }: { params: Promise<{ id: st
               label="Marcar como pagado"
               variant="outline"
               title="¿Marcar como pagado?"
-              description={`${balanceText(report.totals.balance)}. El informe queda cerrado.`}
+              description={`${settlementText(report.totals.balance)}. El informe queda cerrado.`}
               confirm="Marcar como pagado"
               run={payExpenseReportAction.bind(null, report.id)}
             />

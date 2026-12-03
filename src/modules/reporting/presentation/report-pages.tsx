@@ -242,10 +242,15 @@ function ReportFilters({
       {choose("customer", "Cliente", "Todos los clientes", options.customers)}
       {choose("product", "Producto", "Todos los productos", options.products)}
       {has("from") && (
-        <DateFilter key={filter.from ?? ""} name="from" label="Desde" defaultValue={filter.from ?? ""} />
+        <DateFilter
+          key={`from-${filter.from ?? ""}`}
+          name="from"
+          label="Desde"
+          defaultValue={filter.from ?? ""}
+        />
       )}
       {has("to") && (
-        <DateFilter key={filter.to ?? ""} name="to" label="Hasta" defaultValue={filter.to ?? ""} />
+        <DateFilter key={`to-${filter.to ?? ""}`} name="to" label="Hasta" defaultValue={filter.to ?? ""} />
       )}
     </LiveFilterForm>
   );

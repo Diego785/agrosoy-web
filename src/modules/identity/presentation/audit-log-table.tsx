@@ -257,6 +257,7 @@ const AREA_LABELS: Record<string, string> = {
   purchases: "Compras",
   migration: "Importación",
   settings: "Empresa",
+  travel: "Viáticos",
 };
 
 function AreaBadge({ action }: { action: string }) {

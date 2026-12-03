@@ -123,9 +123,15 @@ export function parseTypedDate(text: string): string | undefined {
   return date.toISOString().slice(0, 10);
 }
 
+// Spelled out: es-BO's "short" styles give "3/12/26, 2:39 p. m.", unlike the app's other dates, and
+// the trailing "p. m." doubles the period of a sentence that ends with it.
 const dateTime = new Intl.DateTimeFormat("es-BO", {
-  dateStyle: "short",
-  timeStyle: "short",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
   timeZone: "America/La_Paz",
 });
 

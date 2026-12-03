@@ -1133,7 +1133,11 @@ does means a payment counts for the technician whose sale it settled, wherever i
   or kilos and in dollars. Free lines are report 8's, and campaign transfers move a sale already
   counted, so neither is here; the total matches report 1's net sales.
 - **6 Zonas y técnicos:** report 1's figures by zone and by technician. A customer counts in the zone
-  they are in today: zones are areas of work, not of history.
+  they are in today: zones are areas of work, not of history. Its debt is what customers owe, each
+  campaign on its own as report 2 lists it, and balances in their favor show apart under "A favor".
+  Inicio's "Deuda total" counts the same way: what the customers with debt owe. (Amended 3 December:
+  both netted every balance, so a customer who paid in advance lowered another's debt, and a
+  technician showed less debt than was overdue.)
 - **7 Devoluciones y traspasos:** each line given back or moved, with its campaigns. Choosing a
   campaign shows the transfers that leave it and those that reach it.
 - **8 Bonificaciones y muestras:** each free line of a delivery, its reason and commercial value
@@ -1142,7 +1146,8 @@ does means a payment counts for the technician whose sale it settled, wherever i
 Filters fix what they choose, so the column that would repeat it is left out.
 
 **Why:** each report answers one question the sheets answered by hand, and the totals agree across
-them: what report 5 sold is report 1's net sales, and what report 2 lists is report 1's debt.
+them: what report 5 sold is report 1's net sales, and what report 2 lists, less the balances in
+customers' favor that report 3 lists, is report 1's debt.
 
 ## D65 · Reports 9 to 13: inventory and purchasing
 

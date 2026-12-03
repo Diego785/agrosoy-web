@@ -113,6 +113,7 @@ const COMPARISON_FIGURES: ReportColumn[] = [
   { key: "collected", label: "Cobrado", kind: "money" },
   { key: "collectedPerMille", label: "% cobrado", kind: "perMille" },
   { key: "debt", label: "Deuda", kind: "money" },
+  { key: "inFavor", label: "A favor", kind: "money" },
   { key: "overdue", label: "Vencida", kind: "money" },
 ];
 
@@ -150,6 +151,7 @@ function comparisonCells(figures: ComparisonFigures): ReportRow {
     collected: figures.collected,
     collectedPerMille: figures.collectedPerMille,
     debt: figures.debt,
+    inFavor: figures.inFavor,
     overdue: figures.overdue,
   };
 }

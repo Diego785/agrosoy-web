@@ -32,8 +32,30 @@ up without re-reading the whole history.
     receipts, vehicles and limits, reports 14 and 15; the technicians' default permissions in two
     older tests now include `travel.report`.
   - Not checked in the browser yet.
-- **Next:** step 7, close the week: the browser pass of reports 1–15, Correos, the photos and
-  travel allowances; rehearsing migrations 0039–0041 on a copy of staging.
+- **Step 7, closing the week:**
+  - Migrations 0039–0041 rehearsed on `agrosoy_s5_rehearsal`, a clone of `agrosoy_s4_rehearsal2`
+    (staging's copy with week 4): the 7 new tables are there; notes, lines, ledger, customers,
+    payments, stock movements, change log and users are unchanged; a second run applies nothing.
+    They only create tables.
+  - Browser pass on that copy (dev server with email off), as administration and the test technician
+    (logins in the scratchpad): reports 1–15 and their 30 exports; Correos without an account; the
+    signed note's and a receipt's photo (a 3000×4000 photo arrives as 1200×1600, about 140 KB); a
+    travel report from draft to paid (expenses in two months, a repair paid by Agrosoil, a receipt
+    photo, the field errors, the limit, the PDF); reports 14 and 15, also as the technician. Reports
+    7, 8 and 12 have no data in the copy; their tests cover them.
+  - Fixed what it found:
+    - Report 15 showed "[object Object]" as the vehicle and a raw date as the month; test added.
+    - Inicio's "Deuda total" and report 6's debt netted balances in customers' favor, so the overdue
+      amount came out larger than the debt (D64 amended; report 6 gets "A favor"); test added.
+    - A date with its time read "3/12/26, 2:39 p. m." and doubled a sentence's period; it reads
+      "03/12/2026, 14:39" everywhere now.
+    - An expense's photo button says "Quitar foto", beside the expense's own "Quitar"; the pay step
+      says who gives the balance to whom ("El técnico devuelve Bs 369,50").
+    - The change log names the travel area "Viáticos"; the report filters' two dates shared a React
+      key.
+  - Not tried: a real email (no SMTP account yet) and a photo from a real phone.
+- **Next:** with the developer's OK, `feature/week-5` into `main`, the push and the deploy (migrations
+  0039–0041 on staging); the week 5 demo guide.
 
 ## 2026-12-02 (branch `feature/week-5`, from `main`)
 

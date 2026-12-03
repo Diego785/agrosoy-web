@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   formatDate,
+  formatDateTime,
   formatMoney,
   formatMonth,
   formatPerMille,
@@ -30,6 +31,11 @@ describe("Bolivian display formats", () => {
     expect(formatDate("2026-04-30")).toBe("30/04/2026");
     expect(formatMonth("2026-11-30")).toBe("noviembre 2026");
     expect(formatPerMille(67)).toBe("6,7 %");
+  });
+
+  it("shows a moment in Bolivia time, on 24 hours, with no trailing period", () => {
+    expect(formatDateTime(new Date("2026-12-03T18:39:00Z"))).toBe("03/12/2026, 14:39");
+    expect(formatDateTime(new Date("2026-10-26T04:05:00Z"))).toBe("26/10/2026, 00:05");
   });
 
   it("trims decimal zeros only after the point", () => {

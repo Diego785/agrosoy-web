@@ -67,7 +67,14 @@ export function vehicleCostsSection(report: VehicleCostsReport): ReportSection {
     { key: "byTechnician", label: "Con viáticos", kind: "money" },
     { key: "byCompany", label: "Agrosoil", kind: "money" },
   ];
-  const figures = (row: VehicleCostsReport["totals"]): ReportRow => ({ ...row });
+  // Only the amounts: a row also carries its vehicle and month, which the cells show as text.
+  const figures = (row: VehicleCostsReport["totals"]): ReportRow => ({
+    repairs: row.repairs,
+    accessories: row.accessories,
+    total: row.total,
+    byTechnician: row.byTechnician,
+    byCompany: row.byCompany,
+  });
   return {
     columns,
     rows: report.rows.map((row) => ({

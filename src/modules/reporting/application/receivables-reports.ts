@@ -178,7 +178,10 @@ export type ComparisonFigures = {
   netSales: string;
   collected: string;
   collectedPerMille: number | null;
+  /** What customers still owe, each campaign on its own, as report 2 lists it (D64). */
   debt: string;
+  /** Balances in customers' favor, which report 3 lists under "Cancelados". */
+  inFavor: string;
   overdue: string;
 };
 
@@ -211,12 +214,22 @@ export async function zonesAndTechnicians(
 
   const figures = (some: readonly LedgerPiece[]): ComparisonFigures => {
     const totals = ledgerTotals(some);
+    // As report 2 and the overdue part count it: one customer's credit doesn't lower another's debt.
+    const balances = [
+      ...Map.groupBy(
+        some,
+        (piece) => `${piece.customerId}|${piece.campaignId}|${piece.technicianId ?? ""}`,
+      ).values(),
+    ].map((own) => Money.sum(own.map((piece) => piece.amount)));
     return {
       customers: new Set(some.map((piece) => piece.customerId)).size,
       netSales: totals.delivered.subtract(totals.returned).toDecimalString(),
       collected: totals.paid.toDecimalString(),
       collectedPerMille: collectedPerMille(totals),
-      debt: totals.balance.toDecimalString(),
+      debt: Money.sum(balances.filter((balance) => balance.isPositive())).toDecimalString(),
+      inFavor: Money.sum(balances.filter((balance) => balance.isNegative()))
+        .negate()
+        .toDecimalString(),
       overdue: overdueOf(some).toDecimalString(),
     };
   };

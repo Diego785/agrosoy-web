@@ -13,16 +13,19 @@ const failure = (result: Extract<ActionResult<unknown>, { ok: false }>) =>
 
 /**
  * Takes or picks a photo, reduces it in the browser and uploads it (D67); with a photo, also
- * changes or removes it. The actions come bound to their document.
+ * changes or removes it. The actions come bound to their document. `removeLabel` names the photo
+ * where another "Quitar" sits beside it, as on an expense.
  */
 export function PhotoButtons({
   hasPhoto,
   upload,
   remove,
+  removeLabel = "Quitar",
 }: {
   hasPhoto: boolean;
   upload: (data: FormData) => Promise<ActionResult<null>>;
   remove: () => Promise<ActionResult<null>>;
+  removeLabel?: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [isWorking, startWork] = useTransition();
@@ -84,7 +87,7 @@ export function PhotoButtons({
       {hasPhoto && (
         <Button type="button" variant="ghost" size="sm" disabled={isWorking} onClick={drop}>
           <Trash2Icon aria-hidden />
-          {isWorking && working === "remove" ? "Quitando…" : "Quitar"}
+          {isWorking && working === "remove" ? "Quitando…" : removeLabel}
         </Button>
       )}
     </div>

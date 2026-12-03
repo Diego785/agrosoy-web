@@ -146,7 +146,12 @@ export const REPORTS: readonly ReportEntry[] = [
     filters: ["campaign"],
     requires: [],
     landscape: false,
-    notes: ["Montos en US$", "Zona: la del cliente hoy", "% cobrado: cobrado sobre ventas netas"],
+    notes: [
+      "Montos en US$",
+      "Zona: la del cliente hoy",
+      "% cobrado: cobrado sobre ventas netas",
+      "A favor: lo que los clientes pagaron de más; no descuenta la deuda de otros",
+    ],
     load: async (actor, input) =>
       zonesAndTechniciansSections(await zonesAndTechnicians(reportDeps(), actor, input)),
   },

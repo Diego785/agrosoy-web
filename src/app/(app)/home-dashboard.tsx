@@ -358,7 +358,11 @@ async function homeFigures(
   const items: Figure[] = [];
   const pending: Pending[] = [];
   if (portfolio) {
-    const owing = portfolio.customers.filter((customer) => customer.totals.status === "owing").length;
+    const debtors = portfolio.customers.filter((customer) => customer.totals.status === "owing");
+    // What those customers owe: a balance in another customer's favor doesn't lower it, as it doesn't
+    // lower what is overdue (D64).
+    const debt = Money.sum(debtors.map((customer) => Money.parse(customer.totals.balance)));
+    const owing = debtors.length;
     // Overdue is what passed its campaign's due date (D37); age alone would count winter debt as
     // late months before it is due.
     const overdue = Money.sum(portfolio.customers.map((customer) => Money.parse(customer.overdue ?? "0")));
@@ -375,7 +379,7 @@ async function homeFigures(
     items.push(
       {
         label: "Deuda total",
-        value: formatUsd(portfolio.totals.balance),
+        value: formatUsd(debt.toDecimalString()),
         note: owing === 1 ? "1 cliente con deuda" : `${formatCount(owing)} clientes con deuda`,
         href: `${STATEMENTS_PATH}?status=owing`,
         icon: WalletIcon,
