@@ -3,6 +3,7 @@ export * from "@/modules/campaigns/infrastructure/campaigns.table";
 export * from "@/modules/catalog/infrastructure/catalog.tables";
 export * from "@/modules/collections/infrastructure/collections.tables";
 export * from "@/modules/customers/infrastructure/customers.tables";
+export * from "@/modules/files/infrastructure/files.tables";
 export * from "@/modules/identity/infrastructure/auth.tables";
 export * from "@/modules/identity/infrastructure/permissions.table";
 export * from "@/modules/inventory/infrastructure/inventory.tables";

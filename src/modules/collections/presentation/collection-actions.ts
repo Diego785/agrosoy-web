@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { photoFromForm } from "@/modules/files/presentation/photo-response";
 import { requireActor } from "@/modules/identity/presentation/current-user";
 import { withTransaction } from "@/shared/infrastructure/db/client";
 import type { ActionResult } from "@/shared/presentation/action-result";
@@ -27,9 +28,10 @@ import {
 } from "../application/collection-use-cases";
 import { chargeInterest, updateInterestSettings, waiveInterest } from "../application/late-interest";
 import { setFollowOfficialRate } from "../application/official-rate";
+import { attachPaymentProof, removePaymentProof } from "../application/payment-proof";
 import { recordOpeningBalance, voidOpeningBalance } from "../application/opening-balances";
-import { collectionDeps, lateInterestDeps } from "./collection-deps";
-import { INTEREST_PATH, PAYMENTS_PATH } from "./collection-routes";
+import { collectionDeps, lateInterestDeps, paymentProofDeps } from "./collection-deps";
+import { INTEREST_PATH, PAYMENTS_PATH, paymentPath } from "./collection-routes";
 
 // Payments and charges change balances shown on notes, customers and statements.
 const refresh = () => revalidatePath("/", "layout");
@@ -173,5 +175,27 @@ export async function waiveInterestAction(
     revalidatePath(INTEREST_PATH);
     revalidatePath("/");
     return result;
+  });
+}
+
+export async function attachPaymentProofAction(
+  paymentId: string,
+  data: FormData,
+): Promise<ActionResult<null>> {
+  return runAction(async () => {
+    const actor = await requireActor();
+    const photo = await photoFromForm(data);
+    await withTransaction((tx) => attachPaymentProof(paymentProofDeps(tx), actor, paymentId, photo));
+    revalidatePath(paymentPath(paymentId));
+    return null;
+  });
+}
+
+export async function removePaymentProofAction(paymentId: string): Promise<ActionResult<null>> {
+  return runAction(async () => {
+    const actor = await requireActor();
+    await withTransaction((tx) => removePaymentProof(paymentProofDeps(tx), actor, paymentId));
+    revalidatePath(paymentPath(paymentId));
+    return null;
   });
 }

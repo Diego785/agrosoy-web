@@ -12,6 +12,8 @@ import { formatCustomerCode } from "@/modules/customers/domain/customer";
 import { customerDeps } from "@/modules/customers/presentation/customer-deps";
 import { customerIdText } from "@/modules/customers/presentation/customer-labels";
 import { customerPath } from "@/modules/customers/presentation/customer-routes";
+import { DocumentPhoto } from "@/modules/files/presentation/document-photo";
+import { PhotoButtons } from "@/modules/files/presentation/photo-buttons";
 import { requireActor } from "@/modules/identity/presentation/current-user";
 import { listNotes } from "@/modules/sales/application/note-use-cases";
 import { noteDeps } from "@/modules/sales/presentation/note-deps";
@@ -59,19 +61,25 @@ import {
   officialRate,
 } from "../application/collection-use-cases";
 import { NextNumberForm } from "@/shared/presentation/next-number-form";
-import { setNextReceiptNumberAction } from "./collection-actions";
+import {
+  attachPaymentProofAction,
+  removePaymentProofAction,
+  setNextReceiptNumberAction,
+} from "./collection-actions";
 import { followOfficialRateToday } from "./follow-official-rate";
 import type { DocumentStatus } from "../application/collection-ports";
+import { paymentProofOf } from "../application/payment-proof";
 import { dolarApiOfficialRate } from "../infrastructure/dolarapi-official-rate";
 import { ChargeForm } from "./charge-form";
 import { DailyRateForm, OfficialRateHint, VoidChargeButton, VoidPaymentButton } from "./collection-controls";
-import { collectionDeps } from "./collection-deps";
+import { collectionDeps, paymentProofDeps } from "./collection-deps";
 import { CHARGE_CONCEPT_LABELS, METHOD_LABELS, formatAmount, paymentConcept } from "./collection-labels";
 import {
   CHARGES_PATH,
   DISCOUNTS_PATH,
   PAYMENTS_PATH,
   paymentPath,
+  paymentProofPath,
   receiptPdfPath,
 } from "./collection-routes";
 import { DiscountForm } from "./discount-form";
@@ -375,6 +383,9 @@ export async function PaymentDetail({ params }: { params: Promise<{ id: string }
       notFound();
     throw error;
   });
+  const proof = await paymentProofOf(paymentProofDeps(getDb()), actor, payment.id);
+  // A voided payment keeps the proof it had, but takes no new one (D67).
+  const canPhoto = payment.status === "recorded";
 
   return (
     <div className="flex max-w-4xl flex-col gap-6">
@@ -516,6 +527,25 @@ export async function PaymentDetail({ params }: { params: Promise<{ id: string }
           ))}
         </ul>
       </section>
+
+      {(proof || canPhoto) && (
+        <DocumentPhoto
+          id="payment-proof"
+          title="Comprobante"
+          photo={proof}
+          src={proof ? paymentProofPath(payment.id, proof.id) : ""}
+          empty="Sube la foto del comprobante: la transferencia, el depósito o el cheque."
+          actions={
+            canPhoto && (
+              <PhotoButtons
+                hasPhoto={proof !== null}
+                upload={attachPaymentProofAction.bind(null, payment.id)}
+                remove={removePaymentProofAction.bind(null, payment.id)}
+              />
+            )
+          }
+        />
+      )}
     </div>
   );
 }

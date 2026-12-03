@@ -35,6 +35,7 @@ inventory code. Terms follow the [glossary](glossary.md); the reasons behind the
 | M10 | Travel allowances         | `travel-allowances`          | weekly expense reports, approvals, monthly limits, vehicles                |
 | M11 | Reports and notifications | `reporting`, `notifications` | read models, exports, alerts                                               |
 | M12 | Migration                 | `migration`                  | spreadsheet import, review findings, statement preview                     |
+| —   | Files                     | `files`                      | stored photos: a note's signed copy, a payment's proof (D67)               |
 
 Modules change each other's data only through their `application` layer (use cases and ports),
 never by writing another module's tables. Read models may join across modules (the customer list
@@ -121,7 +122,7 @@ A note has a header and lines.
   position or kinship),
   person who hands over (name, position, CI), carrier (company, vehicle, CI), observations,
   optional SIN invoice number (administration can add it after confirming, also one number to
-  several notes, D40), photo of the signed paper copy.
+  several notes, D40), photo of the signed paper copy (D67).
 - **PDF (D26):** printed like the paper form, one layout for the three types with the type's box
   checked.
 - **Historical notes (D29):** paper notes dated before the cut-off date, typed with their printed
@@ -196,6 +197,8 @@ Rules:
 - **Who records payments:** administration only. It checks that a transfer arrived and that cash
   reached the office before recording them (meeting of 7 November 2026).
 - A payment in bolivianos stores both amounts: `usd = bob ÷ rate`, rounded half up to the cent.
+- **Proof (D67):** an optional photo of the transfer, deposit slip or check, added on the receipt's
+  page by administration.
 
 ## Receivables ledger and statement (M7)
 
@@ -327,6 +330,15 @@ more than 3 days in transit anywhere else, and the customers past due. Each dail
 down before it goes, one per person and day, so a restart or a second server never sends it twice;
 one the mail server refuses stays recorded with its error and isn't retried that day. Without an
 SMTP account nothing is sent and nothing fails.
+
+## Files and photos
+
+A photo belongs to one document by kind: the signed paper copy of a confirmed delivery note (M5),
+the proof of a payment (M6), and later a travel expense's receipt (M10). A document has at most
+one of each kind; a new one replaces the old. Photos are reduced in the browser to a JPEG of at
+most 1,600 px and kept in the database (`stored_files`), so backups carry them. The document's own
+address serves its photo to whoever may see the document, and the change log records who added or
+removed it (D67). A voided document keeps its photo but takes no new one.
 
 ## Storage conventions
 

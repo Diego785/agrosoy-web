@@ -9,6 +9,11 @@ export function notePdfPath(noteId: string): string {
   return `${notePath(noteId)}/pdf`;
 }
 
+/** The photo of the note's signed copy; the address changes with each photo (D67). */
+export function signedCopyPath(noteId: string, photoId: string): string {
+  return `${notePath(noteId)}/signed-copy?v=${photoId}`;
+}
+
 export function editNotePath(noteId: string): string {
   return `${notePath(noteId)}/edit`;
 }

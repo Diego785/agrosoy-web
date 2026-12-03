@@ -1204,3 +1204,32 @@ would bury people. Sending from the app keeps the deployment as it is; writing e
 before sending trades a rare lost email (the server dies between the row and the send) for never
 sending one twice, which is the mistake people notice. Overdue follows D37 instead of the
 proposal's 90 days, as the roadmap set.
+
+## D67 · Photos in the database, one per document and kind, served by the document's address
+
+**Decision:** the browser reduces a photo to a JPEG of at most 1,600 px and under 1 MB, and the
+server keeps it in Postgres (`stored_files`, `bytea`), after checking it is a JPEG under 2 MB. Each
+photo belongs to a document by kind and id: `signed_copy` for a delivery note (M5), `payment_proof`
+for a payment (M6); travel allowances add their receipts' kind in step 6. A document has at most
+one photo of each kind: a new one replaces it and the old one is deleted. The change log records
+each upload, replacement and removal.
+
+- **Who.** The signed copy: whoever writes notes (`notes.manage`), on a confirmed note, imported
+  ones included; everyone who sees notes sees it. The proof: whoever handles payments
+  (`payments.manage`), on a payment not voided. A voided note or payment keeps the photo it had,
+  but takes no new one and loses none.
+- **Where.** On the document's page, once it exists: "Copia firmada" on a confirmed note and
+  "Comprobante" on a receipt, with "Subir foto", "Cambiar foto" and "Quitar". Not in the note or
+  payment forms: the paper is signed when the product is delivered.
+- **Served by the document's own address** (`/notes/{id}/signed-copy`, `/payments/{id}/proof`),
+  which checks the same permission as the document; a photo the user may not see answers 404, as a
+  missing one does. The answer is private and revalidated with the photo's id as its ETag; the
+  page's link carries that id, so a new photo shows at once.
+
+**Why:** the roadmap's choice. Nothing changes on the borrowed server and the backups carry the
+photos; at 300–600 KB each, a campaign's notes and payments add a few hundred MB at most. If they
+outgrow the backups, they move to object storage behind the same `FileStore` port, without
+changing the screens. Linking a photo by kind and id instead of a column per document leaves notes
+and payments as they were and serves travel allowances unchanged; a document with a photo is never
+deleted (only drafts are, and they take none). A replaced photo is deleted because nobody could
+see it any more and it would only grow the backups; the change log keeps who changed it and when.

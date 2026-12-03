@@ -3,6 +3,22 @@
 What has been done, newest first. Each working session adds an entry, so the next one can pick
 up without re-reading the whole history.
 
+## 2026-12-03 (branch `feature/week-5`)
+
+- **Step 5, files and photos (D67):**
+  - New `files` module with `stored_files` (migration 0040): one photo per document and kind, kept
+    in the database. The browser reduces each photo to a JPEG of at most 1,600 px and under 1 MB;
+    the server checks it is a JPEG under 2 MB.
+  - A confirmed note shows "Copia firmada" and a receipt "Comprobante", with "Subir foto",
+    "Cambiar foto" and "Quitar" for whoever writes notes or handles payments. A voided one keeps its
+    photo. Each photo is served by its document's address (`/notes/{id}/signed-copy`,
+    `/payments/{id}/proof`) to whoever may see the document, 404 to anyone else. The change log
+    records each upload and removal.
+  - Tests: both photos against the database (replace, remove, drafts and voided documents, who may
+    upload and see them), the photo check and the image response (headers, 304).
+  - Not checked in the browser yet, so the reduction on a real phone photo is still to see.
+- **Next:** step 6, travel allowances; or the browser pass of reports 1–13, Correos and the photos.
+
 ## 2026-12-02 (branch `feature/week-5`, from `main`)
 
 - **Week 5 mapped** (roadmap, "Week 5 in detail"): the 14 reports with Excel and PDF exports, the

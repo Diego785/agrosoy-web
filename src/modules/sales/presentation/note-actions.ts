@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { photoFromForm } from "@/modules/files/presentation/photo-response";
 import { requireActor } from "@/modules/identity/presentation/current-user";
 import { withTransaction } from "@/shared/infrastructure/db/client";
 import type { ActionResult } from "@/shared/presentation/action-result";
@@ -8,6 +9,7 @@ import { runAction } from "@/shared/presentation/run-action";
 import { registerReturn, registerTransfer } from "../application/note-follow-ups";
 import { correctImportedNote } from "../application/note-corrections";
 import { setNoteInvoice } from "../application/note-invoices";
+import { attachSignedCopy, removeSignedCopy } from "../application/note-signed-copy";
 import { confirmNote, setNextNoteNumber, voidNote } from "../application/note-lifecycle";
 import type {
   ConfirmNoteInput,
@@ -19,8 +21,8 @@ import type {
   VoidNoteInput,
 } from "../application/note-schemas";
 import { createDraftNote, discardDraftNote, updateDraftNote } from "../application/note-use-cases";
-import { noteDeps as deps } from "./note-deps";
-import { NOTES_PATH } from "./note-routes";
+import { noteDeps as deps, signedCopyDeps } from "./note-deps";
+import { notePath, NOTES_PATH } from "./note-routes";
 
 export async function createDraftNoteAction(input: DraftNoteInput): Promise<ActionResult<{ id: string }>> {
   return runAction(async () => {
@@ -123,6 +125,25 @@ export async function correctImportedNoteAction(noteId: string, input: unknown):
     await withTransaction((tx) => correctImportedNote(deps(tx), actor, noteId, input));
     // The note, its customer's statement and the sheet's conciliation all change.
     revalidatePath("/", "layout");
+    return null;
+  });
+}
+
+export async function attachSignedCopyAction(noteId: string, data: FormData): Promise<ActionResult<null>> {
+  return runAction(async () => {
+    const actor = await requireActor();
+    const photo = await photoFromForm(data);
+    await withTransaction((tx) => attachSignedCopy(signedCopyDeps(tx), actor, noteId, photo));
+    revalidatePath(notePath(noteId));
+    return null;
+  });
+}
+
+export async function removeSignedCopyAction(noteId: string): Promise<ActionResult<null>> {
+  return runAction(async () => {
+    const actor = await requireActor();
+    await withTransaction((tx) => removeSignedCopy(signedCopyDeps(tx), actor, noteId));
+    revalidatePath(notePath(noteId));
     return null;
   });
 }

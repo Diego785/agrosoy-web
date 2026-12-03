@@ -12,6 +12,11 @@ export function paymentPath(id: string): string {
   return `${PAYMENTS_PATH}/${id}`;
 }
 
+/** The photo of the payment's proof; the address changes with each photo (D67). */
+export function paymentProofPath(paymentId: string, photoId: string): string {
+  return `${paymentPath(paymentId)}/proof?v=${photoId}`;
+}
+
 export function receiptPdfPath(paymentId: string): string {
   return `${paymentPath(paymentId)}/pdf`;
 }
