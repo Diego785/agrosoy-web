@@ -2,8 +2,6 @@ import { campaignLabel } from "@/modules/campaigns/presentation/campaign-labels"
 import { contentLabel, LINE_LABELS, quantityUnitLabel } from "@/modules/catalog/presentation/catalog-labels";
 import { METHOD_LABELS } from "@/modules/collections/presentation/collection-labels";
 import { PAYMENT_METHODS } from "@/modules/collections/domain/payment";
-import { formatDate, formatMonth } from "@/shared/presentation/format";
-import type { Period } from "../domain/period";
 import type { Income, IncomeFigures } from "../application/income-report";
 import type { ReportFilter } from "../application/report-filter";
 import type {
@@ -13,16 +11,15 @@ import type {
   ProductSales,
   ReturnsAndTransfers,
 } from "../application/sales-line-reports";
-import { NO_TECHNICIAN, noteNumberText, presentationText, totalsRow, withoutChosen } from "./report-columns";
+import {
+  NO_TECHNICIAN,
+  noteNumberText,
+  periodText,
+  presentationText,
+  totalsRow,
+  withoutChosen,
+} from "./report-columns";
 import type { ReportColumn, ReportRow, ReportSection } from "./report-table";
-
-/** "30/11/2026", "Semana del 30/11/2026" or "Noviembre 2026". */
-function periodText(start: string, period: Period): string {
-  if (period === "day") return formatDate(start);
-  if (period === "week") return `Semana del ${formatDate(start)}`;
-  const month = formatMonth(start);
-  return month.charAt(0).toUpperCase() + month.slice(1);
-}
 
 /** Report 4: a row per period, the methods side by side, dollars and bolivianos. */
 export function incomeSection(report: Income): ReportSection {

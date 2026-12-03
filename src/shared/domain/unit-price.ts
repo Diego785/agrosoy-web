@@ -1,6 +1,8 @@
 import { formatScaled, parseScaled } from "./decimal-text";
 import { DomainError } from "./domain-error";
 import type { Money } from "./money";
+import type { Quantity } from "./quantity";
+import { divideRoundingHalfUp } from "./rounding";
 
 const DECIMALS = 4;
 
@@ -23,6 +25,16 @@ export class UnitPrice {
   /** A price sheet's price: campaign reference prices keep cents. */
   static fromMoney(amount: Money): UnitPrice {
     return new UnitPrice(amount.cents * 100n);
+  }
+
+  /**
+   * What each unit cost on average: a total over its quantity, rounded half up to four decimals, as
+   * purchases are compared (report 13). 3 units for US$ 10.00 cost 3.3333 each.
+   */
+  static average(total: Money, quantity: Quantity): UnitPrice {
+    if (quantity.isZero()) throw new RangeError("No average price of a zero quantity");
+    // Cents are 10² per dollar and thousandths 10³ per unit; the result is 10⁴ per dollar.
+    return new UnitPrice(divideRoundingHalfUp(total.cents * 100_000n, quantity.thousandths));
   }
 
   static zero(): UnitPrice {

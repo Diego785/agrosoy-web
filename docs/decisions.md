@@ -1143,3 +1143,34 @@ Filters fix what they choose, so the column that would repeat it is left out.
 
 **Why:** each report answers one question the sheets answered by hand, and the totals agree across
 them: what report 5 sold is report 1's net sales, and what report 2 lists is report 1's debt.
+
+## D65 · Reports 9 to 13: inventory and purchasing
+
+**Decision:** the inventory reports read week 4's stock queries and the documents behind each
+movement. Reports 9 to 12 open to whoever sees the stock pages (`inventory.view`, every role, as
+the proposal lets everyone see every warehouse, M1); report 13 needs `purchases.manage`, as the
+purchases do. `reports.all` doesn't apply: stock isn't anyone's sales. Quantities are in each
+presentation's sale unit (D52).
+
+- **9 Stock por almacén:** a table per warehouse with its lots, the soonest to expire first; then
+  what is in transit, what each technician holds and since when (D44), and the withdrawals the
+  keeper hasn't confirmed: the keeper's report asked for on 7 November. A chosen warehouse narrows
+  its stock, its transfers (leaving or arriving) and its withdrawals; what a technician holds is
+  theirs wherever it came from, so it shows whole.
+- **10 Kardex:** a warehouse's movements, a table per presentation with entries, exits and the
+  balance after each, and the document each came from (the note and customer, the supplier and
+  invoice, the other warehouse, the technician). With a start date, the balance before it opens
+  the table. Nothing shows until a warehouse is chosen: a kardex is a warehouse's.
+- **11 Productos por vencer:** lots expired and expiring within 30, 60 and 90 days, from today, per
+  warehouse; lots without an expiry never show.
+- **12 Diferencias de inventario:** each approved count with its lots found short and over, and
+  their liters and kilos so different presentations add up, then each lot that didn't match.
+  "Contó" is who finished the count. A warehouse's opening count is left out: what it found is the
+  stock it started with (D51). Approved counts already show the system's figures to everyone.
+- **13 Compras:** per supplier, cash and credit; then what each presentation cost from each supplier
+  in each period (day, week or month): quantity, average cost (total over quantity, to four
+  decimals), lowest and highest price; then every line. Voided purchases don't count.
+
+**Why:** the proposal lists these five (M11) and the roadmap builds them on week 4's queries, so a
+report never disagrees with the stock page. Liters and kilos are what Agrosoil already compares in
+report 5; valuing differences in dollars would need a cost the system doesn't keep yet.

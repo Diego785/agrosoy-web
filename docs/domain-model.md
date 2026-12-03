@@ -311,6 +311,10 @@ and collections by whose notes they are, as the portfolio does (D46, D63); so do
 customer status, income and the zone and technician comparison (reports 2, 3, 4 and 6). Sales by
 product, returns and transfers, and bonuses and samples (5, 7 and 8) read the confirmed notes' lines
 and belong to the note's technician. A customer's zone in a report is their zone today (D64).
+Inventory reports (9 to 12) read the stock pages' queries, the kardex and approved counts, for
+whoever sees the stock; purchases (13) need `purchases.manage`. Stock per warehouse includes what
+travels and what each technician holds; count differences leave out each warehouse's opening count;
+a product's cost is compared as the average of what was paid, by supplier and period (D65).
 
 ## Notifications (M11)
 

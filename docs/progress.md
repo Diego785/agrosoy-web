@@ -52,7 +52,24 @@ up without re-reading the whole history.
   - Tests: every report against the database (aging and overdue before and after the due date, a
     Bs payment kept exact, a technician's part of a payment, a transfer under both campaigns, a
     zone), and the weeks of the period. `next build` passes.
-- **Next:** step 3, reports 9–13.
+- **Step 3, reports 9–13 (D65),** on week 4's stock queries:
+  - 9 Stock por almacén (a table per warehouse, in transit, what each technician holds and since
+    when, withdrawals to confirm), 10 Kardex (a warehouse's movements per presentation, with the
+    balance before the dates chosen and each movement's document), 11 Productos por vencer
+    (expired, 30, 60 and 90 days), 12 Diferencias de inventario (each approved count's shortages and
+    surpluses in liters and kilos, without the opening count) and 13 Compras (per supplier, each
+    product's average cost by supplier and period, every line).
+  - 9 to 12 for whoever sees the stock (`inventory.view`); 13 needs `purchases.manage`. New
+    filters: warehouse and supplier. The kardex asks for a warehouse before it shows anything; each
+    inventory report says so, or what to try, when it is empty.
+  - Fixed on the way: the totals row wrote "Total" under the first column, which in reports 7 and
+    8 is the date, so it showed as "undefined/undefined/Total" and broke the cell in Excel. It now
+    goes under the first text column.
+  - Tests: the five reports against the database (purchases from two suppliers and a voided one, an
+    unconfirmed withdrawal, a transfer in transit, an opening count and a later one with
+    differences), the average cost and the totals row.
+  - Not checked in the browser yet.
+- **Next:** step 4, notifications; or the browser pass of reports 1–13.
 
 ## 2026-12-01 (branch `feature/week-4`)
 

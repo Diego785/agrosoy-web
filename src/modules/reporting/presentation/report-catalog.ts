@@ -5,13 +5,23 @@ import type { ReportFilter, ReportFilterKey } from "../application/report-filter
 import { income } from "../application/income-report";
 import { customerStatus, receivables, zonesAndTechnicians } from "../application/receivables-reports";
 import { bonusesAndSamples, returnsAndTransfers, salesByProduct } from "../application/sales-line-reports";
+import { countDifferences } from "../application/count-differences-report";
+import { purchasesReport } from "../application/purchases-report";
+import { expiringLots, kardexReport, stockReport } from "../application/stock-reports";
 import { technicianSummary } from "../application/technician-summary";
+import {
+  countDifferencesSections,
+  expiringSections,
+  kardexSections,
+  purchasesSections,
+  stockSections,
+} from "./inventory-report-tables";
 import {
   customerStatusSections,
   receivablesSection,
   zonesAndTechniciansSections,
 } from "./receivables-report-tables";
-import { reportDeps } from "./report-deps";
+import { inventoryReportDeps, reportDeps } from "./report-deps";
 import type { ReportSection } from "./report-table";
 import {
   bonusesAndSamplesSection,
@@ -46,6 +56,8 @@ export type ReportEntry = {
   notes: readonly string[];
   /** Runs the report's use case, which checks the actor and scopes the filter itself (D3, D62). */
   load: (actor: Actor, input: unknown, filter: ReportFilter) => Promise<ReportSection[]>;
+  /** What an empty report says, when the usual "try other filters" doesn't fit. */
+  empty?: (filter: ReportFilter) => { title: string; hint: string } | undefined;
 };
 
 /** Only reports that already work are listed; each appears as it is delivered. */
@@ -162,6 +174,82 @@ export const REPORTS: readonly ReportEntry[] = [
     load: async (actor, input, filter) => [
       bonusesAndSamplesSection(await bonusesAndSamples(reportDeps(), actor, input), filter),
     ],
+  },
+  {
+    slug: "stock",
+    number: 9,
+    title: "Stock por almacén",
+    summary:
+      "Lo que hay en cada almacén por lote, lo que está en tránsito y lo que tiene cada técnico, con los retiros por confirmar.",
+    area: "inventory",
+    filters: ["warehouse", "product"],
+    requires: ["inventory.view"],
+    landscape: true,
+    notes: [
+      "Cantidades en la unidad de venta de cada presentación",
+      "Lo que tiene cada técnico se muestra entero, venga del almacén que venga",
+    ],
+    load: async (actor, input, filter) =>
+      stockSections(await stockReport(inventoryReportDeps(), actor, input), filter),
+  },
+  {
+    slug: "kardex",
+    number: 10,
+    title: "Kardex",
+    summary: "Cada entrada y salida de un almacén, con el saldo después de cada una.",
+    area: "inventory",
+    filters: ["warehouse", "product", "from", "to"],
+    requires: ["inventory.view"],
+    landscape: true,
+    notes: ["Cantidades en la unidad de venta de cada presentación"],
+    load: async (actor, input) => kardexSections(await kardexReport(inventoryReportDeps(), actor, input)),
+    empty: (filter) =>
+      filter.warehouse
+        ? undefined
+        : { title: "Elige un almacén", hint: "El kardex muestra los movimientos de un almacén." },
+  },
+  {
+    slug: "expiring",
+    number: 11,
+    title: "Productos por vencer",
+    summary: "Lotes vencidos y los que vencen en 30, 60 y 90 días, por almacén.",
+    area: "inventory",
+    filters: ["warehouse", "product"],
+    requires: ["inventory.view"],
+    landscape: true,
+    notes: ["Cantidades en la unidad de venta de cada presentación", "Días contados desde hoy"],
+    load: async (actor, input, filter) =>
+      expiringSections(await expiringLots(inventoryReportDeps(), actor, input), filter),
+    empty: () => ({ title: "Nada por vencer", hint: "Ningún lote vence en los próximos 90 días." }),
+  },
+  {
+    slug: "count-differences",
+    number: 12,
+    title: "Diferencias de inventario",
+    summary: "Faltantes y sobrantes de cada conteo aprobado, por almacén y por quién contó.",
+    area: "inventory",
+    filters: ["warehouse", "product", "from", "to"],
+    requires: ["inventory.view"],
+    landscape: true,
+    notes: [
+      "Sin el conteo inicial de cada almacén: lo que encontró es su stock de apertura",
+      "Litros y kilos según el contenido de cada presentación",
+    ],
+    load: async (actor, input, filter) =>
+      countDifferencesSections(await countDifferences(inventoryReportDeps(), actor, input), filter),
+  },
+  {
+    slug: "purchases",
+    number: 13,
+    title: "Compras",
+    summary: "Lo comprado a cada proveedor y el costo de cada producto entre proveedores y períodos.",
+    area: "inventory",
+    filters: ["period", "supplier", "product", "warehouse", "from", "to"],
+    requires: ["purchases.manage"],
+    landscape: true,
+    notes: ["Montos en US$", "Costo promedio: total sobre cantidad", "Sin compras anuladas"],
+    load: async (actor, input, filter) =>
+      purchasesSections(await purchasesReport(inventoryReportDeps(), actor, input), filter),
   },
 ];
 

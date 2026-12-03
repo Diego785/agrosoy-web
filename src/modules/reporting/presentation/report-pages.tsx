@@ -134,13 +134,26 @@ export async function ReportView({ slug, searchParams }: { slug: string; searchP
       <ReportFilters report={report} filter={filter} options={options} ownFigures={ownFigures} />
       <p className="text-sm text-muted-foreground">{result.scope.join(" · ")}</p>
       {isEmptyReport(result) ? (
-        <EmptyState icon={<ChartColumnIcon />} title="Sin datos con estos filtros">
-          Prueba con otra campaña, técnico o período.
-        </EmptyState>
+        <EmptyReport report={report} filter={filter} />
       ) : (
         result.sections.map((section, index) => <ReportSectionView key={index} section={section} />)
       )}
     </div>
+  );
+}
+
+function EmptyReport({ report, filter }: { report: ReportEntry; filter: ReportFilter }) {
+  const empty = report.empty?.(filter) ?? {
+    title: "Sin datos con estos filtros",
+    hint:
+      report.area === "sales"
+        ? "Prueba con otra campaña, técnico o período."
+        : "Prueba con otro almacén, producto o período.",
+  };
+  return (
+    <EmptyState icon={<ChartColumnIcon />} title={empty.title}>
+      {empty.hint}
+    </EmptyState>
   );
 }
 
@@ -173,7 +186,12 @@ function ReportFilters({
   ownFigures: boolean;
 }) {
   const has = (key: keyof ReportFilter) => report.filters.includes(key);
-  const choose = (key: "zone" | "customer" | "product", label: string, all: string, list: ReportOption[]) =>
+  const choose = (
+    key: "warehouse" | "supplier" | "zone" | "customer" | "product",
+    label: string,
+    all: string,
+    list: ReportOption[],
+  ) =>
     has(key) && (
       <NativeSelect name={key} defaultValue={filter[key] ?? ""} aria-label={label}>
         <NativeSelectOption value="">{all}</NativeSelectOption>
@@ -218,6 +236,8 @@ function ReportFilters({
           ))}
         </NativeSelect>
       )}
+      {choose("warehouse", "Almacén", "Todos los almacenes", options.warehouses)}
+      {choose("supplier", "Proveedor", "Todos los proveedores", options.suppliers)}
       {choose("zone", "Zona", "Todas las zonas", options.zones)}
       {choose("customer", "Cliente", "Todos los clientes", options.customers)}
       {choose("product", "Producto", "Todos los productos", options.products)}

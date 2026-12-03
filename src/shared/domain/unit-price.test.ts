@@ -20,4 +20,12 @@ describe("UnitPrice (D60)", () => {
     expect(Quantity.parse("3").times(UnitPrice.parse("0.005")).toDecimalString()).toBe("0.02");
     expect(Quantity.parse("-2.5").times(UnitPrice.parse("3.33")).toDecimalString()).toBe("-8.33");
   });
+
+  it("averages a total over its quantity to four decimals", () => {
+    expect(UnitPrice.average(Money.parse("10"), Quantity.parse("3")).toDecimalString()).toBe("3.3333");
+    // 400 L at 7.50 and 200 L at 7.80: 4560.00 over 600 L.
+    expect(UnitPrice.average(Money.parse("4560"), Quantity.parse("600")).toDecimalString()).toBe("7.6000");
+    expect(UnitPrice.average(Money.parse("0.02"), Quantity.parse("0.003")).toDecimalString()).toBe("6.6667");
+    expect(() => UnitPrice.average(Money.parse("1"), Quantity.zero())).toThrow(RangeError);
+  });
 });

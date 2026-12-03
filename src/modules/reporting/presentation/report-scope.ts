@@ -1,6 +1,8 @@
 import "server-only";
 import { campaignLabel } from "@/modules/campaigns/presentation/campaign-labels";
 import { formatCustomerCode } from "@/modules/customers/domain/customer";
+import { drizzleSupplierRepository } from "@/modules/inventory/infrastructure/drizzle-purchase-repositories";
+import { drizzleWarehouseRepository } from "@/modules/inventory/infrastructure/drizzle-warehouse-repository";
 import { drizzleStatementReader } from "@/modules/receivables/infrastructure/drizzle-statement-reader";
 import { getDb } from "@/shared/infrastructure/db/client";
 import { formatDate } from "@/shared/presentation/format";
@@ -17,17 +19,22 @@ export type ReportOptions = {
   zones: ReportOption[];
   customers: ReportOption[];
   products: ReportOption[];
+  warehouses: ReportOption[];
+  suppliers: ReportOption[];
 };
 
 export async function loadReportOptions(keys: readonly ReportFilterKey[]): Promise<ReportOptions> {
   const db = getDb();
   const reader = drizzleReportReader(db);
-  const [campaigns, technicians, zones, customers, products] = await Promise.all([
+  const [campaigns, technicians, zones, customers, products, warehouses, suppliers] = await Promise.all([
     keys.includes("campaign") ? drizzleStatementReader(db).campaigns() : [],
     keys.includes("technician") ? reader.technicians() : [],
     keys.includes("zone") ? reader.zones() : [],
     keys.includes("customer") ? reader.customers() : [],
     keys.includes("product") ? reader.products() : [],
+    // Inactive ones too: their history still shows in the reports.
+    keys.includes("warehouse") ? drizzleWarehouseRepository(db).list() : [],
+    keys.includes("supplier") ? drizzleSupplierRepository(db).list() : [],
   ]);
   const named = (records: readonly { id: string; name: string }[]) =>
     records.map((record) => ({ id: record.id, label: record.name }));
@@ -44,6 +51,8 @@ export async function loadReportOptions(keys: readonly ReportFilterKey[]): Promi
         label: `${formatCustomerCode(customer.code)} · ${customer.name}`,
       })),
     products: named(products),
+    warehouses: named(warehouses),
+    suppliers: named(suppliers),
   };
 }
 
@@ -64,7 +73,12 @@ export function describeFilter(
     const technician = labelOf(options.technicians, filter.technician);
     lines.push(technician ? `Técnico: ${technician}` : "Todos los técnicos");
   }
-  // A zone, customer or product shows only when chosen: "all of them" would add a line to every report.
+  // A warehouse, supplier, zone, customer or product shows only when chosen: "all of them" would add
+  // a line to every report.
+  const warehouse = keys.includes("warehouse") ? labelOf(options.warehouses, filter.warehouse) : undefined;
+  if (warehouse) lines.push(`Almacén: ${warehouse}`);
+  const supplier = keys.includes("supplier") ? labelOf(options.suppliers, filter.supplier) : undefined;
+  if (supplier) lines.push(`Proveedor: ${supplier}`);
   const zone = keys.includes("zone") ? labelOf(options.zones, filter.zone) : undefined;
   if (zone) lines.push(`Zona: ${zone}`);
   const customer = keys.includes("customer") ? labelOf(options.customers, filter.customer) : undefined;

@@ -105,6 +105,9 @@ tables and docs, and the Spanish column in the user interface.
 | Stock mínimo             | `stock_minimum`                                   | Optional, per warehouse and presentation; shown on Stock and Inicio (D58).         |
 | Proveedor / compra       | `supplier` / `purchase`                           | A purchase receives stock into the warehouse it names (D57).                       |
 | Pendientes               | `InventoryTasks` (home page)                      | What waits for each person: transfers, withdrawals, counts, lots, minimums (D58).  |
+| Por vencer               | `expiring`                                        | Report 11: lots expired or expiring within 30, 60 or 90 days (D65).                |
+| Faltante / sobrante      | short / over                                      | A counted lot below or above what the system held (report 12, D65).                |
+| Costo promedio           | `average` (`UnitPrice.average`)                   | What was paid over the quantity bought, to four decimals (report 13, D65).         |
 
 ## Travel allowances
 
