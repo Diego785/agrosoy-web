@@ -1,4 +1,5 @@
 import "server-only";
+import { drizzleFileStore } from "@/modules/files/infrastructure/drizzle-file-store";
 import { drizzleLedgerRepository } from "@/modules/receivables/infrastructure/drizzle-ledger-repository";
 import { drizzleAuditTrail } from "@/shared/infrastructure/audit/drizzle-audit-trail";
 import type { DbExecutor } from "@/shared/infrastructure/db/client";
@@ -7,6 +8,7 @@ import { drizzleDocumentCounter } from "@/shared/infrastructure/db/document-coun
 import { todayInBolivia } from "@/shared/presentation/business-date";
 import type { CollectionDeps } from "../application/collection-use-cases";
 import type { LateInterestDeps } from "../application/late-interest";
+import type { PaymentProofDeps } from "../application/payment-proof";
 import { collectionLookups } from "../infrastructure/collection-lookups";
 import {
   drizzleChargeRepository,
@@ -41,5 +43,14 @@ export function lateInterestDeps(executor: DbExecutor): LateInterestDeps {
     settings: drizzleSettingsStore(executor),
     audit: drizzleAuditTrail(executor),
     today: () => todayInBolivia(),
+  };
+}
+
+/** The payment proof's photo (D67): the payment it belongs to and the files table. */
+export function paymentProofDeps(executor: DbExecutor): PaymentProofDeps {
+  return {
+    payments: drizzlePaymentRepository(executor),
+    files: drizzleFileStore(executor),
+    audit: drizzleAuditTrail(executor),
   };
 }

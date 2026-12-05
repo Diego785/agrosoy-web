@@ -100,7 +100,9 @@ export async function InventoryStartCard() {
             : "Hasta fijar la fecha, las boletas no mueven stock. Fíjala el día del conteo inicial de los almacenes."}
         </p>
       </div>
-      {canManage && <InventoryStartForm startsOn={startsOn} suggested={todayInBolivia()} />}
+      {canManage && (
+        <InventoryStartForm key={startsOn ?? ""} startsOn={startsOn} suggested={todayInBolivia()} />
+      )}
     </section>
   );
 }

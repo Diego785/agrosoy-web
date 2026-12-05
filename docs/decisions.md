@@ -1053,19 +1053,232 @@ debt didn't match the sheet, and only undoing the whole sheet could fix one pric
 posting again at the document's own date keeps the ledger append-only (D6) while the statement and
 interest read as if the figure had been right from the start.
 
-## D61 · Create and edit pages start afresh when opened from a link
+## D61 · Create and edit pages start from what the server sends when opened from a link
 
-**Decision:** every page that creates or edits something is wrapped in `FreshForm`, which keys it
+**Decision:** completes D31. `resetOnLeave` mounts a form again when its screen is hidden, but with
+the data it had then, so a form whose saved data changed in the meantime came back with the old
+values. Every page that creates or edits something is also wrapped in `FreshForm`, which keys it
 by the router's `bfcacheId`: notes, returns and campaign transfers, payments, charges, discounts,
 opening balances, customers, products, campaigns, users, warehouses, suppliers, purchases,
 withdrawals, warehouse transfers, counts, the company's data, an imported note's correction and a
 sheet's payments. Opened from a link, or again after saving, the form starts from what the server
-sends: empty, or what is saved. The browser's back and forward buttons still bring back what was
-typed.
+sends now: empty, or what is saved. The browser's back and forward buttons keep the same
+`bfcacheId`, so for them D31 alone applies.
 
-**Why:** with Cache Components, Next keeps the last pages visited alive (React Activity), forms
-included. On 1 December "Registrar compra" opened again showing the purchase just saved, and
-"Editar borrador" showed a quantity typed on an earlier visit instead of the saved one, so a
-purchase or a payment could be entered twice. Next suggests resetting each form in its submit
+**Why:** on 1 December "Registrar compra" opened again showing the purchase just saved, because
+week 4's forms had missed `resetOnLeave`, and "Editar borrador", which had it, showed the quantity
+saved before the last edit instead of the current one, so a purchase or a payment could be entered
+twice. The first needs D31 on every form; the second needs the key, since a form can't tell that
+the server's data changed while it was hidden. Next suggests resetting each form in its submit
 handler, which means resetting every piece of each form's state by hand; one wrapper per page does
 it for all of them and leaves the forms as they were.
+
+## D62 · Reports: one table for the screen, Excel and PDF, and each technician sees their own
+
+**Decision:** "Reportes" is a menu item next to Inicio, with a page per report (`/reports/<slug>`)
+and an index of those the user may open, by area. A report's use case returns its figures; the
+page turns them into a table (columns that say whether they hold text, a date, money, a quantity
+or a share), and the screen, the Excel and the PDF all draw that same table, so an export holds
+exactly what the filters show. The filters live in the URL, as in the lists (D33), and the Excel
+and PDF buttons carry them. Excel files are plain: one sheet with the report's name, what it
+covers and when it was made, then the tables, with numbers and dates stored as such; amounts
+become binary numbers only there, after every figure was worked out exactly (D5). PDFs carry the
+documents' letterhead, landscape when the table is wide, with the column titles on every page.
+Two permissions: `reports.view` opens the reports a role may see, with its own figures only, and
+`reports.all` adds everyone's. Technicians and keepers get the first by default, administration
+and management both; a report that needs more (purchases, inventory) also asks for that
+permission. Without `reports.all`, the technician filter is the user, whatever the URL says. The
+module's code is `reporting`, as the domain model named it.
+
+**Why:** the proposal asks for 14 reports with filters, exportable to Excel and PDF (M11). Drawing
+the exports from the table on the screen keeps them from drifting apart. Technicians read their
+own sheet's summary today and their commission depends on it, so they see their figures and not
+their colleagues' (D46); administration decides otherwise in Usuarios → Permisos, without code.
+
+## D63 · The technician's summary follows each technician's sheet
+
+**Decision:** report 1 has a row per technician and campaign, newest campaign first, with the
+columns of the summary beside each sales sheet:
+
+- **Ventas netas:** deliveries minus returns of the technician's notes (D46), from the ledger.
+- **Sin agroquímicos:** the net sales of fertilizers; the sheet subtracted the agrochemicals by hand.
+- **Contado / Crédito:** net sales by the note's terms; a return takes the terms of the note it
+  returns, so both columns add up to the net sales.
+- **Cobrado:** the payments that settled the technician's notes, cash notes included, split as in
+  the portfolio (D45, D46). **% cobrado** is collected over net sales, as the sheet's `Q72/O72`.
+- **Deuda total:** what the technician's customers still owe for those sales, interest and other
+  charges included, as in the portfolio.
+
+Customers without a technician add a "Sin técnico" row for administration. Campaign transfers are
+not sales: they move debt, which stays in the debt column.
+
+**Why:** the summary is the base of the commission (proposal, M11), and each technician checks it
+against their sheet, so it keeps the sheet's names and arithmetic. Splitting it as the portfolio
+does means a payment counts for the technician whose sale it settled, wherever it is looked at.
+
+## D64 · Reports 2 to 8: what each counts
+
+**Decision:** the rest of the sales and collections reports read the same ledger split as report 1
+(D46) or the confirmed notes' lines, and keep these definitions:
+
+- **2 Cuentas por cobrar:** a row per customer, campaign and technician with a balance still to
+  collect; its aging (up to 30, 60, 90 and over 90 days, from each delivery or charge, oldest paid
+  first) and the overdue part (D37). A balance in the customer's favor is left to report 3.
+- **3 Clientes con deuda y cancelados:** the statement's columns per customer. "Cancelados" are those
+  with nothing to pay or a balance in their favor, as the sheet's "Cancelado".
+- **4 Ingresos:** payments by day, week (Monday to Sunday) or month and by method. Bolivianos are
+  what was received for a payment in Bs, and the equivalent at the payment's rate for one in dollars
+  (D39); a technician's part of a payment converts at that rate.
+- **5 Ventas por producto:** per presentation, deliveries minus returns, in its sale unit, in liters
+  or kilos and in dollars. Free lines are report 8's, and campaign transfers move a sale already
+  counted, so neither is here; the total matches report 1's net sales.
+- **6 Zonas y técnicos:** report 1's figures by zone and by technician. A customer counts in the zone
+  they are in today: zones are areas of work, not of history. Its debt is what customers owe, each
+  campaign on its own as report 2 lists it, and balances in their favor show apart under "A favor".
+  Inicio's "Deuda total" counts the same way: what the customers with debt owe. (Amended 3 December:
+  both netted every balance, so a customer who paid in advance lowered another's debt, and a
+  technician showed less debt than was overdue.)
+- **7 Devoluciones y traspasos:** each line given back or moved, with its campaigns. Choosing a
+  campaign shows the transfers that leave it and those that reach it.
+- **8 Bonificaciones y muestras:** each free line of a delivery, its reason and commercial value
+  (D41); a line without a price has none.
+
+Filters fix what they choose, so the column that would repeat it is left out.
+
+**Why:** each report answers one question the sheets answered by hand, and the totals agree across
+them: what report 5 sold is report 1's net sales, and what report 2 lists, less the balances in
+customers' favor that report 3 lists, is report 1's debt.
+
+## D65 · Reports 9 to 13: inventory and purchasing
+
+**Decision:** the inventory reports read week 4's stock queries and the documents behind each
+movement. Reports 9 to 12 open to whoever sees the stock pages (`inventory.view`, every role, as
+the proposal lets everyone see every warehouse, M1); report 13 needs `purchases.manage`, as the
+purchases do. `reports.all` doesn't apply: stock isn't anyone's sales. Quantities are in each
+presentation's sale unit (D52).
+
+- **9 Stock por almacén:** a table per warehouse with its lots, the soonest to expire first; then
+  what is in transit, what each technician holds and since when (D44), and the withdrawals the
+  keeper hasn't confirmed: the keeper's report asked for on 7 November. A chosen warehouse narrows
+  its stock, its transfers (leaving or arriving) and its withdrawals; what a technician holds is
+  theirs wherever it came from, so it shows whole.
+- **10 Kardex:** a warehouse's movements, a table per presentation with entries, exits and the
+  balance after each, and the document each came from (the note and customer, the supplier and
+  invoice, the other warehouse, the technician). With a start date, the balance before it opens
+  the table. Nothing shows until a warehouse is chosen: a kardex is a warehouse's.
+- **11 Productos por vencer:** lots expired and expiring within 30, 60 and 90 days, from today, per
+  warehouse; lots without an expiry never show.
+- **12 Diferencias de inventario:** each approved count with its lots found short and over, and
+  their liters and kilos so different presentations add up, then each lot that didn't match.
+  "Contó" is who finished the count. A warehouse's opening count is left out: what it found is the
+  stock it started with (D51). Approved counts already show the system's figures to everyone.
+- **13 Compras:** per supplier, cash and credit; then what each presentation cost from each supplier
+  in each period (day, week or month): quantity, average cost (total over quantity, to four
+  decimals), lowest and highest price; then every line. Voided purchases don't count.
+
+**Why:** the proposal lists these five (M11) and the roadmap builds them on week 4's queries, so a
+report never disagrees with the stock page. Liters and kilos are what Agrosoil already compares in
+report 5; valuing differences in dollars would need a cost the system doesn't keep yet.
+
+## D66 · One email a day, sent by the app itself, written down before it goes
+
+**Decision:** each active user with a real email who has something waiting gets one email a day,
+from 7:00 Bolivia time, built from the same rules as Inicio's "Pendientes". A keeper gets the
+warehouses they keep: lots with stock expired or expiring within 30 days, presentations below their
+minimum (D58), transfers on their way there. Whoever manages inventory also gets the warehouses
+nobody keeps and transfers more than 3 days in transit to anyone else's (D56); whoever records
+payments and sees statements, the customers with overdue debt (D37), the largest first. An email
+lists ten of each kind and links to the page with the rest.
+
+- **The app sends it.** The production server checks every five minutes from `instrumentation.ts`;
+  `next dev`, a build and an environment without `SMTP_HOST` and `SMTP_FROM` never send. No cron,
+  queue or extra container on the borrowed server.
+- **Written down first.** `sent_emails` gets the person's row for the day before the email goes; a
+  unique index on day and person makes that row the lock, so a restart, an overlapping check or a
+  second server skips whoever already has one. `daily_email_runs` marks a day finished so later
+  checks don't read anything. An email the mail server refuses is recorded with the error and not
+  retried that day: a wrong account would otherwise send again every five minutes.
+- **Overdue customers on Inicio too,** for whoever records payments, linking to the statements
+  filtered by "Solo con deuda vencida", the new portfolio filter.
+- **Administración → Correos** (`company.manage`) shows whether the account is set, sends the
+  signed-in user today's email marked as a test (or a short one saying the account works when
+  nothing waits), and lists the last 50 emails with how each went.
+
+**Why:** one daily summary per person was the roadmap's choice over one email per event, which
+would bury people. Sending from the app keeps the deployment as it is; writing each email down
+before sending trades a rare lost email (the server dies between the row and the send) for never
+sending one twice, which is the mistake people notice. Overdue follows D37 instead of the
+proposal's 90 days, as the roadmap set.
+
+## D67 · Photos in the database, one per document and kind, served by the document's address
+
+**Decision:** the browser reduces a photo to a JPEG of at most 1,600 px and under 1 MB, and the
+server keeps it in Postgres (`stored_files`, `bytea`), after checking it is a JPEG under 2 MB. Each
+photo belongs to a document by kind and id: `signed_copy` for a delivery note (M5), `payment_proof`
+for a payment (M6); travel allowances add their receipts' kind in step 6. A document has at most
+one photo of each kind: a new one replaces it and the old one is deleted. The change log records
+each upload, replacement and removal.
+
+- **Who.** The signed copy: whoever writes notes (`notes.manage`), on a confirmed note, imported
+  ones included; everyone who sees notes sees it. The proof: whoever handles payments
+  (`payments.manage`), on a payment not voided. A voided note or payment keeps the photo it had,
+  but takes no new one and loses none.
+- **Where.** On the document's page, once it exists: "Copia firmada" on a confirmed note and
+  "Comprobante" on a receipt, with "Subir foto", "Cambiar foto" and "Quitar". Not in the note or
+  payment forms: the paper is signed when the product is delivered.
+- **Served by the document's own address** (`/notes/{id}/signed-copy`, `/payments/{id}/proof`),
+  which checks the same permission as the document; a photo the user may not see answers 404, as a
+  missing one does. The answer is private and revalidated with the photo's id as its ETag; the
+  page's link carries that id, so a new photo shows at once.
+
+**Why:** the roadmap's choice. Nothing changes on the borrowed server and the backups carry the
+photos; at 300–600 KB each, a campaign's notes and payments add a few hundred MB at most. If they
+outgrow the backups, they move to object storage behind the same `FileStore` port, without
+changing the screens. Linking a photo by kind and id instead of a column per document leaves notes
+and payments as they were and serves travel allowances unchanged; a document with a photo is never
+deleted (only drafts are, and they take none). A replaced photo is deleted because nobody could
+see it any more and it would only grow the backups; the change log keeps who changed it and when.
+
+## D68 · Travel allowances: one report per week, counted once it is sent
+
+**Decision:** M10 follows D30 with these rules, where the spreadsheet left them open:
+
+- **Who.** `travel.report` ("Rendir viáticos", technicians by default) fills in one's own reports;
+  `travel.manage` ("Viáticos de todos", administration and management) sees every report,
+  approves, returns and marks them paid, and keeps vehicles and monthly limits. Only the
+  technician changes their report, and only while it is a draft; a draft can be deleted with its
+  receipts.
+- **The week.** A report starts from any day of a week that has begun and covers Monday to
+  Saturday as the form prints it; a Sunday's expense goes on the week ending that day. One report
+  per technician and week. Position and zone of work are copied from the user when the report is
+  created or saved, so an old report keeps what it said.
+- **Expenses.** Date in the week, category, amount in Bs, control code, an observation (required
+  for entertainment, "what it was for", and for "other"), the odometer for fuel only, and a vehicle
+  for maintenance and accessories. Only those two can be paid by Agrosoil; everything else is the
+  technician's. Each expense takes one receipt photo (`expense_receipt`, D67), added on the expense
+  once saved, while the report is a draft.
+- **States.** Draft → submitted (the technician) → approved → paid (`travel.manage`), each with who
+  and when. A submitted or approved report can be returned to draft with a reason, which the
+  technician sees until sending it again; a paid one is closed.
+- **Money.** Subtotal = what the technician paid; minus the cash advanced, a positive balance is
+  reimbursed and a negative one returned. What Agrosoil paid shows apart, is never reimbursed and
+  doesn't count for the limit.
+- **Monthly limit.** Bs 4,800 unless administration sets another per technician. A month adds up
+  the expenses dated in it from reports already sent (submitted, approved or paid); a draft adds its
+  own on its page and PDF only, so the technician sees where they stand before sending.
+- **Reports.** Report 14 adds up what each technician paid per category by week or month (with the
+  limit and the difference by month); one technician by week over a month is the spreadsheet's
+  monthly summary per category and week. Report 15, "Costo de vehículos", added to the proposal's
+  list, gives each vehicle's maintenance and accessories per month, whoever paid. Both read only
+  reports already sent. A technician sees only their own figures in report 14; report 15 needs
+  `travel.manage`.
+- **The weekly PDF** prints the header, every expense with what the technician and Agrosoil paid,
+  the totals per category, the settlement and the month's limit, with the form's three signatures
+  ("Ing.", "Aprobado", "Revisado y cancelado") named and dated as the report moves on; a report not
+  yet paid carries its state as a stamp.
+
+**Why:** a draft is still being written, so counting it in management's figures would move them
+under their feet; counting it on the technician's own page answers "how much do I have left?".
+Keeping company-paid costs out of the allowance follows the spreadsheet's two columns, "Monto
+viáticos" and "Agrosoil". Returning instead of rejecting keeps one report per week, as the paper
+has. Vehicles are deactivated, never deleted, so their history stays in the reports.

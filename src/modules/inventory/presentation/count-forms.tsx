@@ -17,6 +17,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "@/shared/presen
 import { Input } from "@/shared/presentation/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/shared/presentation/ui/native-select";
 import { Textarea } from "@/shared/presentation/ui/textarea";
+import { resetOnLeave } from "@/shared/presentation/reset-on-leave";
 import type { StockPresentation } from "../application/inventory-ports";
 import {
   countLineSchema,
@@ -38,7 +39,7 @@ import {
 import { COUNTS_PATH, countPath } from "./inventory-routes";
 import { stockPresentationLabel } from "./stock-labels";
 
-export function OpenCountForm({
+export const OpenCountForm = resetOnLeave(function OpenCountForm({
   warehouses,
   today,
 }: {
@@ -111,10 +112,10 @@ export function OpenCountForm({
       </div>
     </form>
   );
-}
+});
 
 /** One lot found: the product, its code as printed (empty when it has none), its expiry and how many. */
-export function CountLineForm({
+export const CountLineForm = resetOnLeave(function CountLineForm({
   countId,
   presentations,
 }: {
@@ -207,7 +208,7 @@ export function CountLineForm({
       </FormSection>
     </form>
   );
-}
+});
 
 function useCountAction() {
   const router = useRouter();
@@ -284,7 +285,13 @@ export function ReopenCountButton({ countId }: { countId: string }) {
  * Administration's decision on a count, with its reason: approving its differences, or cancelling
  * it. Cancelling is offered alone while the keeper is still counting.
  */
-export function DecideCountForm({ countId, canApprove }: { countId: string; canApprove: boolean }) {
+export const DecideCountForm = resetOnLeave(function DecideCountForm({
+  countId,
+  canApprove,
+}: {
+  countId: string;
+  canApprove: boolean;
+}) {
   const router = useRouter();
   const [isSaving, startSaving] = useTransition();
   const form = useForm({
@@ -334,4 +341,4 @@ export function DecideCountForm({ countId, canApprove }: { countId: string; canA
       </div>
     </form>
   );
-}
+});

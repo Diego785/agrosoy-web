@@ -11,7 +11,7 @@ import { isInterestConcept } from "@/modules/collections/domain/payment";
 import { aging, withoutReversedPairs } from "../domain/aging";
 import { overdueByCampaign, totalOverdue } from "../domain/overdue";
 import { collectedPerMille, ledgerTotals } from "../domain/statement";
-import { shareByTechnician } from "../domain/technician-share";
+import { shareByTechnician, type ShareEntry, type SharedEntry } from "../domain/technician-share";
 import type {
   LedgerRow,
   StatementCampaign,
@@ -40,7 +40,8 @@ export const portfolioFilterSchema = z.object({
     .union([z.literal("all"), z.uuid()])
     .optional()
     .catch(undefined),
-  status: z.enum(["all", "owing"]).catch("all"),
+  /** Everyone, those who owe, or those whose debt is past due (D37). */
+  status: z.enum(["all", "owing", "overdue"]).catch("all"),
 });
 
 export const customerStatementFilterSchema = z.object({
@@ -88,7 +89,11 @@ export async function portfolioStatement(
       );
       return { key: customer.id, name: customer.name, totals, over90, overdue };
     })
-    .filter((row) => filter.status === "all" || row.totals.status === "owing")
+    .filter(
+      (row) =>
+        filter.status === "all" ||
+        (filter.status === "owing" ? row.totals.status === "owing" : row.overdue.isPositive()),
+    )
     .toSorted((a, b) => a.name.localeCompare(b.name, "es"));
   const totals = ledgerTotals(rows.flatMap((row) => (byCustomer.get(row.key) ?? []).map(asMoney)));
 
@@ -304,6 +309,30 @@ async function technicianEntries(
   customers: readonly StatementCustomer[],
   technicianId: string,
 ): Promise<LedgerRow[]> {
+  return (await ledgerByTechnician(reader, entries, customers))
+    .filter((piece) => piece.technicianId === technicianId)
+    .map((piece) => ({
+      id: piece.id,
+      customerId: piece.customerId,
+      campaignId: piece.campaignId,
+      date: piece.date,
+      kind: piece.kind,
+      amount: piece.amount.toDecimalString(),
+      source: piece.source,
+      reversesEntryId: null,
+    }));
+}
+
+/**
+ * The ledger split among the technicians who sold it (D46), for every technician at once: each
+ * piece carries its technician, null for a customer without one. Voided documents are left out.
+ * The customers are those the entries belong to, for the technician who looks after them today.
+ */
+export async function ledgerByTechnician(
+  reader: StatementReader,
+  entries: readonly LedgerRow[],
+  customers: readonly Pick<StatementCustomer, "id" | "technicianId">[],
+): Promise<SharedEntry<Omit<LedgerRow, "amount"> & ShareEntry>[]> {
   const standing = withoutReversedPairs(entries);
   const idsOf = (type: LedgerRow["source"]["type"]) => [
     ...new Set(standing.filter((entry) => entry.source.type === type).map((entry) => entry.source.id)),
@@ -314,7 +343,7 @@ async function technicianEntries(
     chargeIds: idsOf("charge"),
   });
   const currentTechnician = new Map(customers.map((customer) => [customer.id, customer.technicianId]));
-  const shared = shareByTechnician(
+  return shareByTechnician(
     standing.map((entry) => {
       const noteId = entry.source.type === "delivery_note" ? entry.source.id : null;
       return {
@@ -331,25 +360,13 @@ async function technicianEntries(
     }),
     (customerId) => currentTechnician.get(customerId) ?? null,
   );
-  return shared
-    .filter((piece) => piece.technicianId === technicianId)
-    .map((piece) => ({
-      id: piece.id,
-      customerId: piece.customerId,
-      campaignId: piece.campaignId,
-      date: piece.date,
-      kind: piece.kind,
-      amount: piece.amount.toDecimalString(),
-      source: piece.source,
-      reversesEntryId: null,
-    }));
 }
 
 /**
  * When a customer's debt in a campaign falls due: their extension when it is later than the
  * campaign's date, otherwise the campaign's (D37).
  */
-function dueDates(campaigns: readonly StatementCampaign[], extensions: readonly StatementExtension[]) {
+export function dueDates(campaigns: readonly StatementCampaign[], extensions: readonly StatementExtension[]) {
   const campaignDue = new Map(campaigns.map((campaign) => [campaign.id, campaign.dueOn]));
   const extensionOf = new Map(
     extensions.map((extension) => [`${extension.customerId}|${extension.campaignId}`, extension]),

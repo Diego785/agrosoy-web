@@ -3,6 +3,148 @@
 What has been done, newest first. Each working session adds an entry, so the next one can pick
 up without re-reading the whole history.
 
+## 2026-12-03 (branch `feature/week-5`)
+
+- **Step 5, files and photos (D67):**
+  - New `files` module with `stored_files` (migration 0040): one photo per document and kind, kept
+    in the database. The browser reduces each photo to a JPEG of at most 1,600 px and under 1 MB;
+    the server checks it is a JPEG under 2 MB.
+  - A confirmed note shows "Copia firmada" and a receipt "Comprobante", with "Subir foto",
+    "Cambiar foto" and "Quitar" for whoever writes notes or handles payments. A voided one keeps its
+    photo. Each photo is served by its document's address (`/notes/{id}/signed-copy`,
+    `/payments/{id}/proof`) to whoever may see the document, 404 to anyone else. The change log
+    records each upload and removal.
+  - Tests: both photos against the database (replace, remove, drafts and voided documents, who may
+    upload and see them), the photo check and the image response (headers, 304).
+  - Not checked in the browser yet, so the reduction on a real phone photo is still to see.
+- **Step 6, travel allowances (D68):**
+  - New `travel-allowances` module (migration 0041): vehicles, each technician's monthly limit,
+    weekly expense reports and their expenses. Menu "Viáticos" with Informes, Vehículos and Límites
+    mensuales; permissions `travel.report` (technicians) and `travel.manage`.
+  - The technician starts the week's report, adds each expense (category, amount, control code,
+    odometer for fuel, vehicle and who paid for maintenance and accessories) and photographs its
+    receipt on the expense, then sends it. Management approves or returns it with a reason;
+    administration marks it paid. The page shows the totals per category, what is reimbursed or
+    returned, and the month against the limit.
+  - The weekly PDF to sign, report 14 (per technician and category, by week or month, with the
+    limit by month) and report 15, the monthly cost per vehicle.
+  - Tests: the week's totals and limit across two months, the states with who may move them,
+    receipts, vehicles and limits, reports 14 and 15; the technicians' default permissions in two
+    older tests now include `travel.report`.
+  - Not checked in the browser yet.
+- **Step 7, closing the week:**
+  - Migrations 0039–0041 rehearsed on `agrosoy_s5_rehearsal`, a clone of `agrosoy_s4_rehearsal2`
+    (staging's copy with week 4): the 7 new tables are there; notes, lines, ledger, customers,
+    payments, stock movements, change log and users are unchanged; a second run applies nothing.
+    They only create tables.
+  - Browser pass on that copy (dev server with email off), as administration and the test technician
+    (logins in the scratchpad): reports 1–15 and their 30 exports; Correos without an account; the
+    signed note's and a receipt's photo (a 3000×4000 photo arrives as 1200×1600, about 140 KB); a
+    travel report from draft to paid (expenses in two months, a repair paid by Agrosoil, a receipt
+    photo, the field errors, the limit, the PDF); reports 14 and 15, also as the technician. Reports
+    7, 8 and 12 have no data in the copy; their tests cover them.
+  - Fixed what it found:
+    - Report 15 showed "[object Object]" as the vehicle and a raw date as the month; test added.
+    - Inicio's "Deuda total" and report 6's debt netted balances in customers' favor, so the overdue
+      amount came out larger than the debt (D64 amended; report 6 gets "A favor"); test added.
+    - A date with its time read "3/12/26, 2:39 p. m." and doubled a sentence's period; it reads
+      "03/12/2026, 14:39" everywhere now.
+    - An expense's photo button says "Quitar foto", beside the expense's own "Quitar"; the pay step
+      says who gives the balance to whom ("El técnico devuelve Bs 369,50").
+    - The change log names the travel area "Viáticos"; the report filters' two dates shared a React
+      key.
+  - Not tried: a real email (no SMTP account yet) and a photo from a real phone.
+- **Next:** with the developer's OK, `feature/week-5` into `main`, the push and the deploy (migrations
+  0039–0041 on staging); the week 5 demo guide.
+
+## 2026-12-02 (branch `feature/week-5`, from `main`)
+
+- **Week 5 mapped** (roadmap, "Week 5 in detail"): the 14 reports with Excel and PDF exports, the
+  daily email, files with the signed note's and the payment proof's photos, travel allowances, and
+  what moves to 7–8 December if the week runs short. Checked against the proposal, the scope change
+  v1.1 and both meetings' summaries; the payment proof's photo (M6) and the keeper's report of what
+  each technician holds (7 November) were added.
+- Found while mapping: D31 already resets forms when their screen is hidden (`resetOnLeave`), but
+  week 4's inventory forms and the hotfix's forms never got it, and it mounts them again with the
+  data they had, which is why "Editar borrador" showed the previous save. D61's `FreshForm` fixes
+  the second part; step 0 of week 5 adds `resetOnLeave` to the forms that missed it and rewords D61.
+- **Step 0, D31 on every form:** `resetOnLeave` now wraps the 14 forms that missed it: suppliers,
+  purchases, warehouse transfers and their receipt, withdrawals, counts (opening, entering a lot,
+  administration's decision), stock minimums, "Inventario desde", the voiding forms with a reason,
+  an imported note's correction and a sheet's payments. One-click buttons (confirm, remove, finish
+  or reopen a count, deactivate) stay as they were, like the earlier modules' status buttons.
+  "Inventario desde" is keyed by the saved date. D61 is reworded as completing D31, and no longer
+  says back and forward bring back what was typed.
+- **Week 4's demo guide** written as a doc, like week 3's: what to set up on staging, the demo's
+  13 screens in order, what to decide with administration and what Agrosoil supplies, the two weeks
+  left, and the payments.
+- **Step 1, the reports frame (D62),** with report 1 as its first report (D63), so the frame is
+  checked end to end:
+  - "Reportes" next to Inicio; an index of the reports the user may open; a page per report with
+    its filters in the URL, and Excel and PDF buttons that carry them. One table per report feeds
+    the screen (cards on a phone), the Excel (numbers and dates stored as such) and the PDF
+    (letterhead, landscape, column titles repeated on each page).
+  - Permissions `reports.view` (own figures; technicians and keepers by default) and `reports.all`
+    (everyone's; administration and management). Usuarios → Permisos also gets the Spanish names of
+    the inventory, purchases and reports areas, which showed as "inventory" and "purchases".
+  - Report 1: net sales, without agrochemicals, cash and credit, collected, % collected and total
+    debt per technician and campaign, as each technician's sheet adds them up. The portfolio's
+    split by technician (D46) is now `ledgerByTechnician`, shared by both.
+  - Tests: report 1 against the database (two technicians, cash and credit, a return and a payment
+    split between them; a technician asking for another's figures), and the Excel's typed cells. A
+    sample PDF was rendered and looked at.
+  - Not checked in the browser yet: the local server was off.
+- **Step 2, reports 2–8 (D64),** on the frame of step 1:
+  - 2 Cuentas por cobrar (aging and overdue per customer, campaign and technician), 3 Clientes con
+    deuda y cancelados, 4 Ingresos (by day, week or month and method, US$ and Bs), 5 Ventas por
+    producto (sale unit, liters, kilos, US$), 6 Zonas y técnicos, 7 Devoluciones y traspasos and
+    8 Bonificaciones y muestras.
+  - The ledger reports (2, 3, 4, 6) split the ledger by technician first and filter after, so a
+    filter never moves a payment between technicians; the line reports (5, 7, 8) read confirmed
+    notes' lines. New filters: zone, customer, product and period. A column the filter fixed is
+    left out. Unit prices get their own column kind, with up to 4 decimals (D60).
+  - Tests: every report against the database (aging and overdue before and after the due date, a
+    Bs payment kept exact, a technician's part of a payment, a transfer under both campaigns, a
+    zone), and the weeks of the period. `next build` passes.
+- **Step 3, reports 9–13 (D65),** on week 4's stock queries:
+  - 9 Stock por almacén (a table per warehouse, in transit, what each technician holds and since
+    when, withdrawals to confirm), 10 Kardex (a warehouse's movements per presentation, with the
+    balance before the dates chosen and each movement's document), 11 Productos por vencer
+    (expired, 30, 60 and 90 days), 12 Diferencias de inventario (each approved count's shortages and
+    surpluses in liters and kilos, without the opening count) and 13 Compras (per supplier, each
+    product's average cost by supplier and period, every line).
+  - 9 to 12 for whoever sees the stock (`inventory.view`); 13 needs `purchases.manage`. New
+    filters: warehouse and supplier. The kardex asks for a warehouse before it shows anything; each
+    inventory report says so, or what to try, when it is empty.
+  - Fixed on the way: the totals row wrote "Total" under the first column, which in reports 7 and
+    8 is the date, so it showed as "undefined/undefined/Total" and broke the cell in Excel. It now
+    goes under the first text column.
+  - Tests: the five reports against the database (purchases from two suppliers and a voided one, an
+    unconfirmed withdrawal, a transfer in transit, an opening count and a later one with
+    differences), the average cost and the totals row.
+  - Not checked in the browser yet.
+- **Step 4, notifications (D66):**
+  - Inicio's "Pendientes" now lists the customers with overdue debt for whoever records payments,
+    with the amount, linking to the statements with the new filter "Solo con deuda vencida"; the
+    "Deuda vencida" figure links there too.
+  - The daily email: module `notifications`. From 7:00 Bolivia time, each active user with a real
+    address and something waiting gets one email (keepers their warehouses; administration the
+    warehouses nobody keeps, late transfers and overdue customers), in text and simple HTML, ten
+    items of each kind and a link to the rest. The production server checks every five minutes
+    from `instrumentation.ts`, only with `SMTP_HOST` and `SMTP_FROM` set (`nodemailer`).
+    Migration 0039: `sent_emails` (each email written down before it goes; a unique index per day
+    and person keeps a restart or a second server from sending it twice) and `daily_email_runs`.
+  - Administración → Correos: the account's state, "Enviarme una prueba" and the last 50 emails
+    with how each went. SMTP variables in both `.env.example` files and an "Email" section in
+    `deploy/README.md`.
+  - Tests: the emails against the database with a fake mail server (keeper and administration,
+    nobody else; overdue customers before and after the due date; nothing before 7:00, without an
+    account or twice in a day, also after a restart; a refused email recorded and not retried; the
+    test email and its refusals), the overdue filter, the 7:00 boundary and the email's wording.
+    `next build` passes, and `next start` with a fake account boots the scheduler without errors.
+  - Not checked in the browser yet; no real SMTP account yet (the developer supplies it).
+- **Next:** step 5, files and photos; or the browser pass of reports 1–13 and Correos.
+
 ## 2026-12-01 (branch `feature/week-4`)
 
 - **The developer's browser pass** on `agrosoy_s4_rehearsal2` (staging's copy with week 4 migrated),

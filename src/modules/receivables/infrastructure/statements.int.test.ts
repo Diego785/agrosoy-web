@@ -159,6 +159,19 @@ describe("overdue debt (D37)", () => {
     expect(portfolio.customers).toMatchObject([{ name: "Roberto Mamani", overdue: "2200.00" }]);
   });
 
+  it("filters the customers past due, leaving out those who owe on time", async () => {
+    const { ids } = await owingBoth();
+    await confirmed(ids, { customerId: ids.otherId, propertyId: "", noteDate: "2026-10-27" });
+    const names = async (today: string, status: string) =>
+      (await portfolioStatement(on(today), admin, { technicianId: "all", status })).customers.map(
+        (customer) => customer.name,
+      );
+
+    expect(await names("2026-12-01", "owing")).toEqual(["Roberto Mamani", "Tito Cruz"]);
+    expect(await names("2026-12-01", "overdue")).toEqual(["Roberto Mamani"]);
+    expect(await names("2026-11-30", "overdue")).toEqual([]);
+  });
+
   it("waits for a customer's extension, and only administration gives one", async () => {
     const { ids, winterId } = await owingBoth();
     const extension = {

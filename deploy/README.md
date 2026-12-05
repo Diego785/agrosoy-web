@@ -257,6 +257,15 @@ Same steps in `/home/apps/www/solution/agrosoy/production` with `ENVIRONMENT=pro
 secrets, its own domain and nginx files named `agrosoy-production.*`, pointing to
 `agrosoy-production:3000`. It goes straight to phase B: real data never travels over plain HTTP.
 
+## Email (optional)
+
+Once a day, from 7:00 Bolivia time, the app emails each person what waits for them (D66). It needs
+an SMTP account in the environment's `.env` (variables in `.env.example`), then `docker compose up -d`
+to recreate the app with them. On start the log says `Correos diarios activos`. In the app,
+Administración → Correos shows the account, sends you a test and lists what went out.
+
+Set it only where emails should go: a staging with a copy of the real users would write to them too.
+
 ## Everyday operations
 
 All commands run in the environment's folder: `cd /home/apps/www/solution/agrosoy/staging`.

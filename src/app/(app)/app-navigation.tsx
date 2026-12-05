@@ -2,13 +2,18 @@ import {
   ArrowLeftRightIcon,
   BoxesIcon,
   Building2Icon,
+  CarIcon,
+  ChartColumnIcon,
   ClipboardCheckIcon,
   ClipboardListIcon,
   FileSpreadsheetIcon,
+  GaugeIcon,
   HistoryIcon,
   LayoutDashboardIcon,
+  MailIcon,
   PackageIcon,
   PackageMinusIcon,
+  ReceiptIcon,
   ReceiptTextIcon,
   ShoppingCartIcon,
   SproutIcon,
@@ -22,17 +27,33 @@ import {
 } from "lucide-react";
 import { getCurrentUser, requireActor } from "@/modules/identity/presentation/current-user";
 import { UserMenu } from "@/modules/identity/presentation/user-menu";
+import type { Actor } from "@/shared/application/actor";
 import { can, type Permission } from "@/shared/application/permissions";
 import type { UserMenuPlacement } from "@/shared/presentation/app-shell";
 import { NavigationLinks, type NavigationSection } from "@/shared/presentation/navigation-links";
 import { ROLE_LABELS } from "@/shared/presentation/role-labels";
 import { Skeleton } from "@/shared/presentation/skeletons";
 
-type NavigationItem = { label: string; href: string; icon: LucideIcon; permission?: Permission };
+/** Shown to whoever has the permission, or any of several. */
+type NavigationItem = {
+  label: string;
+  href: string;
+  icon: LucideIcon;
+  permission?: Permission | readonly Permission[];
+};
+
+const allowed = (actor: Actor, item: NavigationItem) =>
+  item.permission === undefined ||
+  (typeof item.permission === "string" ? [item.permission] : item.permission).some((one) => can(actor, one));
 
 /** Only modules that already work are listed; each appears as it is delivered. */
 const NAVIGATION: readonly { title?: string; items: readonly NavigationItem[] }[] = [
-  { items: [{ label: "Inicio", href: "/", icon: LayoutDashboardIcon }] },
+  {
+    items: [
+      { label: "Inicio", href: "/", icon: LayoutDashboardIcon },
+      { label: "Reportes", href: "/reports", icon: ChartColumnIcon, permission: "reports.view" },
+    ],
+  },
   {
     title: "Ventas",
     items: [
@@ -99,6 +120,19 @@ const NAVIGATION: readonly { title?: string; items: readonly NavigationItem[] }[
     ],
   },
   {
+    title: "Viáticos",
+    items: [
+      {
+        label: "Informes",
+        href: "/travel",
+        icon: ReceiptIcon,
+        permission: ["travel.report", "travel.manage"],
+      },
+      { label: "Vehículos", href: "/travel/vehicles", icon: CarIcon, permission: "travel.manage" },
+      { label: "Límites mensuales", href: "/travel/limits", icon: GaugeIcon, permission: "travel.manage" },
+    ],
+  },
+  {
     title: "Administración",
     items: [
       { label: "Usuarios", href: "/users", icon: UserCogIcon, permission: "users.manage" },
@@ -108,6 +142,7 @@ const NAVIGATION: readonly { title?: string; items: readonly NavigationItem[] }[
         icon: Building2Icon,
         permission: "company.manage",
       },
+      { label: "Correos", href: "/settings/email", icon: MailIcon, permission: "company.manage" },
       { label: "Registro de cambios", href: "/audit", icon: HistoryIcon, permission: "audit.view" },
     ],
   },
@@ -119,7 +154,7 @@ export async function AppNavigation() {
   const sections: NavigationSection[] = NAVIGATION.map(({ title, items }) => ({
     title,
     links: items
-      .filter((item) => !item.permission || can(actor, item.permission))
+      .filter((item) => allowed(actor, item))
       .map(({ label, href, icon: Icon }) => ({
         label,
         href,

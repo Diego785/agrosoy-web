@@ -9,11 +9,18 @@ import { DateInput } from "@/shared/presentation/date-input";
 import { applyActionError } from "@/shared/presentation/form-errors";
 import { Button } from "@/shared/presentation/ui/button";
 import { Field, FieldError, FieldLabel } from "@/shared/presentation/ui/field";
+import { resetOnLeave } from "@/shared/presentation/reset-on-leave";
 import { inventoryStartSchema, type InventoryStartInput } from "../application/inventory-settings";
 import { setInventoryStartAction } from "./stock-actions";
 
 /** "Inventario desde": the day notes start moving stock (D51). */
-export function InventoryStartForm({ startsOn, suggested }: { startsOn: string | null; suggested: string }) {
+export const InventoryStartForm = resetOnLeave(function InventoryStartForm({
+  startsOn,
+  suggested,
+}: {
+  startsOn: string | null;
+  suggested: string;
+}) {
   const router = useRouter();
   const [isSaving, startSaving] = useTransition();
   const form = useForm({
@@ -47,4 +54,4 @@ export function InventoryStartForm({ startsOn, suggested }: { startsOn: string |
       <FieldError errors={[errors.startsOn, errors.root]} className="basis-full" />
     </form>
   );
-}
+});

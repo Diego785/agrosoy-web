@@ -68,6 +68,12 @@ const MONTHS = [
   "diciembre",
 ];
 
+/** The month of an ISO date: "2026-11-30" is "noviembre 2026". */
+export function formatMonth(isoDate: string): string {
+  const [year, month] = isoDate.split("-");
+  return `${MONTHS[Number(month) - 1]} ${year}`;
+}
+
 /** ISO date "2026-10-28" as "28 de octubre de 2026", the way receipts write it. */
 export function formatLongDate(isoDate: string): string {
   const [year, month, day] = isoDate.split("-");
@@ -117,9 +123,15 @@ export function parseTypedDate(text: string): string | undefined {
   return date.toISOString().slice(0, 10);
 }
 
+// Spelled out: es-BO's "short" styles give "3/12/26, 2:39 p. m.", unlike the app's other dates, and
+// the trailing "p. m." doubles the period of a sentence that ends with it.
 const dateTime = new Intl.DateTimeFormat("es-BO", {
-  dateStyle: "short",
-  timeStyle: "short",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
   timeZone: "America/La_Paz",
 });
 
@@ -138,4 +150,14 @@ export function priceInputValue(value: string): string {
 
 export function trimDecimalZeros(value: string): string {
   return value.includes(".") ? value.replace(/0+$/, "").replace(/\.$/, "") : value;
+}
+
+/** "Agro Sur Ñandú" becomes "agro-sur-nandu", safe in a file name. */
+export function fileSlug(name: string): string {
+  return name
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
 }

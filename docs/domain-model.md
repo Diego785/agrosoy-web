@@ -35,6 +35,7 @@ inventory code. Terms follow the [glossary](glossary.md); the reasons behind the
 | M10 | Travel allowances         | `travel-allowances`          | weekly expense reports, approvals, monthly limits, vehicles                |
 | M11 | Reports and notifications | `reporting`, `notifications` | read models, exports, alerts                                               |
 | M12 | Migration                 | `migration`                  | spreadsheet import, review findings, statement preview                     |
+| —   | Files                     | `files`                      | stored photos: a note's signed copy, a payment's proof (D67)               |
 
 Modules change each other's data only through their `application` layer (use cases and ports),
 never by writing another module's tables. Read models may join across modules (the customer list
@@ -121,7 +122,7 @@ A note has a header and lines.
   position or kinship),
   person who hands over (name, position, CI), carrier (company, vehicle, CI), observations,
   optional SIN invoice number (administration can add it after confirming, also one number to
-  several notes, D40), photo of the signed paper copy.
+  several notes, D40), photo of the signed paper copy (D67).
 - **PDF (D26):** printed like the paper form, one layout for the three types with the type's box
   checked.
 - **Historical notes (D29):** paper notes dated before the cut-off date, typed with their printed
@@ -196,6 +197,8 @@ Rules:
 - **Who records payments:** administration only. It checks that a transfer arrived and that cash
   reached the office before recording them (meeting of 7 November 2026).
 - A payment in bolivianos stores both amounts: `usd = bob ÷ rate`, rounded half up to the cent.
+- **Proof (D67):** an optional photo of the transfer, deposit slip or check, added on the receipt's
+  page by administration.
 
 ## Receivables ledger and statement (M7)
 
@@ -285,27 +288,64 @@ The **ledger** is an append-only table of entries:
 
 ## Travel allowances (M10)
 
-Modeled on Agrosoil's weekly expense spreadsheet (D30). Amounts in bolivianos.
+Modeled on Agrosoil's weekly expense spreadsheet (D30, D68). Amounts in bolivianos.
 
-- **Expense report:** one per technician and week (Monday to Saturday), with position and zone of
-  work. States: `draft` → `submitted` (technician) → `approved` (management) → `paid`
-  (administration); only drafts are edited.
+- **Expense report:** one per technician and week (Monday to Saturday; a Sunday's expense goes on
+  the week ending that day), with position and zone of work copied from the user. States: `draft`
+  → `submitted` (technician) → `approved` → `paid` (`travel.manage`), each with who and when. Only
+  the technician edits, and only a draft; a draft can be deleted. Management returns a submitted
+  or approved report to draft with a reason.
 - **Expense:** date, category (`fuel`, `lodging`, `food`, `tolls`, `entertainment`,
   `vehicle_repairs`, `vehicle_accessories`, `other`), amount, invoice control code, observation,
-  optional receipt photo. Fuel records the odometer; food is entered per day; entertainment says
-  what it was for. Vehicle costs say who paid: the technician or the company.
+  optional receipt photo. Fuel records the odometer; entertainment says what it was for and
+  "other" what it was. Maintenance and accessories name a vehicle and say who paid: the technician
+  or the company; everything else is the technician's.
 - **Result:** subtotal of what the technician paid minus the **cash advanced** = amount reimbursed
-  (positive) or returned (negative).
-- **Monthly limit** per technician (Bs 4,800 by default): the month's total and the difference.
-- **Vehicle:** plate or name and person in charge; its maintenance and accessories add up per
-  month, whoever paid them.
-- Documents: the weekly report as a PDF to sign, the monthly summary per category and week, and
-  the monthly cost per vehicle.
+  (positive) or returned (negative). What the company paid shows apart and is never reimbursed.
+- **Monthly limit** per technician (Bs 4,800 by default): the expenses dated in the month from
+  reports already sent, without what the company paid, against the limit. A draft counts on its
+  own page only.
+- **Vehicle:** plate or name and person in charge; deactivated, never deleted. Its maintenance and
+  accessories add up per month, whoever paid them.
+- Documents: the weekly report as a PDF to sign, report 14 (per technician and category, by week
+  or month; by week for one technician it is the monthly summary per category and week) and report
+  15, the monthly cost per vehicle.
+
+## Reports (M11)
+
+Read models only: a report's use case reads the ledger and the documents and never writes. Each
+returns its figures, and the screen, Excel and PDF draw the same table from them (D62). Whoever
+lacks `reports.all` sees only their own figures. Report 1, the technician's summary, splits sales
+and collections by whose notes they are, as the portfolio does (D46, D63); so do receivables,
+customer status, income and the zone and technician comparison (reports 2, 3, 4 and 6). Sales by
+product, returns and transfers, and bonuses and samples (5, 7 and 8) read the confirmed notes' lines
+and belong to the note's technician. A customer's zone in a report is their zone today (D64).
+Inventory reports (9 to 12) read the stock pages' queries, the kardex and approved counts, for
+whoever sees the stock; purchases (13) need `purchases.manage`. Stock per warehouse includes what
+travels and what each technician holds; count differences leave out each warehouse's opening count;
+a product's cost is compared as the average of what was paid, by supplier and period (D65). Travel
+allowances (14) and vehicle costs (15) read only expense reports already sent (D68).
 
 ## Notifications (M11)
 
-In-app and by email to the people responsible: lots expiring in 30, 60 and 90 days, stock below
-minimum, transfers unconfirmed for 3 days, customers with overdue debt (D37).
+What waits for each person shows on Inicio's "Pendientes" (D58); whoever records payments also
+finds there the customers with overdue debt (D37). Once a day from 7:00 Bolivia time the server
+emails the same to each active user with a real address who has something waiting (D66): a keeper
+gets the warehouses they keep (lots expired or expiring within 30 days, presentations below their
+minimum, transfers on their way there); administration gets warehouses nobody keeps, transfers
+more than 3 days in transit anywhere else, and the customers past due. Each daily email is written
+down before it goes, one per person and day, so a restart or a second server never sends it twice;
+one the mail server refuses stays recorded with its error and isn't retried that day. Without an
+SMTP account nothing is sent and nothing fails.
+
+## Files and photos
+
+A photo belongs to one document by kind: the signed paper copy of a confirmed delivery note (M5),
+the proof of a payment (M6), and a travel expense's receipt (M10, D68). A document has at most
+one of each kind; a new one replaces the old. Photos are reduced in the browser to a JPEG of at
+most 1,600 px and kept in the database (`stored_files`), so backups carry them. The document's own
+address serves its photo to whoever may see the document, and the change log records who added or
+removed it (D67). A voided document keeps its photo but takes no new one.
 
 ## Storage conventions
 

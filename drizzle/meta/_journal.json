@@ -274,6 +274,27 @@
       "when": 1795782734730,
       "tag": "0038_stock_minimums",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796269063063,
+      "tag": "0039_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796308939751,
+      "tag": "0040_stored_files",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796311984796,
+      "tag": "0041_travel_allowances",
+      "breakpoints": true
     }
   ]
 }

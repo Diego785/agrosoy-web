@@ -136,8 +136,13 @@ export const PermissionMatrixForm = resetOnLeave(function PermissionMatrixForm({
   );
 });
 
-/** Which part of the system each permission belongs to, read from its code ("catalog.manage"). */
-const AREA_LABELS: Record<string, string> = {
+type PermissionPrefix = Permission extends `${infer Prefix}.${string}` ? Prefix : never;
+
+/**
+ * Which part of the system each permission belongs to, read from its code ("catalog.manage"). Keyed
+ * by every prefix, so a new area doesn't compile until it has its Spanish name.
+ */
+const AREA_LABELS: Record<PermissionPrefix, string> = {
   users: "Administración",
   audit: "Administración",
   company: "Administración",
@@ -147,6 +152,10 @@ const AREA_LABELS: Record<string, string> = {
   imports: "Importación",
   catalog: "Catálogo",
   notes: "Boletas",
+  inventory: "Inventario",
+  purchases: "Inventario",
+  reports: "Reportes",
+  travel: "Viáticos",
 };
 
 const PERMISSION_AREAS = groupByArea();
@@ -155,8 +164,7 @@ const PERMISSION_AREAS = groupByArea();
 function groupByArea() {
   const groups = new Map<string, Permission[]>();
   for (const permission of PERMISSIONS) {
-    const prefix = permission.split(".")[0] ?? permission;
-    const area = AREA_LABELS[prefix] ?? prefix;
+    const area = AREA_LABELS[permission.split(".")[0] as PermissionPrefix];
     groups.set(area, [...(groups.get(area) ?? []), permission]);
   }
   return [...groups].map(([area, permissions]) => ({ area, permissions }));

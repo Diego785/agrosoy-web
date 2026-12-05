@@ -257,6 +257,8 @@ export function HomeDashboardSkeleton() {
   );
 }
 
+const OVERDUE_STATEMENTS_PATH = `${STATEMENTS_PATH}?technician=all&status=overdue`;
+
 type Figure = { label: string; value: string; note?: string; href: string; icon: LucideIcon };
 
 /** Something waiting for this person; urgent when it is already late or short. */
@@ -354,16 +356,30 @@ async function homeFigures(
   ]);
   const current = campaigns && (campaignOn(campaigns, todayInBolivia()) ?? campaigns[0]);
   const items: Figure[] = [];
+  const pending: Pending[] = [];
   if (portfolio) {
-    const owing = portfolio.customers.filter((customer) => customer.totals.status === "owing").length;
+    const debtors = portfolio.customers.filter((customer) => customer.totals.status === "owing");
+    // What those customers owe: a balance in another customer's favor doesn't lower it, as it doesn't
+    // lower what is overdue (D64).
+    const debt = Money.sum(debtors.map((customer) => Money.parse(customer.totals.balance)));
+    const owing = debtors.length;
     // Overdue is what passed its campaign's due date (D37); age alone would count winter debt as
     // late months before it is due.
     const overdue = Money.sum(portfolio.customers.map((customer) => Money.parse(customer.overdue ?? "0")));
     const overdueCustomers = portfolio.customers.filter((customer) => customer.overdue !== null).length;
+    // Whoever collects also finds them among what waits (D66), not only as a figure.
+    if (overdueCustomers > 0 && can(actor, "payments.manage"))
+      pending.push({
+        text: counted(overdueCustomers, "cliente con deuda vencida", "clientes con deuda vencida"),
+        note: formatUsd(overdue.toDecimalString()),
+        href: OVERDUE_STATEMENTS_PATH,
+        icon: HourglassIcon,
+        urgent: true,
+      });
     items.push(
       {
         label: "Deuda total",
-        value: formatUsd(portfolio.totals.balance),
+        value: formatUsd(debt.toDecimalString()),
         note: owing === 1 ? "1 cliente con deuda" : `${formatCount(owing)} clientes con deuda`,
         href: `${STATEMENTS_PATH}?status=owing`,
         icon: WalletIcon,
@@ -377,7 +393,7 @@ async function homeFigures(
             : overdueCustomers === 1
               ? "1 cliente pasó el vencimiento"
               : `${formatCount(overdueCustomers)} clientes pasaron el vencimiento`,
-        href: `${STATEMENTS_PATH}?status=owing`,
+        href: OVERDUE_STATEMENTS_PATH,
         icon: HourglassIcon,
       },
     );
@@ -431,6 +447,7 @@ async function homeFigures(
             },
           ]
         : []),
+      ...pending,
       ...(inventory ? inventoryPending(inventory) : []),
     ],
   };

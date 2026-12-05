@@ -97,8 +97,8 @@ week is done; then week 4 (with D49) is deployed in one go.
 **Done:** discounts on interest or capital (D49); steps 1–10; the closing up to the merge, with the
 technician's page and the browser pass as a keeper and a technician; `main` merged in with the
 hotfix (D60) and the migrations, now 0031–0038, rehearsed again on 27 November; the developer's
-browser pass and its two fixes (D61), then merged into `main` and deployed to staging on 1 December.
-Left: the demo guide.
+browser pass and its two fixes (D61), then merged into `main` and deployed to staging on 1 December;
+the demo guide on 2 December.
 
 **Agrosoil supplies, without blocking the build:** its warehouses and each one's keeper; the
 manager's answer on who may take product out (D44); the physical count of each warehouse before
@@ -145,6 +145,72 @@ week 4 runs short, the minimum-stock alert and the purchase filters move there t
 
 **Waiting for a go-ahead, not in the plan:** a campaign transfer's "Pasa a" choice (proposed on 20
 November).
+
+## Week 5 in detail (30 November–4 December 2026)
+
+Mapped on 2 December, after week 4 reached staging on 1 December, so three working days are left.
+Week 5 is the proposal's reports and notifications (M11: 14 reports exportable to Excel and PDF,
+alerts by email) and travel allowances (M10, as D30 describes), with the photo of the signed note
+(M5) and of a payment's proof (M6), which share their file storage. QA starts with it. Already built
+in earlier weeks, so not in this map: the scope change's monthly interest, payments covering
+interest first and usual payment terms (D38, D45, D48), and the note search by number, customer,
+technician, product and date. This week's work goes on `feature/week-5`, from `main`.
+
+**Defaults this week decides, each recorded as a decision when it is built:**
+
+- **One "Reportes" section** in the menu, one page per report. Each page has the proposal's filters
+  that apply to it (campaign, dates, technician, zone, customer, product) and two buttons, Excel and
+  PDF, that export exactly what the filters show. Technicians see only their own figures, as in
+  their portfolio (D46); administration and management see everything.
+- **Amounts in US$**, as the ledger keeps them. Income (report 4) also shows the bolivianos received,
+  as receipts do. Liters and kilos come from each presentation's content.
+- **Excel exports are plain tables:** one sheet, a header with the report's name, filters and date,
+  and numbers stored as numbers, so Agrosoil can keep working them in Excel. **PDFs** carry the
+  documents' letterhead.
+- **Expiry at 30, 60 and 90 days** in report 11; the home page keeps 30.
+- **Photos are kept in the database,** reduced in the browser before uploading (about 1,600 px,
+  JPEG). Nothing changes on the server and the backups include them. If they grow past what the
+  backups handle comfortably, they move to object storage without changing the screens.
+- **Email through an SMTP account set in the server's `.env`.** Without one, notifications stay in
+  the app and nothing fails.
+- **One email a day per person, at 7:00 Bolivia time,** only when something waits for them, instead
+  of one per event. Keepers get their warehouses' lots expiring within 30 days, products below their
+  minimum and transfers to receive. Administration gets transfers more than 3 days in transit and
+  customers with overdue debt: overdue after the campaign's due date or the customer's extension
+  (D37), instead of the proposal's 90 days. The app sends it itself once a day and records it, so a
+  restart doesn't send it twice; users without a real email get none.
+- **Travel allowances in bolivianos**, one report per technician and week (Monday to Saturday), with
+  the states, categories, advance and monthly limit of D30. The limit (Bs 4,800 by default) is per
+  technician and editable; a vehicle has a plate or name and a person in charge.
+
+**Done:** step 0 (2 December); step 1 with report 1 (2 December); step 2 with reports 2–8 (2 December);
+step 3 with reports 9–13 (2 December); step 4 with the notifications (2 December, D66); step 5 with files and photos (3 December, D67);
+step 6 with travel allowances and reports 14–15 (3 December, D68); step 7's browser pass and migration rehearsal (3 December).
+
+**Build order.** Each step ends with its tests and `pnpm check`.
+
+| #   | Piece                               | What it includes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| --- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0   | Leftovers from week 4               | Week 4's inventory forms and the hotfix's two forms also start clean when their screen is hidden, as D31 says (`resetOnLeave`; they missed it), and D61 is reworded as completing D31: a page opened from a link starts from what the server sends. The demo guide for week 4.                                                                                                                                                                                                                                                                                 |
+| 1   | Reports frame                       | Reportes in the menu; a shared filter bar; Excel (`exceljs`) and PDF (`@react-pdf/renderer`) exports through route handlers that read the same filters; the `reports.view` permission with each role's default, technicians limited to their own figures.                                                                                                                                                                                                                                                                                                      |
+| 2   | Sales and collections (reports 1–8) | 1 Technician's summary per campaign: net sales, sales without agrochemicals, cash and credit, collected, percent collected and total debt (the commission base). 2 Receivables by customer, technician, zone and campaign, with aging and the overdue amount. 3 Customers with debt and customers paid up. 4 Income by payment method, per day, week or month. 5 Sales by product and line: quantity, liters or kilos, US$. 6 Zones and technicians compared. 7 Returns and campaign transfers. 8 Bonuses and samples, with their reason and commercial value. |
+| 3   | Inventory and purchasing (9–13)     | 9 Stock per warehouse by product and lot, in transit included, and what each technician holds with their withdrawals still to confirm (the keeper's report asked for on 7 November). 10 Kardex. 11 Expiring within 30, 60 and 90 days, per warehouse. 12 Count differences: shortages and surpluses per warehouse and keeper, over time. 13 Purchases per supplier, product and period, with each product's cost compared across suppliers and periods. Built on week 4's queries.                                                                             |
+| 4   | Notifications                       | Customers with overdue debt in administration's "Pendientes"; the daily email (SMTP, the 7:00 run, the record of what was sent); a button for administration to send itself a test.                                                                                                                                                                                                                                                                                                                                                                            |
+| 5   | Files and photos                    | A files table; upload with the reduction in the browser; a file served only to whoever may see its document. A confirmed delivery note takes the photo of the signed paper (M5), and a payment the photo of its proof (M6); both show it.                                                                                                                                                                                                                                                                                                                      |
+| 6   | Travel allowances (M10, D30)        | Vehicles; each technician's monthly limit; the weekly report: header, expenses by category with their receipt photos, cash advanced, amount reimbursed or returned; draft → submitted → approved → paid, with who and when. The weekly form as a PDF to sign, the monthly summary by category and week, the monthly cost per vehicle, and report 14.                                                                                                                                                                                                           |
+| 7   | Close the week                      | Decisions, domain model, glossary and progress; QA of every flow in the browser; the week's migrations rehearsed on a copy of staging; `feature/week-5` into `main`; deploy; the demo guide.                                                                                                                                                                                                                                                                                                                                                                   |
+
+**If the week runs short:** the reports and their exports (steps 1–3) and the notifications in the
+app come first, for Friday's demo. The email, the photos and travel allowances (steps 4–6) move to
+Monday 7 and Tuesday 8 December, before week 6's QA, as the schedule's rule says: part of the
+reports and travel allowances move first.
+
+**The developer supplies:** an SMTP account (provider and sender address) for the server's `.env`.
+
+**Agrosoil supplies, without blocking the build:** real email addresses for keepers and
+administration; each technician's monthly limit if it isn't Bs 4,800; its vehicles and who is in
+charge of each. Its current travel-allowance spreadsheet is migrated in week 6 with the rest
+(M12).
 
 ## Hotfix of 26 November 2026: correcting what a sheet brought in
 

@@ -12,6 +12,8 @@ import {
 import { formatCustomerCode } from "@/modules/customers/domain/customer";
 import { customerIdText } from "@/modules/customers/presentation/customer-labels";
 import { customerPath } from "@/modules/customers/presentation/customer-routes";
+import { DocumentPhoto } from "@/modules/files/presentation/document-photo";
+import { PhotoButtons } from "@/modules/files/presentation/photo-buttons";
 import { requireActor } from "@/modules/identity/presentation/current-user";
 import { can } from "@/shared/application/permissions";
 import { isDomainError } from "@/shared/domain/domain-error";
@@ -75,14 +77,15 @@ import { UnitPrice } from "@/shared/domain/unit-price";
 import { canCorrectImportedNote } from "../application/note-corrections";
 import { nextNoteNumber, noteReference } from "../application/note-lifecycle";
 import { NoteCorrectionForm } from "./note-correction-form";
+import { signedCopyOf } from "../application/note-signed-copy";
 import { getNote, listNotes } from "../application/note-use-cases";
 import { DiscardDraftButton } from "./discard-draft-button";
 import { NextNumberForm } from "@/shared/presentation/next-number-form";
-import { setNextNoteNumberAction } from "./note-actions";
+import { removeSignedCopyAction, attachSignedCopyAction, setNextNoteNumberAction } from "./note-actions";
 import { ConfirmNoteButton, VoidNoteButton } from "./note-lifecycle-forms";
 import { NoteForm } from "./note-form";
 import { NoteInvoiceButton } from "./note-invoice-button";
-import { noteDeps } from "./note-deps";
+import { noteDeps, signedCopyDeps } from "./note-deps";
 import { loadNoteFormOptions } from "./note-form-options";
 import {
   NOTES_PATH,
@@ -91,6 +94,7 @@ import {
   followUpPath,
   notePath,
   notePdfPath,
+  signedCopyPath,
 } from "./note-routes";
 
 const STATUS_LABELS: Record<NoteStatus, string> = {
@@ -300,12 +304,15 @@ async function loadNote(params: Promise<{ id: string }>) {
     canFollowUp: note.type !== "return" && note.status === "confirmed" && can(actor, "notes.manage"),
     // An imported delivery is corrected instead of undoing its whole sheet (D60).
     canCorrect: canCorrectImportedNote(actor, note),
+    // Whoever writes notes keeps the photo of the paper the customer signed (M5, D67).
+    canPhoto: note.status === "confirmed" && can(actor, "notes.manage"),
     actor,
   };
 }
 
 export async function NoteDetail({ params }: { params: Promise<{ id: string }> }) {
-  const { note, canEdit, canVoid, canInvoice, canFollowUp, canCorrect, actor } = await loadNote(params);
+  const { note, canEdit, canVoid, canInvoice, canFollowUp, canCorrect, canPhoto, actor } =
+    await loadNote(params);
   const total = Money.sum(note.lines.map((line) => Money.parse(line.total)));
   const bob = note.exchangeRate ? ExchangeRate.parse(note.exchangeRate).toBob(total) : null;
   const nextNumber = canEdit ? await nextNoteNumber(notesDeps(), actor) : null;
@@ -317,6 +324,8 @@ export async function NoteDetail({ params }: { params: Promise<{ id: string }> }
   const lineSource = (line: (typeof note.lines)[number]) =>
     note.sources.length > 1 && line.sourceNoteId ? sourceOf.get(line.sourceNoteId) : undefined;
   const followUpTarget = { customerId: note.customer.id, campaignId: note.campaign.id };
+  const signedCopy =
+    note.status === "draft" ? null : await signedCopyOf(signedCopyDeps(getDb()), actor, note.id);
   const invoiceOthers = canInvoice
     ? (await invoiceCandidates(notesDeps(), actor, note.id)).filter((other) => other.id !== note.id)
     : [];
@@ -630,6 +639,25 @@ export async function NoteDetail({ params }: { params: Promise<{ id: string }> }
           </Item>
         </dl>
       </section>
+
+      {(signedCopy || canPhoto) && (
+        <DocumentPhoto
+          id="note-signed-copy"
+          title="Copia firmada"
+          photo={signedCopy}
+          src={signedCopy ? signedCopyPath(note.id, signedCopy.id) : ""}
+          empty="Sube la foto de la boleta en papel, ya firmada."
+          actions={
+            canPhoto && (
+              <PhotoButtons
+                hasPhoto={signedCopy !== null}
+                upload={attachSignedCopyAction.bind(null, note.id)}
+                remove={removeSignedCopyAction.bind(null, note.id)}
+              />
+            )
+          }
+        />
+      )}
 
       {followUps.length > 0 && (
         <section aria-labelledby="note-follow-ups" className="rounded-xl border bg-card shadow-xs">
