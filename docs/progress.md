@@ -3,6 +3,51 @@
 What has been done, newest first. Each working session adds an entry, so the next one can pick
 up without re-reading the whole history.
 
+## 2026-12-05 (branch `feature/legal-collection`, from `feature/week-5`)
+
+- **Scope change 1, legal collection (D69),** asked by administration on 4 December and quoted at
+  Bs 2,000:
+  - New `legal-collection` module (migration 0042): cases and their campaigns, past interest,
+    payment agreements and installments. Permission `legal.manage` ("Cobranza legal", administration
+    and management); menu Cobranzas → Cobranza legal and a button in Cobros.
+  - Agreement windows read by the existing calculations: payment split (`splitDebt` with
+    `capitalFirstOn`), late interest proposals (covered months skipped), oldest-debt allocation
+    (`allocateInOrder`), discounts, statements and the technicians' portfolios (`capitalFirst`).
+    Legal fees allowed on a closed campaign of an open case.
+  - Screens: list by status, open a case (customer → campaigns owed), the case page (what it owes,
+    past interest month by month with another figure and its reason, the agreement with an
+    installment builder, cancel, close, memorial photo), the plan of payments PDF.
+  - The case on the statement (screen and PDF), installments overdue or due this week on Inicio and
+    in the daily email, report 16.
+  - Tests: unit tests for the agreement window, capital-first splits, technician shares, ordered
+    allocation, the case's domain (status, terms, installments, past interest, adjustments, monthly
+    installments), and an integration test of the whole flow. The full check passed with the
+    database (508 tests).
+  - Not checked in the browser yet.
+  - **Interest of the agreement** (administration's second audio, 5 December): the agreement now
+    charges the rate ahead from its month to the month of its last capital installment, on the
+    capital the schedule has pending when each month begins (`agreementInterestMonths`); another
+    figure needs a reason and is spread over the months in proportion. Each month is stored
+    (`agreement_interest_months`), with the month it runs through on the agreement, so late interest
+    runs again after it, and a cancellation gives back the months that hadn't passed with an
+    interest discount. The form shows the interest to date, the interest of the agreement month by
+    month and the total; the case page, the plan of payments, the statement and report 16 show both.
+  - Fixed on the way: the agreement took the interest owed the day before it, so past interest
+    charged the same day was left out of it. It now takes everything charged up to today, without
+    the payments from its day on.
+- **Week 5 merged into `main`** (7bb96b9) and pushed with `feature/week-5`; CI passed and published
+  the image. Deploying it to the server is still the developer's step.
+- **Also this session:** the scope document "Cambios en el alcance 1 – Cobranza legal (Agrosoil)"
+  (outside the repo, in `propuesta/`), without the company's name or a signature section, and on
+  `feature/week-5` the fix naming the travel area in Permisos (5f6f759).
+- **Administration manual** (outside the repo, in `manual/`): a PDF with screenshots from a copy of
+  `main` with fictional data. Chapter 7 (Cobros) was approved as the sample; the other chapters are
+  being written. Found on the way: the confirmation for charging late interest says "con fecha de
+  hoy", but each charge is dated on the last day of its month (D38). Only the text is wrong.
+- **Next:** a browser pass of the whole legal-collection flow; fix the late-interest confirmation
+  text on its own branch; finish the manual. The scope document still describes the earlier interest
+  rule and Bs 2,000; it changes once the developer confirms both.
+
 ## 2026-12-03 (branch `feature/week-5`)
 
 - **Step 5, files and photos (D67):**

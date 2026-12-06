@@ -1,3 +1,4 @@
+import type { AgreementWindow } from "@/modules/collections/domain/interest";
 import type { ChargeConcept } from "@/modules/collections/domain/payment";
 import type { Season } from "@/modules/campaigns/domain/campaign";
 import type { ContentUnit } from "@/modules/catalog/domain/product";
@@ -92,4 +93,6 @@ export interface StatementReader {
   charges(ids: readonly string[]): Promise<Map<string, { reason: string; concept: ChargeConcept }>>;
   /** Opening balances (D29) by id, with the note administration wrote. */
   openingBalances(ids: readonly string[]): Promise<Map<string, { note: string | null }>>;
+  /** The payment agreements of legal cases of these customers: payments under one cover capital first (D69). */
+  agreementWindows(customerIds: readonly string[]): Promise<AgreementWindow[]>;
 }

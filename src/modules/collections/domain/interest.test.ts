@@ -3,12 +3,14 @@ import type { LedgerKind } from "@/modules/receivables/domain/ledger";
 import { Money } from "@/shared/domain/money";
 import {
   addDays,
+  agreementOn,
   firstMonthFrom,
   interestAmount,
   interestProposals,
   interestReason,
   lastDayOf,
   monthName,
+  monthInAgreement,
   proposalKey,
   splitDebt,
   type InterestEntry,
@@ -213,5 +215,69 @@ describe("payments cover interest first (D45)", () => {
     expect(split.capital.toDecimalString()).toBe("130.00");
     expect(split.interest.toDecimalString()).toBe("30.00");
     expect(splitDebt(entries, "2027-01-15").capital.toDecimalString()).toBe("150.00");
+  });
+});
+
+describe("payment agreements of legal cases (D69)", () => {
+  const agreement = {
+    customerId: "roberto",
+    campaignId: "w26",
+    from: "2027-02-01",
+    until: null,
+    coversThrough: null,
+  };
+
+  it("covers capital first with the payments made under the agreement, interest first before it", () => {
+    const entries = [
+      entry("w26", "2026-10-01", "1000"),
+      entry("w26", "2027-01-31", "30", { isInterest: true }),
+      entry("w26", "2027-01-31", "-100", { id: "before" }),
+      entry("w26", "2027-02-10", "40", { isInterest: true }),
+      entry("w26", "2027-02-15", "-500", { id: "under" }),
+    ];
+    const split = splitDebt(entries, undefined, agreementOn([agreement], "roberto", "w26"));
+    expect(split.payments.get("before")?.toInterest.toDecimalString()).toBe("30.00");
+    expect(split.payments.get("under")?.toCapital.toDecimalString()).toBe("500.00");
+    expect(split.capital.toDecimalString()).toBe("430.00");
+    expect(split.interest.toDecimalString()).toBe("40.00");
+  });
+
+  it("sends what is over the capital to interest, and what is over both to money in favor", () => {
+    const entries = [
+      entry("w26", "2026-10-01", "100"),
+      entry("w26", "2027-01-31", "20", { isInterest: true }),
+      entry("w26", "2027-03-01", "-150", { id: "big" }),
+    ];
+    const split = splitDebt(entries, undefined, agreementOn([agreement], "roberto", "w26"));
+    expect(split.payments.get("big")?.toInterest.toDecimalString()).toBe("20.00");
+    expect(split.capital.toDecimalString()).toBe("-30.00");
+  });
+
+  it("proposes no interest for the months an agreement covers, and again from the month after it is cancelled", () => {
+    const entries = [entry("w26", "2026-10-01", "1000")];
+    const covered = { ...agreement, from: "2027-02-10", until: "2027-04-20" };
+    expect(propose(entries, "2027-07-01", { agreements: [covered] }).map(([, month]) => month)).toEqual([
+      "2027-01",
+      "2027-05",
+      "2027-06",
+    ]);
+  });
+
+  it("covers the months charged ahead, up to the month of the last capital installment", () => {
+    const entries = [entry("w26", "2026-10-01", "1000")];
+    const ahead = { ...agreement, from: "2027-02-10", coversThrough: "2027-04" };
+    expect(propose(entries, "2027-07-01", { agreements: [ahead] }).map(([, month]) => month)).toEqual([
+      "2027-01",
+      "2027-05",
+      "2027-06",
+    ]);
+  });
+
+  it("knows the window of each customer and campaign apart", () => {
+    const inForce = agreementOn([agreement], "roberto", "w26");
+    expect([inForce("2027-01-31"), inForce("2027-02-01")]).toEqual([false, true]);
+    expect(agreementOn([agreement], "roberto", "s26")("2027-03-01")).toBe(false);
+    const month = monthInAgreement([{ ...agreement, until: "2027-03-01" }], "roberto", "w26");
+    expect(["2027-01", "2027-02", "2027-03"].map(month)).toEqual([false, true, false]);
   });
 });

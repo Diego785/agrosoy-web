@@ -63,6 +63,16 @@ export type DigestTransfer = {
 
 export type DigestCustomer = { id: string; name: string; overdue: string };
 
+/** An installment of a legal payment agreement (D69): what is still owed of it. */
+export type DigestInstallment = {
+  caseId: string;
+  customer: Named;
+  dueOn: string;
+  kind: "capital" | "interest";
+  pendingUsd: string;
+  overdue: boolean;
+};
+
 /** What waits for one person today. */
 export type Digest = {
   /** Lots with stock in the warehouses they keep, expired or expiring within 30 days. */
@@ -75,6 +85,8 @@ export type Digest = {
   lateTransfers: DigestTransfer[];
   /** For whoever collects: customers past their campaign's due date or extension (D37). */
   overdueCustomers: DigestCustomer[];
+  /** For whoever manages legal collection: installments overdue or due within 7 days (D69). */
+  legalInstallments: DigestInstallment[];
 };
 
 export function isEmptyDigest(digest: Digest): boolean {

@@ -1,4 +1,11 @@
-import { BadgePercentIcon, HourglassIcon, LandmarkIcon, PercentIcon, PlusIcon } from "lucide-react";
+import {
+  BadgePercentIcon,
+  GavelIcon,
+  HourglassIcon,
+  LandmarkIcon,
+  PercentIcon,
+  PlusIcon,
+} from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -15,6 +22,7 @@ import {
   OPENING_BALANCES_PATH,
 } from "@/modules/collections/presentation/collection-routes";
 import { RequirePermission } from "@/modules/identity/presentation/require-permission";
+import { LEGAL_CASES_PATH } from "@/modules/legal-collection/presentation/legal-routes";
 import { PageHeader } from "@/shared/presentation/app-shell";
 import { buttonVariants } from "@/shared/presentation/ui/button";
 
@@ -46,6 +54,12 @@ export default function PaymentsPage({ searchParams }: PageProps<"/payments">) {
                   <BadgePercentIcon aria-hidden />
                   Descuentos
                 </Link>
+                <RequirePermission permission="legal.manage" fallback={null}>
+                  <Link href={LEGAL_CASES_PATH} className={buttonVariants({ variant: "outline" })}>
+                    <GavelIcon aria-hidden />
+                    Cobranza legal
+                  </Link>
+                </RequirePermission>
                 <Link href={NEW_PAYMENT_PATH} className={buttonVariants()}>
                   <PlusIcon aria-hidden />
                   Registrar pago

@@ -5,7 +5,12 @@ import { validateInput } from "@/shared/application/validate-input";
 import { DomainError } from "@/shared/domain/domain-error";
 import { Money } from "@/shared/domain/money";
 import { effectiveDueOn } from "@/modules/campaigns/domain/campaign";
-import { splitDebt, standingEntries, type DebtSplit } from "@/modules/collections/domain/interest";
+import {
+  agreementOn,
+  splitDebt,
+  standingEntries,
+  type DebtSplit,
+} from "@/modules/collections/domain/interest";
 import { customerIdentification } from "@/modules/customers/domain/customer";
 import { isInterestConcept } from "@/modules/collections/domain/payment";
 import { aging, withoutReversedPairs } from "../domain/aging";
@@ -123,11 +128,12 @@ export async function customerStatement(
   assertCan(actor, "statements.view");
   const id = validateInput(z.uuid(), customerId);
   const { campaignId } = validateInput(customerStatementFilterSchema, input);
-  const [[customer], entries, campaigns, extensions] = await Promise.all([
+  const [[customer], entries, campaigns, extensions, windows] = await Promise.all([
     deps.statements.customers([id]),
     deps.statements.entries({ customerId: id, campaignId }),
     deps.statements.campaigns(),
     deps.statements.extensions([id]),
+    deps.statements.agreementWindows([id]),
   ]);
   if (!customer) throw new DomainError("NOT_FOUND", { entity: "customer", id });
 
@@ -141,7 +147,8 @@ export async function customerStatement(
     deps.statements.openingBalances(idsOf("opening_balance")),
   ]);
 
-  // Payments cover interest before capital (D45): each campaign's split, from its standing entries.
+  // Payments cover interest before capital (D45), or capital first under a payment agreement (D69):
+  // each campaign's split, from its standing entries.
   const splits = new Map<string, DebtSplit>();
   const standing = standingEntries(
     entries.map((entry) => ({
@@ -151,7 +158,7 @@ export async function customerStatement(
     })),
   );
   for (const [campaignOfEntries, own] of Map.groupBy(standing, (entry) => entry.campaignId)) {
-    splits.set(campaignOfEntries, splitDebt(own));
+    splits.set(campaignOfEntries, splitDebt(own, undefined, agreementOn(windows, id, campaignOfEntries)));
   }
   const interestPartOf = (entry: LedgerRow) => {
     const part = splits.get(entry.campaignId)?.payments.get(entry.id)?.toInterest;
@@ -342,6 +349,7 @@ export async function ledgerByTechnician(
     paymentIds: idsOf("payment"),
     chargeIds: idsOf("charge"),
   });
+  const windows = await reader.agreementWindows([...new Set(standing.map((entry) => entry.customerId))]);
   const currentTechnician = new Map(customers.map((customer) => [customer.id, customer.technicianId]));
   return shareByTechnician(
     standing.map((entry) => {
@@ -356,6 +364,8 @@ export async function ledgerByTechnician(
           entry.source.type === "payment"
             ? (details.paidNotes.get(`${entry.source.id}|${entry.campaignId}`) ?? null)
             : null,
+        capitalFirst:
+          entry.kind === "payment" && agreementOn(windows, entry.customerId, entry.campaignId)(entry.date),
       };
     }),
     (customerId) => currentTechnician.get(customerId) ?? null,

@@ -2,7 +2,7 @@ import type { Season } from "@/modules/campaigns/domain/campaign";
 import type { ExchangeRate } from "@/shared/domain/exchange-rate";
 import type { Money } from "@/shared/domain/money";
 import type { Allocation, CampaignBalance } from "../domain/allocation";
-import type { InterestEntry } from "../domain/interest";
+import type { AgreementWindow, InterestEntry } from "../domain/interest";
 import type {
   ChargeConcept,
   ChargeDirection,
@@ -114,6 +114,8 @@ export interface LateInterestRepository {
   extensions(): Promise<{ customerId: string; campaignId: string; dueOn: string }[]>;
   /** The interest already charged or waived, by `proposalKey`. */
   decidedKeys(): Promise<Set<string>>;
+  /** Payment agreements of legal cases: no interest runs while one stands (D69). */
+  agreements(): Promise<AgreementWindow[]>;
   customers(ids: readonly string[]): Promise<CustomerRef[]>;
   /** DUPLICATE when one of them was decided meanwhile. */
   record(decisions: readonly InterestDecision[], actorId: string): Promise<void>;
@@ -203,4 +205,8 @@ export interface CollectionLookups {
   balances(customerId: string): Promise<CampaignBalance[]>;
   /** The customer's ledger in the order it happened, in one campaign if given, interest flagged (D45, D49). */
   debtEntries(customerId: string, campaignId?: string): Promise<InterestEntry[]>;
+  /** The customer's payment agreements of legal cases (D69). */
+  agreementWindows(customerId: string): Promise<AgreementWindow[]>;
+  /** Whether the campaign is in an open legal case of the customer: it takes legal fees once closed (D69). */
+  inOpenLegalCase(customerId: string, campaignId: string): Promise<boolean>;
 }

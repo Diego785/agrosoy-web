@@ -12,9 +12,9 @@ import { DomainError } from "@/shared/domain/domain-error";
 import { ExchangeRate } from "@/shared/domain/exchange-rate";
 import { Money } from "@/shared/domain/money";
 import { normalizeForComparison, optionalText } from "@/shared/domain/text";
-import { allocate, type AllocationTarget, type CampaignBalance } from "../domain/allocation";
+import { allocate, allocateInOrder, type AllocationTarget, type CampaignBalance } from "../domain/allocation";
 import { discountable, discountConcept, percentOf, percentReason } from "../domain/discount";
-import { splitDebt, standingEntries, type InterestEntry } from "../domain/interest";
+import { agreementOn, splitDebt, standingEntries, type InterestEntry } from "../domain/interest";
 import {
   CHARGE_CONCEPTS,
   DISCOUNT_CONCEPTS,
@@ -109,7 +109,13 @@ export async function recordPayment(
     settlesNoteId: null,
   });
   const balances = target.kind === "oldest_debt" ? await deps.lookups.balances(data.customerId) : [];
-  const allocations = allocate(payment.usdAmount, target, balances, dateCampaign.id);
+  const underAgreement =
+    target.kind === "oldest_debt"
+      ? await agreementOrder(deps.lookups, data.customerId, data.paymentDate, balances)
+      : null;
+  const allocations = underAgreement
+    ? allocateInOrder(payment.usdAmount, underAgreement, dateCampaign.id)
+    : allocate(payment.usdAmount, target, balances, dateCampaign.id);
   const printedNumber = data.paperReceiptNumber ? Number(data.paperReceiptNumber) : undefined;
   const saved = await savePayment(deps, payment, allocations, actor.id, printedNumber);
   await deps.audit.record({
@@ -125,6 +131,42 @@ export async function recordPayment(
     },
   });
   return saved;
+}
+
+/**
+ * The order an "oldest debt" payment fills a customer's debt in when a payment agreement stands on
+ * its day (D69): the capital of the agreement's campaigns, oldest first, then their interest, then
+ * the other campaigns as D20 says. Null without an agreement in force.
+ */
+async function agreementOrder(
+  lookups: CollectionLookups,
+  customerId: string,
+  paymentDate: string,
+  balances: readonly CampaignBalance[],
+): Promise<{ campaignId: string; balance: Money }[] | null> {
+  const windows = await lookups.agreementWindows(customerId);
+  const inForce = new Set(
+    windows
+      .filter((window) => paymentDate >= window.from && (window.until === null || paymentDate < window.until))
+      .map((window) => window.campaignId),
+  );
+  if (inForce.size === 0) return null;
+  const oldestFirst = balances.toSorted((a, b) => a.startsOn.localeCompare(b.startsOn));
+  const agreed = oldestFirst.filter((campaign) => inForce.has(campaign.campaignId));
+  const entries = standingEntries(await lookups.debtEntries(customerId));
+  const splits = agreed.map((campaign) => ({
+    campaignId: campaign.campaignId,
+    ...splitDebt(
+      entries.filter((entry) => entry.campaignId === campaign.campaignId),
+      undefined,
+      agreementOn(windows, customerId, campaign.campaignId),
+    ),
+  }));
+  return [
+    ...splits.map((split) => ({ campaignId: split.campaignId, balance: split.capital })),
+    ...splits.map((split) => ({ campaignId: split.campaignId, balance: split.interest })),
+    ...oldestFirst.filter((campaign) => !inForce.has(campaign.campaignId)),
+  ];
 }
 
 /** The number the next receipt the system issues will get. */
@@ -235,7 +277,13 @@ export async function recordCharge(
   }
   const status = await deps.lookups.campaignStatus(data.campaignId);
   if (!status) fieldErrors.campaignId = ["Elige una campaña."];
-  else if (status === "closed") fieldErrors.campaignId = ["Esa campaña ya está cerrada."];
+  else if (
+    status === "closed" &&
+    !(data.concept === "legal_fees" && (await deps.lookups.inOpenLegalCase(data.customerId, data.campaignId)))
+  ) {
+    // Legal fees still reach a closed campaign in an open legal case (D69).
+    fieldErrors.campaignId = ["Esa campaña ya está cerrada."];
+  }
   if (Object.keys(fieldErrors).length > 0) throw new DomainError("VALIDATION_FAILED", { fieldErrors });
 
   const charge = chargeRecord({
@@ -334,7 +382,15 @@ export async function recordDiscount(
   if (Object.keys(fieldErrors).length > 0) throw new DomainError("VALIDATION_FAILED", { fieldErrors });
 
   const entries = await deps.lookups.debtEntries(data.customerId, data.campaignId);
-  const owed = discountable(splitDebt(standingEntries(entries), data.discountDate), data.on);
+  const windows = await deps.lookups.agreementWindows(data.customerId);
+  const owed = discountable(
+    splitDebt(
+      standingEntries(entries),
+      data.discountDate,
+      agreementOn(windows, data.customerId, data.campaignId),
+    ),
+    data.on,
+  );
   const what = data.on === "interest" ? "interés" : "capital";
   if (!owed.isPositive()) {
     throw new DomainError("VALIDATION_FAILED", {

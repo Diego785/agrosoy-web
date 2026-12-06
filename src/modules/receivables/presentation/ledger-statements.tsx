@@ -1,12 +1,14 @@
 import { WalletIcon } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { campaignLabel } from "@/modules/campaigns/presentation/campaign-labels";
 import { technicianOptions } from "@/modules/customers/application/customer-use-cases";
 import { customerDeps } from "@/modules/customers/presentation/customer-deps";
 import { identificationText } from "@/modules/customers/presentation/customer-labels";
 import { customerPath } from "@/modules/customers/presentation/customer-routes";
 import { requireActor } from "@/modules/identity/presentation/current-user";
+import { LegalCaseNotice } from "@/modules/legal-collection/presentation/statement-legal";
 import { can } from "@/shared/application/permissions";
 import { isDomainError } from "@/shared/domain/domain-error";
 import { getDb } from "@/shared/infrastructure/db/client";
@@ -157,6 +159,9 @@ export async function LedgerCustomerStatement({
           />
         </div>
       </header>
+      <Suspense fallback={null}>
+        <LegalCaseNotice actor={actor} customerId={statement.customerId} />
+      </Suspense>
       <CustomerStatement
         statement={statement}
         extendFor={can(actor, "payments.manage") ? { customerId: statement.customerId } : undefined}

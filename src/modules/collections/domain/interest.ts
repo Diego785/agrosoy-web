@@ -78,8 +78,76 @@ export function standingEntries<T extends { id: string; reversesEntryId: string 
   return entries.filter((entry) => entry.reversesEntryId === null && !reversed.has(entry.id));
 }
 
+/**
+ * The days a payment agreement of a legal case is in force for one customer's campaign (D69): from
+ * the day it was agreed until the day it was cancelled, or for good while it stands. In those days
+ * payments cover capital before interest, and no monthly interest runs.
+ */
+export type AgreementWindow = {
+  customerId: string;
+  campaignId: string;
+  /** The day it was agreed: payments cover capital first from then. */
+  from: string;
+  /** The day it was cancelled, if it was. */
+  until: string | null;
+  /** The last month whose interest the agreement charged ahead ("2027-05"). */
+  coversThrough: string | null;
+};
+
+function windowsOf(windows: readonly AgreementWindow[], customerId: string, campaignId: string) {
+  return windows.filter((window) => window.customerId === customerId && window.campaignId === campaignId);
+}
+
+/** Whether a payment of this day falls inside one of the customer's agreements for the campaign. */
+export function agreementOn(
+  windows: readonly AgreementWindow[],
+  customerId: string,
+  campaignId: string,
+): (date: string) => boolean {
+  const own = windowsOf(windows, customerId, campaignId);
+  return (date) =>
+    own.some((window) => date >= window.from && (window.until === null || date < window.until));
+}
+
+/**
+ * Whether an agreement covers a month's interest, charged ahead with it: the month ends once the
+ * agreement is in force, is not after the month of its last capital installment, and starts before
+ * interest runs again, from the first whole month after a cancellation (D69).
+ */
+export function monthInAgreement(
+  windows: readonly AgreementWindow[],
+  customerId: string,
+  campaignId: string,
+): (month: string) => boolean {
+  const own = windowsOf(windows, customerId, campaignId);
+  return (month) =>
+    own.some(
+      (window) =>
+        lastDayOf(month) >= window.from &&
+        (window.coversThrough === null || month <= window.coversThrough) &&
+        (window.until === null || month < firstMonthFrom(window.until)),
+    );
+}
+
 /** What a payment covered: the interest owed at the time first, the rest capital (D45). */
 export type PaymentSplit = { toInterest: Money; toCapital: Money };
+
+const smaller = (a: Money, b: Money) => (a.compare(b) <= 0 ? a : b);
+const owedPart = (amount: Money) => (amount.isPositive() ? amount : Money.zero());
+
+/**
+ * A payment's split: interest owed first and the rest capital (D45), or under an agreement capital
+ * owed first, then interest, and anything over both is money in favor (D69).
+ */
+function splitPayment(paid: Money, capital: Money, interest: Money, capitalFirst: boolean): PaymentSplit {
+  if (!capitalFirst) {
+    const toInterest = smaller(paid, owedPart(interest));
+    return { toInterest, toCapital: paid.subtract(toInterest) };
+  }
+  const toOwedCapital = smaller(paid, owedPart(capital));
+  const toInterest = smaller(paid.subtract(toOwedCapital), owedPart(interest));
+  return { toInterest, toCapital: paid.subtract(toInterest) };
+}
 
 /** A customer's debt in one campaign, apart in capital and interest still owed. */
 export type DebtSplit = {
@@ -93,9 +161,14 @@ export type DebtSplit = {
  * The debt of one customer in one campaign, from its standing entries in the order they happened,
  * up to a day if given (D45). Each payment covers the interest owed at the time before capital;
  * returns, transfers and adjustments only move capital, and a discount moves what it is on (D49).
- * Capital below zero is money in favor.
+ * A payment made under a payment agreement covers capital first instead (D69). Capital below zero
+ * is money in favor.
  */
-export function splitDebt(entries: readonly InterestEntry[], upTo?: string): DebtSplit {
+export function splitDebt(
+  entries: readonly InterestEntry[],
+  upTo?: string,
+  capitalFirstOn: (date: string) => boolean = () => false,
+): DebtSplit {
   let capital = Money.zero();
   let interest = Money.zero();
   const payments = new Map<string, PaymentSplit>();
@@ -104,12 +177,10 @@ export function splitDebt(entries: readonly InterestEntry[], upTo?: string): Deb
     if (entry.isInterest) {
       interest = interest.add(entry.amount);
     } else if (entry.kind === "payment" && entry.amount.isNegative()) {
-      const paid = entry.amount.negate();
-      const toInterest = !interest.isPositive() ? Money.zero() : paid.compare(interest) < 0 ? paid : interest;
-      const toCapital = paid.subtract(toInterest);
-      interest = interest.subtract(toInterest);
-      capital = capital.subtract(toCapital);
-      payments.set(entry.id, { toInterest, toCapital });
+      const split = splitPayment(entry.amount.negate(), capital, interest, capitalFirstOn(entry.date));
+      interest = interest.subtract(split.toInterest);
+      capital = capital.subtract(split.toCapital);
+      payments.set(entry.id, split);
     } else {
       capital = capital.add(entry.amount);
     }
@@ -138,7 +209,8 @@ export const proposalKey = (proposal: Pick<InterestProposal, "customerId" | "cam
  * month that ends with capital owed earns the rate on that capital. A month is proposed once it has
  * ended, if it starts on or after the day interest starts and wasn't decided before. A month
  * proposed but not yet decided counts as charged for the next ones, so charging them together
- * gives what charging them one by one would.
+ * gives what charging them one by one would. Months a payment agreement covers earn nothing, and
+ * payments made under one cover capital first (D69).
  */
 export function interestProposals(input: {
   campaigns: readonly { id: string; dueOn: string }[];
@@ -150,6 +222,8 @@ export function interestProposals(input: {
   decided: ReadonlySet<string>;
   settings: InterestSettings;
   today: string;
+  /** The payment agreements of legal cases (D69). */
+  agreements?: readonly AgreementWindow[];
 }): InterestProposal[] {
   const { settings, today } = input;
   const { startsOn } = settings;
@@ -168,15 +242,18 @@ export function interestProposals(input: {
     const extension = input.extensionOf(customerId, campaignId);
     const due = extension && extension > campaignDue ? extension : campaignDue;
     const pending: InterestEntry[] = [];
+    const agreements = input.agreements ?? [];
+    const covered = monthInAgreement(agreements, customerId, campaignId);
+    const capitalFirst = agreementOn(agreements, customerId, campaignId);
 
     for (let month = firstMonthFrom(addDays(due, settings.graceDays + 1)); ; month = nextMonth(month)) {
       const interestDate = lastDayOf(month);
       if (interestDate >= today) break;
       if (`${month}-01` < startsOn) continue;
       const key = proposalKey({ customerId, campaignId, month });
-      if (input.decided.has(key)) continue;
+      if (input.decided.has(key) || covered(month)) continue;
       const ledger = [...entries, ...pending].toSorted((a, b) => a.date.localeCompare(b.date));
-      const base = splitDebt(ledger, interestDate).capital;
+      const base = splitDebt(ledger, interestDate, capitalFirst).capital;
       if (!base.isPositive()) continue;
       const amount = interestAmount(base, settings.ratePercent);
       if (!amount.isPositive()) continue;

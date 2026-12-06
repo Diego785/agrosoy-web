@@ -59,6 +59,10 @@ export const PERMISSION_LABELS: Record<Permission, { label: string; description:
     label: "Compras",
     description: "Proveedores y compras que ingresan producto a un almacén.",
   },
+  "legal.manage": {
+    label: "Cobranza legal",
+    description: "Casos del departamento legal: interés de los meses pasados, acuerdos de pago y sus cuotas.",
+  },
   "reports.view": {
     label: "Ver reportes",
     description: "Los reportes que su rol permite, con las cifras de sus propias ventas y cobros.",

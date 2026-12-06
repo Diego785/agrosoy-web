@@ -18,6 +18,8 @@ export type ShareEntry = {
   noteTechnicianId: string | null;
   /** A payment applied by administration to one note (D20). */
   paidNoteId: string | null;
+  /** A payment made under a payment agreement covers capital before interest (D69). */
+  capitalFirst?: boolean;
 };
 
 /** A piece of an entry that belongs to one technician; null is a customer without one. */
@@ -29,8 +31,9 @@ type Debt = { technicianId: string | null; noteId: string | null; isInterest: bo
  * Splits each customer's debt among the technicians who sold it (D46): a delivery and its returns
  * and transfers belong to the note's technician; charges and opening balances to the customer's
  * technician of today. A payment goes to the note administration chose, then to interest (D45),
- * then to the oldest debt; what is left over is the customer's money in favor, under today's
- * technician. Entries come in the order they happened, voids already left out.
+ * then to the oldest debt; under a payment agreement, to capital before interest (D69). What is left
+ * over is the customer's money in favor, under today's technician. Entries come in the order they
+ * happened, voids already left out.
  */
 export function shareByTechnician<T extends ShareEntry>(
   entries: readonly T[],
@@ -62,8 +65,8 @@ export function shareByTechnician<T extends ShareEntry>(
         entry.kind === "payment"
           ? [
               ...debts.filter((debt) => entry.paidNoteId !== null && debt.noteId === entry.paidNoteId),
-              ...debts.filter((debt) => debt.isInterest),
-              ...debts.filter((debt) => !debt.isInterest),
+              ...debts.filter((debt) => debt.isInterest !== Boolean(entry.capitalFirst)),
+              ...debts.filter((debt) => debt.isInterest === Boolean(entry.capitalFirst)),
             ]
           : [
               ...debts.filter((debt) => debt.isInterest === entry.isInterest && debt.technicianId === own),

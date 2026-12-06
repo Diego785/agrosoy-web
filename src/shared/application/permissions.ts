@@ -18,6 +18,7 @@ export const PERMISSIONS = [
   "notes.void",
   "notes.invoice",
   "payments.manage",
+  "legal.manage",
   "inventory.view",
   "inventory.manage",
   "inventory.withdraw",

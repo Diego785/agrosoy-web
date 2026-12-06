@@ -10,8 +10,9 @@ import type {
 } from "@/modules/inventory/application/inventory-ports";
 import { daysBetween, EXPIRY_ALERT_DAYS, isBelowMinimum } from "@/modules/inventory/domain/stock";
 import { isOverdue } from "@/modules/inventory/domain/transfer";
+import { installmentAlerts } from "@/modules/legal-collection/application/legal-use-cases";
 import { portfolioStatement } from "@/modules/receivables/application/statement-use-cases";
-import type { Digest, DigestCustomer, DigestTransfer } from "../domain/daily-email";
+import type { Digest, DigestCustomer, DigestInstallment, DigestTransfer } from "../domain/daily-email";
 import type { NotificationDeps } from "./notification-ports";
 
 /** What every person's email is drawn from, read once per run. */
@@ -22,10 +23,12 @@ export type DigestSources = {
   inTransit: TransferListItem[];
   /** Read with the first person allowed to see the whole portfolio, and kept for the rest. */
   overdueCustomers: (actor: Actor) => Promise<DigestCustomer[]>;
+  /** Read with the first person who manages legal collection, and kept for the rest. */
+  legalInstallments: (actor: Actor) => Promise<DigestInstallment[]>;
 };
 
 export async function loadDigestSources(
-  deps: Pick<NotificationDeps, "inventory" | "statements">,
+  deps: Pick<NotificationDeps, "inventory" | "statements" | "legal">,
 ): Promise<DigestSources> {
   const [warehouses, stock, minimums, inTransit] = await Promise.all([
     deps.inventory.warehouses.list(),
@@ -34,6 +37,7 @@ export async function loadDigestSources(
     deps.inventory.transfers.list({ status: "in_transit" }),
   ]);
   let overdue: Promise<DigestCustomer[]> | undefined;
+  let installments: Promise<DigestInstallment[]> | undefined;
   return {
     warehouses,
     stock,
@@ -49,6 +53,7 @@ export async function loadDigestSources(
             // The largest first: the email lists only the first ones.
             .toSorted((a, b) => Money.parse(b.overdue).compare(Money.parse(a.overdue))),
       )),
+    legalInstallments: (actor) => (installments ??= installmentAlerts(deps.legal, actor)),
   };
 }
 
@@ -57,7 +62,8 @@ export async function loadDigestSources(
  * expiring within 30 days, presentations below their minimum and transfers on their way there.
  * Administration (`inventory.manage`) gets the same for warehouses nobody keeps, and transfers in
  * transit more than 3 days anywhere; whoever collects (`payments.manage`), the customers with
- * overdue debt (D37).
+ * overdue debt (D37); whoever manages legal collection, the agreements' installments overdue or due
+ * within 7 days (D69).
  */
 export async function digestFor(sources: DigestSources, actor: Actor, today: string): Promise<Digest> {
   const sees = can(actor, "inventory.view");
@@ -119,5 +125,6 @@ export async function digestFor(sources: DigestSources, actor: Actor, today: str
       can(actor, "payments.manage") && can(actor, "statements.view")
         ? await sources.overdueCustomers(actor)
         : [],
+    legalInstallments: can(actor, "legal.manage") ? await sources.legalInstallments(actor) : [],
   };
 }

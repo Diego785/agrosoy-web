@@ -3,6 +3,7 @@ import { drizzleStockMinimumRepository } from "@/modules/inventory/infrastructur
 import { drizzleStockReader } from "@/modules/inventory/infrastructure/drizzle-stock-reader";
 import { drizzleTransferRepository } from "@/modules/inventory/infrastructure/drizzle-transfer-repository";
 import { drizzleWarehouseRepository } from "@/modules/inventory/infrastructure/drizzle-warehouse-repository";
+import { legalDeps } from "@/modules/legal-collection/presentation/legal-deps";
 import { statementDeps } from "@/modules/receivables/presentation/statement-deps";
 import { getEnv } from "@/shared/config/env";
 import { getDb } from "@/shared/infrastructure/db/client";
@@ -28,6 +29,7 @@ export function notificationDeps(): NotificationDeps {
       transfers: drizzleTransferRepository(db),
     },
     statements: statementDeps(),
+    legal: legalDeps(db),
     today: () => todayInBolivia(),
   };
 }

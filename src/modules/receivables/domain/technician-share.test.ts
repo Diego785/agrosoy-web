@@ -112,3 +112,22 @@ describe("debt per technician follows the notes (D46)", () => {
     expect(byTechnician(entries, null)).toEqual({ favio: { paid: "400.00", balance: "600.00" } });
   });
 });
+
+describe("payments under a payment agreement (D69)", () => {
+  it("cover the notes before the interest, so the seller's debt goes down first", () => {
+    const interest = entry("charge", "100", { isInterest: true, date: "2026-07-01" });
+    const before = byTechnician([
+      sale("n1", "ana", "500"),
+      interest,
+      entry("payment", "-150", { date: "2026-08-01" }),
+    ]);
+    const under = byTechnician([
+      sale("n1", "ana", "500"),
+      interest,
+      entry("payment", "-150", { date: "2026-08-01", capitalFirst: true }),
+    ]);
+    expect(before.ana?.balance).toBe("450.00");
+    expect(under.ana?.balance).toBe("350.00");
+    expect(under.saul?.balance).toBe("100.00");
+  });
+});

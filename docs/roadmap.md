@@ -212,6 +212,18 @@ administration; each technician's monthly limit if it isn't Bs 4,800; its vehicl
 charge of each. Its current travel-allowance spreadsheet is migrated in week 6 with the rest
 (M12).
 
+## Scope change 1: legal collection (weeks 7–8, 14–24 December 2026)
+
+Requested by administration on 4 December 2026 for customers the legal department collects from;
+quoted at Bs 2,000 (half on approval, half on delivery). Built on `feature/legal-collection`, from
+`feature/week-5`, and merged once Agrosoil approves it. D69 records the rules.
+
+- **Week 7:** the case and its campaigns; the past months' interest charged at once; the payment
+  agreement with its installments; payments covering capital first while it stands, with no interest.
+- **Week 8:** the case on the statement and in its PDF; the plan of payments PDF; overdue and coming
+  installments on Inicio and in the daily email; report 16; the `legal.manage` permission and the
+  change log.
+
 ## Hotfix of 26 November 2026: correcting what a sheet brought in
 
 Asked by administration on 26 November, in two audios and a screenshot of note "N.º 12333 (de

@@ -9,6 +9,8 @@ import { loadCompanyProfile } from "@/shared/presentation/company-profile";
 import { fileSlug, formatDate, formatMoney, formatPrice, formatQuantity } from "@/shared/presentation/format";
 import { PdfFields, PdfPage, PdfTable, pdfResponse, pdfStyles } from "@/shared/presentation/pdf";
 import { requireActor } from "@/modules/identity/presentation/current-user";
+import { legalCaseForStatement } from "@/modules/legal-collection/presentation/statement-legal";
+import { LegalCasePdfSection } from "@/modules/legal-collection/presentation/statement-legal-pdf";
 import { todayInBolivia } from "@/shared/presentation/business-date";
 import { notFoundAsNull } from "@/shared/presentation/not-found";
 import { customerStatement } from "../application/statement-use-cases";
@@ -30,8 +32,11 @@ export function StatementPdf({
   scope,
   asOf,
   company,
+  legal,
 }: {
   statement: CustomerStatementView;
+  /** The customer's legal case, when they have one (D69). */
+  legal?: Parameters<typeof LegalCasePdfSection>[0]["legal"] | null;
   /** "Todas las campañas" or "Campaña Verano 2026". */
   scope: string;
   asOf: string;
@@ -61,6 +66,8 @@ export function StatementPdf({
             : []),
         ]}
       />
+
+      {legal && <LegalCasePdfSection legal={legal} />}
 
       {statement.aging && totals.status === "owing" && (
         <PdfFields
@@ -167,8 +174,15 @@ export async function statementPdfResponse(customerId: string, campaignId: strin
   const campaign = statement.campaigns.find((option) => option.id === campaignId);
   const scope = campaign ? `Campaña ${campaignLabel(campaign)}` : "Todas las campañas";
   const today = todayInBolivia();
+  const legal = await legalCaseForStatement(actor, statement.customerId);
   return pdfResponse(
-    <StatementPdf statement={statement} scope={scope} asOf={today} company={await loadCompanyProfile()} />,
+    <StatementPdf
+      statement={statement}
+      scope={scope}
+      asOf={today}
+      company={await loadCompanyProfile()}
+      legal={legal}
+    />,
     `estado-de-cuenta-${fileSlug(statement.customerName)}-${today}.pdf`,
   );
 }

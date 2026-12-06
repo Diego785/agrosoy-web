@@ -5,6 +5,7 @@ import {
   CalendarClockIcon,
   ClipboardCheckIcon,
   ClipboardListIcon,
+  GavelIcon,
   HourglassIcon,
   PackageIcon,
   PackageMinusIcon,
@@ -45,6 +46,12 @@ import {
   withdrawalPath,
 } from "@/modules/inventory/presentation/inventory-routes";
 import { TRANSFER_ALERT_DAYS } from "@/modules/inventory/domain/transfer";
+import {
+  installmentAlerts,
+  type InstallmentAlert,
+} from "@/modules/legal-collection/application/legal-use-cases";
+import { legalDeps } from "@/modules/legal-collection/presentation/legal-deps";
+import { LEGAL_CASES_PATH } from "@/modules/legal-collection/presentation/legal-routes";
 import { portfolioStatement } from "@/modules/receivables/application/statement-use-cases";
 import { statementDeps } from "@/modules/receivables/presentation/statement-deps";
 import { STATEMENTS_PATH } from "@/modules/receivables/presentation/statement-routes";
@@ -333,27 +340,70 @@ function inventoryPending(tasks: InventoryTasks): Pending[] {
   return pending;
 }
 
+/** The legal department's installments: those overdue first, then those due within 7 days (D69). */
+function installmentPending(alerts: InstallmentAlert[]): Pending[] {
+  const overdue = alerts.filter((alert) => alert.overdue);
+  const soon = alerts.filter((alert) => !alert.overdue);
+  const total = (list: InstallmentAlert[]) =>
+    formatUsd(Money.sum(list.map((alert) => Money.parse(alert.pendingUsd))).toDecimalString());
+  const href = `${LEGAL_CASES_PATH}?status=agreement`;
+  return [
+    ...(overdue.length > 0
+      ? [
+          {
+            text: counted(
+              overdue.length,
+              "cuota de acuerdo legal vencida",
+              "cuotas de acuerdos legales vencidas",
+            ),
+            note: total(overdue),
+            href,
+            icon: GavelIcon,
+            urgent: true,
+          },
+        ]
+      : []),
+    ...(soon.length > 0
+      ? [
+          {
+            text: counted(
+              soon.length,
+              "cuota de acuerdo legal vence esta semana",
+              "cuotas de acuerdos legales vencen esta semana",
+            ),
+            note: total(soon),
+            href,
+            icon: GavelIcon,
+          },
+        ]
+      : []),
+  ];
+}
+
 /** The counts the home page shows, each only to who may see that list. */
 async function homeFigures(
   actor: Actor,
 ): Promise<{ campaign?: string; items: Figure[]; pending: Pending[] }> {
   const db = getDb();
-  const [portfolio, drafts, customers, products, campaigns, interest, inventory] = await Promise.all([
-    // A technician sees their own portfolio; everyone else, the whole company's.
-    can(actor, "statements.view") ? portfolioStatement(statementDeps(), actor, {}) : undefined,
-    can(actor, "notes.view")
-      ? listNotes({ notes: drizzleNoteRepository(db) }, actor, { status: "draft" })
-      : undefined,
-    can(actor, "customers.view") ? searchCustomers(customerDeps(db), actor, {}) : undefined,
-    can(actor, "catalog.view") ? productsPage(catalogDeps(db), actor, {}) : undefined,
-    can(actor, "catalog.view")
-      ? listCampaigns({ campaigns: drizzleCampaignRepository(db) }, actor)
-      : undefined,
-    // Interest waiting for administration once a due date passes (D38).
-    can(actor, "payments.manage") ? pendingInterest(lateInterestDeps(db), actor) : undefined,
-    // Transfers, withdrawals and counts waiting for this keeper or administration; lots and minimums.
-    inventoryTasks(inventoryTaskDeps(db), actor),
-  ]);
+  const [portfolio, drafts, customers, products, campaigns, interest, inventory, installments] =
+    await Promise.all([
+      // A technician sees their own portfolio; everyone else, the whole company's.
+      can(actor, "statements.view") ? portfolioStatement(statementDeps(), actor, {}) : undefined,
+      can(actor, "notes.view")
+        ? listNotes({ notes: drizzleNoteRepository(db) }, actor, { status: "draft" })
+        : undefined,
+      can(actor, "customers.view") ? searchCustomers(customerDeps(db), actor, {}) : undefined,
+      can(actor, "catalog.view") ? productsPage(catalogDeps(db), actor, {}) : undefined,
+      can(actor, "catalog.view")
+        ? listCampaigns({ campaigns: drizzleCampaignRepository(db) }, actor)
+        : undefined,
+      // Interest waiting for administration once a due date passes (D38).
+      can(actor, "payments.manage") ? pendingInterest(lateInterestDeps(db), actor) : undefined,
+      // Transfers, withdrawals and counts waiting for this keeper or administration; lots and minimums.
+      inventoryTasks(inventoryTaskDeps(db), actor),
+      // Installments of the legal department's payment agreements, overdue or due this week (D69).
+      can(actor, "legal.manage") ? installmentAlerts(legalDeps(db), actor) : undefined,
+    ]);
   const current = campaigns && (campaignOn(campaigns, todayInBolivia()) ?? campaigns[0]);
   const items: Figure[] = [];
   const pending: Pending[] = [];
@@ -448,6 +498,7 @@ async function homeFigures(
           ]
         : []),
       ...pending,
+      ...(installments ? installmentPending(installments) : []),
       ...(inventory ? inventoryPending(inventory) : []),
     ],
   };

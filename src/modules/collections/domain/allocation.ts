@@ -27,22 +27,37 @@ export function allocate(
   if (target.kind === "note")
     return [{ campaignId: target.campaignId, noteId: target.noteId, amount: usdAmount }];
 
-  const allocations: Allocation[] = [];
-  let remaining = usdAmount;
   const owing = balances
     .filter((campaign) => campaign.balance.isPositive())
     .toSorted((a, b) => a.startsOn.localeCompare(b.startsOn));
+  return allocateInOrder(usdAmount, owing, fallbackCampaignId);
+}
+
+/**
+ * Fills the debts in the order given, one campaign's piece after another; a campaign that comes up
+ * twice (its capital, later its interest) gets a single credit. Whatever is left stays in favor in
+ * `fallbackCampaignId`. A customer with a payment agreement pays its capital before its interest (D69).
+ */
+export function allocateInOrder(
+  usdAmount: Money,
+  owing: readonly { campaignId: string; balance: Money }[],
+  fallbackCampaignId: string,
+): Allocation[] {
+  const allocations: Allocation[] = [];
+  const credit = (campaignId: string, amount: Money) => {
+    const existing = allocations.find((allocation) => allocation.campaignId === campaignId);
+    if (existing) existing.amount = existing.amount.add(amount);
+    else allocations.push({ campaignId, noteId: null, amount });
+  };
+  let remaining = usdAmount;
   for (const campaign of owing) {
     if (!remaining.isPositive()) break;
+    if (!campaign.balance.isPositive()) continue;
     const amount = remaining.compare(campaign.balance) <= 0 ? remaining : campaign.balance;
-    allocations.push({ campaignId: campaign.campaignId, noteId: null, amount });
+    credit(campaign.campaignId, amount);
     remaining = remaining.subtract(amount);
   }
-  if (remaining.isPositive()) {
-    const fallback = allocations.find((allocation) => allocation.campaignId === fallbackCampaignId);
-    if (fallback) fallback.amount = fallback.amount.add(remaining);
-    else allocations.push({ campaignId: fallbackCampaignId, noteId: null, amount: remaining });
-  }
+  if (remaining.isPositive()) credit(fallbackCampaignId, remaining);
   return allocations;
 }
 

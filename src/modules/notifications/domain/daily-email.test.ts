@@ -19,6 +19,7 @@ describe("isEmptyDigest", () => {
     transfersToReceive: [],
     lateTransfers: [],
     overdueCustomers: [],
+    legalInstallments: [],
   };
 
   it("is empty only when nothing waits", () => {

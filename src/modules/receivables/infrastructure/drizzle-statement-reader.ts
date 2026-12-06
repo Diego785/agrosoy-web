@@ -9,6 +9,7 @@ import {
 } from "@/modules/collections/infrastructure/collections.tables";
 import { customers } from "@/modules/customers/infrastructure/customers.tables";
 import { INTEREST_CONCEPTS } from "@/modules/collections/domain/payment";
+import { agreementWindows } from "@/modules/legal-collection/infrastructure/agreement-windows";
 import { deliveryNoteLines, deliveryNotes } from "@/modules/sales/infrastructure/notes.tables";
 import type { DbExecutor } from "@/shared/infrastructure/db/client";
 import type { NoteDetail, StatementReader } from "../application/statement-ports";
@@ -206,6 +207,10 @@ export function drizzleStatementReader(executor: DbExecutor): StatementReader {
         .from(charges)
         .where(inArray(charges.id, [...ids]));
       return new Map(rows.map(({ id, reason, concept }) => [id, { reason, concept }]));
+    },
+
+    agreementWindows(customerIds) {
+      return agreementWindows(executor, customerIds);
     },
   };
 }

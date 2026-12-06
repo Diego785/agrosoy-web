@@ -4,6 +4,10 @@ import { campaigns } from "@/modules/campaigns/infrastructure/campaigns.table";
 import { drizzleCampaignRepository } from "@/modules/campaigns/infrastructure/drizzle-campaign-repository";
 import { customers } from "@/modules/customers/infrastructure/customers.tables";
 import { ledgerEntries } from "@/modules/receivables/infrastructure/ledger.tables";
+import {
+  agreementWindows,
+  inOpenLegalCase,
+} from "@/modules/legal-collection/infrastructure/agreement-windows";
 import { deliveryNotes } from "@/modules/sales/infrastructure/notes.tables";
 import { Money } from "@/shared/domain/money";
 import type { DbExecutor } from "@/shared/infrastructure/db/client";
@@ -58,6 +62,14 @@ export function collectionLookups(executor: DbExecutor): CollectionLookups {
 
     debtEntries(customerId, campaignId) {
       return interestEntries(executor, { customerId, campaignId });
+    },
+
+    agreementWindows(customerId) {
+      return agreementWindows(executor, [customerId]);
+    },
+
+    inOpenLegalCase(customerId, campaignId) {
+      return inOpenLegalCase(executor, customerId, campaignId);
     },
   };
 }

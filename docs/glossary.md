@@ -132,6 +132,24 @@ tables and docs, and the Spanish column in the user interface.
 | Devolver                            | `returnExpenseReport`                                                                                  | Management sends a report back to draft with what to correct.                                                                                      |
 | Costo de vehículos                  | report 15 (`vehicle-costs`)                                                                            | Maintenance and accessories per vehicle and month (D68).                                                                                           |
 
+## Legal collection (scope change 1)
+
+| Spanish (UI)                 | English (code)                            | Notes                                                                     |
+| ---------------------------- | ----------------------------------------- | ------------------------------------------------------------------------- |
+| Cobranza legal               | `legal-collection` module, `legal.manage` | Customers the legal department collects from (D69).                       |
+| Caso                         | `legal_case`                              | One open per customer, with its campaigns.                                |
+| Expediente                   | `file_number`                             | The court file's number.                                                  |
+| Memorial                     | `filed_on`, `legal_memorial` photo        | The day it was filed and its photo, or the ruling's.                      |
+| Interés de los meses pasados | `legal_past_interest`                     | Charged at once per campaign; each month recorded as decided.             |
+| Acuerdo de pago              | `payment_agreement`                       | Capital first, interest agreed, installments.                             |
+| Interés a la fecha           | `interest_owed_usd`                       | Interest owed when the agreement is signed.                               |
+| Interés del acuerdo          | `agreement_interest_months`, `projected`  | Rate charged ahead up to the month of the last capital installment.       |
+| Cuota                        | `installment` (`capital` / `interest`)    | Pendiente, pago parcial, pagada, vencida.                                 |
+| En proceso / con acuerdo     | `in_progress` / `agreement`               | A case's status without and with a standing agreement.                    |
+| Acuerdo incumplido / cerrado | `defaulted` / `settled`                   | Agreement cancelled / installments paid or case closed with nothing owed. |
+| Plan de pagos                | payment plan PDF                          | The agreement's installments, to sign.                                    |
+| Cobranza legal (reporte)     | report 16 (`legal-collection`)            | Cases by status with what each owes and the installments overdue.         |
+
 ## Still to confirm with Agrosoil
 
 | Term             | Where it appears                              | Question                                                                                                                         |

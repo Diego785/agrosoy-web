@@ -5,6 +5,7 @@ import type {
   TransferRepository,
   WarehouseRepository,
 } from "@/modules/inventory/application/inventory-ports";
+import type { LegalDeps } from "@/modules/legal-collection/application/legal-use-cases";
 import type { StatementDeps } from "@/modules/receivables/application/statement-use-cases";
 import type { Digest, EmailKind, EmailStatus } from "../domain/daily-email";
 
@@ -73,6 +74,8 @@ export type NotificationDeps = {
     transfers: TransferRepository;
   };
   statements: StatementDeps;
+  /** The legal department's cases, for the installments of their agreements (D69). */
+  legal: Pick<LegalDeps, "cases" | "lookups" | "settings" | "today">;
   /** Today's business date in Bolivia. */
   today: () => string;
 };

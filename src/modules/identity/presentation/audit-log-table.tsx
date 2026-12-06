@@ -253,6 +253,7 @@ const AREA_LABELS: Record<string, string> = {
   catalog: "Catálogo",
   sales: "Boletas",
   collections: "Cobros",
+  legal: "Cobranza legal",
   inventory: "Inventario",
   purchases: "Compras",
   migration: "Importación",

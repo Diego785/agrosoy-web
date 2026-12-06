@@ -1,11 +1,14 @@
 import "server-only";
+import { legalDeps } from "@/modules/legal-collection/presentation/legal-deps";
 import type { Actor } from "@/shared/application/actor";
 import { can, type Permission } from "@/shared/application/permissions";
+import { getDb } from "@/shared/infrastructure/db/client";
 import type { ReportFilter, ReportFilterKey } from "../application/report-filter";
 import { income } from "../application/income-report";
 import { customerStatus, receivables, zonesAndTechnicians } from "../application/receivables-reports";
 import { bonusesAndSamples, returnsAndTransfers, salesByProduct } from "../application/sales-line-reports";
 import { countDifferences } from "../application/count-differences-report";
+import { legalCollectionReport } from "../application/legal-collection-report";
 import { purchasesReport } from "../application/purchases-report";
 import { expiringLots, kardexReport, stockReport } from "../application/stock-reports";
 import { technicianSummary } from "../application/technician-summary";
@@ -22,6 +25,7 @@ import {
   receivablesSection,
   zonesAndTechniciansSections,
 } from "./receivables-report-tables";
+import { legalCollectionSections } from "./legal-report-tables";
 import { inventoryReportDeps, reportDeps, travelReportDeps } from "./report-deps";
 import type { ReportSection } from "./report-table";
 import {
@@ -43,7 +47,7 @@ export const REPORT_AREAS: Record<ReportArea, string> = {
 
 export type ReportEntry = {
   slug: string;
-  /** Its number in the proposal's list (M11); 15 was added with travel allowances (D68). */
+  /** Its number in the proposal's list (M11); 15 came with travel allowances (D68), 16 with legal collection (D69). */
   number: number;
   title: string;
   summary: string;
@@ -181,6 +185,25 @@ export const REPORTS: readonly ReportEntry[] = [
     load: async (actor, input, filter) => [
       bonusesAndSamplesSection(await bonusesAndSamples(reportDeps(), actor, input), filter),
     ],
+  },
+  {
+    slug: "legal-collection",
+    number: 16,
+    title: "Cobranza legal",
+    summary:
+      "Los casos del departamento legal: lo que debe cada cliente, su acuerdo de pago y las cuotas vencidas.",
+    area: "sales",
+    filters: ["campaign", "technician", "customer"],
+    requires: ["legal.manage"],
+    landscape: true,
+    notes: [
+      "Montos en US$",
+      "Con acuerdo, los pagos cubren primero el capital",
+      "Pagado del acuerdo: lo pagado desde la fecha del acuerdo",
+    ],
+    load: async (actor, input) =>
+      legalCollectionSections(await legalCollectionReport(legalDeps(getDb()), actor, input)),
+    empty: () => ({ title: "Sin casos", hint: "Ningún caso de cobranza legal con esos filtros." }),
   },
   {
     slug: "stock",

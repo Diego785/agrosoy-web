@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { campaigns, dueDateExtensions } from "@/modules/campaigns/infrastructure/campaigns.table";
 import { customers } from "@/modules/customers/infrastructure/customers.tables";
+import { agreementWindows } from "@/modules/legal-collection/infrastructure/agreement-windows";
 import { ledgerEntries } from "@/modules/receivables/infrastructure/ledger.tables";
 import { DomainError } from "@/shared/domain/domain-error";
 import { Money } from "@/shared/domain/money";
@@ -76,6 +77,10 @@ export function drizzleLateInterestRepository(executor: DbExecutor): LateInteres
         })
         .from(lateInterestDecisions);
       return new Set(rows.map(proposalKey));
+    },
+
+    agreements() {
+      return agreementWindows(executor);
     },
 
     async customers(ids) {
