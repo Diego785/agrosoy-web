@@ -13,7 +13,7 @@ const MESSAGES: Record<ActionError["code"], string> = {
   INVALID_CREDENTIALS: "La contraseña actual no es correcta.",
   INVALID_FILE: "No se pudo leer el archivo. Sube una planilla de Excel (.xlsx) de hasta 5 MB.",
   INSUFFICIENT_STOCK: "No hay suficiente stock de ese lote. Revisa las cantidades.",
-  UNEXPECTED: "Algo salió mal. Intenta de nuevo y, si se repite, avisa a SolutionTech.",
+  UNEXPECTED: "Algo salió mal. Intenta de nuevo y, si se repite, avisa a Solumatic.",
 };
 
 export function errorMessage(error: ActionError): string {
