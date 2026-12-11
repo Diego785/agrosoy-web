@@ -67,8 +67,8 @@ export async function EmailSettings() {
             <>
               <p className="font-medium">Sin cuenta de correo</p>
               <p className="text-muted-foreground">
-                Los pendientes se ven en Inicio. Para enviarlos por correo, SolutionTech configura la cuenta
-                en el servidor.
+                Los pendientes se ven en Inicio. Para enviarlos por correo, Solumatic configura la cuenta en
+                el servidor.
               </p>
             </>
           )}
