@@ -3,6 +3,27 @@
 What has been done, newest first. Each working session adds an entry, so the next one can pick
 up without re-reading the whole history.
 
+## 2026-12-14 (branch `feature/travel-admin-edits`, from `main`)
+
+- **Administration corrects travel reports (D68 amended),** as promised in the reply to
+  administration's questions of 10 December:
+  - `travel.manage` corrects, removes and adds expenses (vehicle ones too), receipt photos, the cash
+    advanced and the observations on any report until it is paid, without returning it; the report
+    keeps its state. Only the technician still sends or deletes their draft. `editableReport` is the
+    rule; `allowed` gains `submit` for sending and deleting.
+  - The report page shows administration the expense buttons, the "Agregar gasto" form and the
+    header form, with a line saying each change goes to the change log under their name. The vehicle
+    list puts the report's technician's vehicle first. The edit page accepts `travel.manage`.
+  - Saving the header reads position and zone from the report's technician, not from whoever saves.
+  - Tests: administration corrects a submitted and an approved report (expenses, receipt, cash
+    advanced), the totals and the month's limit follow, everything is refused once paid, and the
+    change log names who did each correction; other technicians are still refused.
+- **Outside the repo:** the hosting and maintenance service document for David's brand
+  (`propuesta/`, with its generator), after his questions about the server: production goes on the
+  same VPS as staging.
+- **Next:** a browser pass as administration; with the developer's OK, this branch and
+  `fix/manual-findings` into `main`, then forward into `feature/legal-collection`.
+
 ## 2026-12-03 (branch `feature/week-5`)
 
 - **Step 5, files and photos (D67):**

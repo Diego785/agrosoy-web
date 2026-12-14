@@ -169,7 +169,7 @@ describe("weekly expense reports (M10, D30, D68)", () => {
       position: "Ejecutivo de ventas",
       cashAdvance: "500.00",
       totals: { subtotal: "650.50", paidByCompany: "900.00", cashAdvance: "500.00", balance: "150.50" },
-      allowed: { edit: true, approve: false, returnIt: false, pay: false },
+      allowed: { edit: true, submit: true, approve: false, returnIt: false, pay: false },
     });
     expect(
       report.expenses.map((row) => [row.category, row.amount, row.paidBy, row.odometer, row.controlCode]),
@@ -217,7 +217,7 @@ describe("weekly expense reports (M10, D30, D68)", () => {
     await addExpense(deps(), favio, id, expense({ expenseDate: "2026-11-25", amount: "200" }));
 
     await expect(getExpenseReport(deps(), saul, id)).rejects.toMatchObject({ code: "FORBIDDEN" });
-    await expect(addExpense(deps(), liz, id, expense({ expenseDate: "2026-11-25" }))).rejects.toMatchObject({
+    await expect(addExpense(deps(), saul, id, expense({ expenseDate: "2026-11-25" }))).rejects.toMatchObject({
       code: "FORBIDDEN",
     });
     await expect(submitExpenseReport(deps(), saul, id)).rejects.toMatchObject({ code: "FORBIDDEN" });
@@ -253,7 +253,7 @@ describe("weekly expense reports (M10, D30, D68)", () => {
       submitted: { byName: "Favio Añez" },
       approved: { byName: "Liz Rojas" },
       paid: { byName: "Liz Rojas" },
-      allowed: { edit: false, approve: false, returnIt: false, pay: false },
+      allowed: { edit: false, submit: false, approve: false, returnIt: false, pay: false },
     });
     await expect(returnExpenseReport(deps(), liz, id, { reason: "Otra vez" })).rejects.toMatchObject({
       code: "INVALID_STATE",
@@ -286,6 +286,104 @@ describe("weekly expense reports (M10, D30, D68)", () => {
     ]);
   });
 
+  it("lets administration correct any report until it is paid, without returning it (D68)", async () => {
+    const { favio, saul, liz, vehicleId } = await people();
+    const yanine = await user("Yanine Paz", "admin");
+    const { id } = await startExpenseReport(deps(), favio, { weekOf: "2026-11-24", cashAdvance: "300" });
+    const { id: lodging } = await addExpense(
+      deps(),
+      favio,
+      id,
+      expense({ expenseDate: "2026-11-25", amount: "200" }),
+    );
+    const { id: food } = await addExpense(
+      deps(),
+      favio,
+      id,
+      expense({ expenseDate: "2026-11-25", category: "food", amount: "50" }),
+    );
+    await submitExpenseReport(deps(), favio, id);
+
+    // Sent, the technician no longer changes it and another technician never could.
+    await expect(
+      updateExpense(deps(), favio, lodging, expense({ expenseDate: "2026-11-25", amount: "180" })),
+    ).rejects.toMatchObject({ code: "INVALID_STATE" });
+    await expect(removeExpense(deps(), saul, food)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect((await getExpenseReport(deps(), yanine, id)).allowed).toEqual({
+      edit: true,
+      submit: false,
+      approve: true,
+      returnIt: true,
+      pay: false,
+    });
+
+    await updateExpense(
+      deps(),
+      yanine,
+      lodging,
+      expense({ expenseDate: "2026-11-25", amount: "180", controlCode: "9B-41" }),
+    );
+    await removeExpense(deps(), yanine, food);
+    await approveExpenseReport(deps(), liz, id);
+    // Approved, it can still be corrected, and it stays approved.
+    await addExpense(
+      deps(),
+      yanine,
+      id,
+      expense({
+        expenseDate: "2026-11-26",
+        category: "vehicle_repairs",
+        amount: "400",
+        paidBy: "company",
+        vehicleId,
+      }),
+    );
+    await attachExpenseReceipt(deps(), yanine, lodging, photo(1));
+    await updateExpenseReport(deps(), yanine, id, { cashAdvance: "200", observations: "Adelanto corregido" });
+
+    const report = await getExpenseReport(deps(), favio, id);
+    expect(report).toMatchObject({
+      status: "approved",
+      // The header keeps the technician's position, not administration's.
+      position: "Ejecutivo de ventas",
+      cashAdvance: "200.00",
+      observations: "Adelanto corregido",
+      totals: { subtotal: "180.00", paidByCompany: "400.00", cashAdvance: "200.00", balance: "-20.00" },
+      allowed: { edit: false, submit: false },
+    });
+    expect(report.expenses.map((row) => [row.category, row.amount, row.controlCode])).toEqual([
+      ["lodging", "180.00", "9B-41"],
+      ["vehicle_repairs", "400.00", null],
+    ]);
+    expect(await deps().reports.spentInMonth(favio.id, "2026-11-01")).toBe("180.00");
+
+    await payExpenseReport(deps(), yanine, id);
+    const closed = [
+      () => addExpense(deps(), yanine, id, expense({ expenseDate: "2026-11-26" })),
+      () => updateExpense(deps(), yanine, lodging, expense({ expenseDate: "2026-11-26" })),
+      () => removeExpense(deps(), yanine, lodging),
+      () => removeExpenseReceipt(deps(), yanine, lodging),
+      () => updateExpenseReport(deps(), yanine, id, { cashAdvance: "0" }),
+    ];
+    for (const attempt of closed) await expect(attempt()).rejects.toMatchObject({ code: "INVALID_STATE" });
+    expect((await getExpenseReport(deps(), yanine, id)).allowed.edit).toBe(false);
+
+    // The change log says who made each correction.
+    const corrections = await testDb
+      .select({ action: auditLog.action })
+      .from(auditLog)
+      .where(eq(auditLog.actorId, yanine.id))
+      .orderBy(auditLog.occurredAt);
+    expect(corrections.map((row) => row.action)).toEqual([
+      "travel.update_expense",
+      "travel.remove_expense",
+      "travel.add_expense",
+      "travel.attach_receipt",
+      "travel.update_report",
+      "travel.pay_report",
+    ]);
+  });
+
   it("keeps a receipt per expense while the report is a draft, and drops it with the expense", async () => {
     const { favio, saul, liz } = await people();
     const { id } = await startExpenseReport(deps(), favio, { weekOf: TODAY, cashAdvance: "" });
@@ -297,7 +395,7 @@ describe("weekly expense reports (M10, D30, D68)", () => {
     await attachExpenseReceipt(deps(), favio, food, photo(3));
     expect((await expenseReceiptFile(deps(), liz, lodging)).bytes).toEqual(photo(2));
     await expect(expenseReceiptFile(deps(), saul, lodging)).rejects.toMatchObject({ code: "FORBIDDEN" });
-    await expect(attachExpenseReceipt(deps(), liz, lodging, photo(4))).rejects.toMatchObject({
+    await expect(attachExpenseReceipt(deps(), saul, lodging, photo(4))).rejects.toMatchObject({
       code: "FORBIDDEN",
     });
     expect((await getExpenseReport(deps(), favio, id)).expenses.every((row) => row.receiptId !== null)).toBe(
@@ -345,6 +443,11 @@ describe("weekly expense reports (M10, D30, D68)", () => {
       { id: hilux, name: "Toyota Hilux 3344-ABC (Saúl Ávila)" },
       { id: vehicleId, name: "2456-KLM (Favio Añez)" },
       { id: old, name: "Nissan vieja" },
+    ]);
+    // Administration adding an expense to Saúl's report sees his vehicle first.
+    expect((await expenseVehicleOptions(deps(), liz, null, saul.id)).map((option) => option.id)).toEqual([
+      hilux,
+      vehicleId,
     ]);
 
     await setMonthlyLimit(deps(), liz, saul.id, { amount: "3500" });
