@@ -3,6 +3,57 @@
 What has been done, newest first. Each working session adds an entry, so the next one can pick
 up without re-reading the whole history.
 
+## 2026-12-10 (outside the repo, `manual/tutorial-inventario/`)
+
+- **Administration's inventory questions** (10 December), answered from D51, D53 and D54:
+  - "Inventario desde" already does what they asked: a note dated before it never moves stock, one
+    dated from it takes stock from the warehouse it leaves from.
+  - The initial inventory is each warehouse's first approved count. A later count, blind for the
+    keeper, shows the system's figure, the counted figure and the difference per lot.
+  - Their third point asks for a change to D68: travel reports editable by `travel.manage` (fix or
+    add expenses, vehicle ones included). It waits for the developer's decision.
+- **Inventory tutorial video** (about 73 s, 16:9 with a light 720p copy), built from the manual video's
+  pipeline and the chapter 9 screenshots:
+  - three steps: "Inventario desde", the initial count, then comparing and adjusting;
+  - administration's own example drawn as a timeline (31/12/2026 doesn't move stock, 01/01/2027 is
+    the start, 02/01/2027 takes stock);
+  - boxes and taps now wait for the word that names them (Whisper's word times), labels over the
+    differences columns, and shots of the same screen pan instead of cutting.
+  - `takes.py` accepts Whisper's digits ("1", "9") and "al" for "el"; lines 1 and 2 were taken again
+    because their first takes ended mid-"s".
+- **Solumatic in the app** (e8985bc on `main`, merged forward here): David sells the system under
+  his brand, so Correos and the unexpected-error message name Solumatic instead of the developer.
+  Repo docs keep SolutionTech. Not pushed yet.
+
+## 2026-12-06 (outside the repo, `manual/video/`)
+
+- **Manual video** built from the manual's own screenshots instead of a live recording, so it could
+  ship the same day. `manual/video/film/` holds an HTML film drawn as a function of time:
+  `plan.py` places the 18 narration lines and maps each line to screenshots, close-ups and the
+  manual's numbered marks; `film.js` animates them (camera tours the marked fields, taps, a
+  headline per chapter, subtitles); `render-final.mjs` renders it at 60 fps.
+  - One film, two layouts: 16:9 for computers (`?f=16x9`, the developer expects them to watch it
+    there) and 9:16 for phones. Light 720p copies of both for WhatsApp and email.
+  - Voice: Sulafat (Gemini TTS), one line per request, each checked with Whisper. Music: Mixkit
+    "Motivating Mornings", ducked under the voice, mix at -14 LUFS (`mix.sh`).
+  - Found in the first draft: lines 7 and 12 sounded clipped ("almace…", "envia…"). Whisper's word
+    ends come up to 100 ms early and the voice runs straight on, so `recut.py` now cuts each line at
+    the first real silence of 100 ms or more (measured on the audio), and `takes.py` uses the same
+    rule for new takes.
+- **Scope document "Cambios en el alcance 1 – Cobranza legal", version 1.1** (outside the repo, in
+  `propuesta/`; 1.0 kept in `propuesta/anteriores/`):
+  - It now describes the agreement's interest as built (D69): the interest to date plus the rate
+    charged ahead up to the month of the last capital installment (administration's example:
+    US$ 1.280). Version 1.0 still froze the interest owed on the agreement's day.
+  - The status names match the app's.
+  - The price stays at Bs 2.000, for David to set his own.
+- **David's audios (6 December)** (analysis in `audios-6-dic/`):
+  - a virtual meeting this week, then the in-person closing (training and acceptance act);
+  - production on his VPS with an Agrosoil subdomain he creates;
+  - a possible new request for an accounting module, which the proposal leaves out of scope.
+- **Next:** the developer reviews the final video; then the manual and the video go to Agrosoil.
+  `fix/manual-findings` still waits for approval to merge into `main`.
+
 ## 2026-12-05 (branch `feature/legal-collection`, from `feature/week-5`)
 
 - **Scope change 1, legal collection (D69),** asked by administration on 4 December and quoted at
@@ -41,11 +92,25 @@ up without re-reading the whole history.
   (outside the repo, in `propuesta/`), without the company's name or a signature section, and on
   `feature/week-5` the fix naming the travel area in Permisos (5f6f759).
 - **Administration manual** (outside the repo, in `manual/`): a PDF with screenshots from a copy of
-  `main` with fictional data. Chapter 7 (Cobros) was approved as the sample; the other chapters are
-  being written. Found on the way: the confirmation for charging late interest says "con fecha de
-  hoy", but each charge is dated on the last day of its month (D38). Only the text is wrong.
-- **Next:** a browser pass of the whole legal-collection flow; fix the late-interest confirmation
-  text on its own branch; finish the manual. The scope document still describes the earlier interest
+  `main` with fictional data. Chapter 7 (Cobros) was approved as the sample, and the whole manual
+  (13 chapters and an annex, 106 pages) is built and waiting for review. `manual/tools/cap-all.sh`
+  rebuilds the data and every screenshot in one run. Found on the way, all on `main`:
+  - Typing a date in a `DateFilter` (reports, notes list) never applies it: only the calendar
+    does. The hidden field is set by hand, then the re-render puts its `defaultValue` back before
+    the delayed apply reads it.
+  - The return and transfer forms show "Se descuenta US$ 0,00": `follow-up-form.tsx` parses the
+    four-decimal unit price with `Money.parse`, which fails and falls back to zero. The saved
+    entries are right.
+  - The confirmation for charging late interest says "con fecha de hoy", but each charge is dated
+    on the last day of its month (D38). Only the text is wrong.
+- **Fixed on `fix/manual-findings`** (`dc678fe`, from `main`, not pushed or merged): the three bugs
+  above, plus Spanish audit-log labels for `customers.assign_technician`, `link_name` and
+  `unlink_name`. `typedLineTotal` is the shared quantity × price for forms. Checked in the browser
+  against the manual's copy. It reaches this branch by merging forward once the developer approves it.
+- **Manual video:** the scope and script were approved (vertical 9:16, about 2:30, female voice).
+  The script is in `manual/video/guion.txt`. The video starts once the manual is approved.
+- **Next:** a browser pass of the whole legal-collection flow; the developer reviews the manual with
+  the new screenshots. The scope document still describes the earlier interest
   rule and Bs 2,000; it changes once the developer confirms both.
 
 ## 2026-12-03 (branch `feature/week-5`)
