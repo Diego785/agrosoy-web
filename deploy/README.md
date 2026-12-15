@@ -305,7 +305,7 @@ docker compose config -q && echo ok
 
 ```
 ENVIRONMENT=production
-# Step P4 replaces it with the commit staging runs.
+# Step P4 replaces it with the commit that goes live.
 IMAGE_TAG=main
 PROXY_NETWORK=server-network
 POSTGRES_PASSWORD=<new>
@@ -338,19 +338,16 @@ docker compose run --rm certbot certonly --webroot --webroot-path /var/www/certb
 - **Undo:** `rm conf/agrosoy-staging-cert.conf`, `nginx -t`, reload; then
   `docker compose run --rm certbot delete --cert-name staging.agrosoil.marketia.store`.
 
-#### P4 · Staging on the version that goes live
+#### P4 · Production's version
 
-The version with the banner must be on staging before the copy. Once `main` is pushed and CI is
-green, in staging's folder:
+Once `main` is pushed and CI is green, `git rev-parse origin/main` on your computer gives the
+commit: write it as `IMAGE_TAG` in production's `.env`.
 
-```bash
-./backup.sh && docker compose pull && docker compose up -d
-```
+Staging is not updated yet: until the switch it is still the system administration works on, and
+the banner would tell them their entries aren't real. It moves to this version in step S5. If the
+version has migrations, production applies them on start after the restore, over staging's data.
 
-On your computer, `git rev-parse origin/main` gives the commit: write it as `IMAGE_TAG` in
-production's `.env`.
-
-- **Check:** staging shows the yellow banner (it still has the old address until the switch).
+- **Check:** `grep IMAGE_TAG .env` in production's folder shows the commit.
 
 #### P5 · Rehearsal in production (recommended)
 
@@ -367,8 +364,7 @@ docker compose ps                                                    # app "Up �
 docker exec nginx curl -s http://agrosoy-production:3000/api/health  # {"status":"ok","database":true}
 ```
 
-- **Check:** the health answer, and `docker compose logs --tail 30 app` shows no pending
-  migrations applied (both run the same version).
+- **Check:** the health answer, and `docker compose logs --tail 30 app` shows no errors.
 - **Undo:** `docker compose down` (keeps the volume; the switch day restores over it).
 
 ### Switch day (after hours, about an hour)
@@ -426,13 +422,16 @@ docker exec nginx nginx -t && docker exec nginx nginx -s reload
 `agrosoy-production.conf` now sorts first, so production is the site that answers for unknown names
 and the bare IP, as staging did (server-log.md, 2026-11-02/03).
 
-#### S5 · Staging on its new name
+#### S5 · Staging on its new name and version
+
+Staging's `IMAGE_TAG` is `main`, so `pull` brings the version with the banner (P4's commit or a
+newer one).
 
 ```bash
 cd /home/apps/www/solution/agrosoy/staging
 cp .env .env.antes-produccion
 nano .env                            # BETTER_AUTH_URL=https://staging.agrosoil.marketia.store
-docker compose up -d
+docker compose pull && docker compose up -d
 ```
 
 - **Check:** `https://staging.agrosoil.marketia.store` opens with the yellow banner;

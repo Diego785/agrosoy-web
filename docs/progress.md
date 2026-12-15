@@ -17,17 +17,20 @@ up without re-reading the whole history.
     file to get staging's certificate before the day without touching the live site,
     `row-counts.sql` to compare both databases, and `.env.example` values for each.
   - `deploy/README.md`, "Production and staging": preparation (DNS, production's folder and `.env`,
-    staging's certificate, staging on the version that goes live, a rehearsal) and the switch day
-    (close staging, back it up, restore in production, compare rows, one nginx reload, staging on its
-    new name, production's backups). Also how to release a version (staging follows `main`,
+    staging's certificate, production's version, a rehearsal) and the switch day (close staging,
+    back it up, restore in production, compare rows, one nginx reload, staging on its new name and
+    version, production's backups). Staging gets the banner only that day: before it, administration
+    still works on staging and would read that their entries aren't real. Also how to release a version (staging follows `main`,
     production pins the SHA) and how to refresh staging from production.
   - Rehearsed locally on staging's copy (`agrosoy_s5_rehearsal`): restoring its dump into an empty
     Postgres 16 and over an older copy with data (`agrosoy_s4_rehearsal2`) gave no errors and the
     same rows in all 55 tables.
 - **Outside the repo this week (14 December):** the website template for Agrosoil on Netlify
   (noindex), and the customer messaging document for another of David's prospects.
-- **Next:** the developer's OK to merge into `main`, push and deploy on staging (P4); then the
-  preparation steps and a switch date with administration, after this week's count.
+- **Merged into `main`** with `feature/travel-admin-edits` and `fix/manual-findings`, and pushed.
+- **Next:** David creates the DNS record for `staging.agrosoil`; meanwhile production's folder and
+  a rehearsal (P2, P4, P5) and the clean-up of the demo data before production opens. Then a switch
+  date with administration, after this week's count.
 
 ## 2026-12-03 (branch `feature/week-5`)
 
