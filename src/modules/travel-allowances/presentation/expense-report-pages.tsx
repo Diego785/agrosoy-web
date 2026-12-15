@@ -446,7 +446,9 @@ export async function ExpenseReportDetail({ params }: { params: Promise<{ id: st
   const report = await loadReport(actor, id);
   const week = weekOf(report.weekStart);
   const { allowed } = report;
-  const vehicles = allowed.edit ? await expenseVehicleOptions(vehicleDeps(getDb()), actor) : [];
+  const vehicles = allowed.edit
+    ? await expenseVehicleOptions(vehicleDeps(getDb()), actor, null, report.technician.id)
+    : [];
   const today = todayInBolivia();
   const defaultDate = today >= week.start && today <= week.end ? today : week.start;
   const fileName = `viaticos-${fileSlug(report.technician.name)}-${report.weekStart}.pdf`;
@@ -482,6 +484,12 @@ export async function ExpenseReportDetail({ params }: { params: Promise<{ id: st
 
       <section className="flex flex-col gap-3">
         <h3 className="text-sm font-semibold">Gastos</h3>
+        {allowed.edit && !allowed.submit && (
+          <p className="text-sm text-muted-foreground">
+            Puedes corregir, quitar o agregar gastos mientras el informe no esté pagado, sin devolverlo al
+            técnico. Cada cambio queda en el registro de cambios con tu nombre.
+          </p>
+        )}
         {report.expenses.length === 0 ? (
           <p className="rounded-xl border border-dashed bg-card/60 px-5 py-6 text-center text-sm text-muted-foreground">
             {allowed.edit ? "Anota cada gasto con su factura; la foto se agrega en el gasto." : "Sin gastos."}
@@ -504,19 +512,19 @@ export async function ExpenseReportDetail({ params }: { params: Promise<{ id: st
 
       <Summary report={report} />
 
-      {(allowed.edit || allowed.approve || allowed.returnIt || allowed.pay) && (
+      {(allowed.submit || allowed.approve || allowed.returnIt || allowed.pay) && (
         <section className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-5 shadow-xs">
           <p className="w-full text-sm text-muted-foreground sm:w-auto sm:flex-1">
-            {allowed.edit &&
+            {allowed.submit &&
               "Cuando esté completo, envíalo: ya no se podrá cambiar salvo que te lo devuelvan."}
             {allowed.approve &&
               "Revisa los gastos y sus facturas; si algo no está bien, devuélvelo al técnico."}
             {allowed.pay &&
               `${settlementText(report.totals.balance)}; al marcarlo pagado, el informe queda cerrado.`}
           </p>
-          {allowed.edit && <DeleteReportButton reportId={report.id} />}
+          {allowed.submit && <DeleteReportButton reportId={report.id} />}
           {allowed.returnIt && <ReturnReportButton reportId={report.id} />}
-          {allowed.edit && (
+          {allowed.submit && (
             <ConfirmButton
               label="Enviar"
               variant="outline"
@@ -548,7 +556,7 @@ export async function ExpenseReportDetail({ params }: { params: Promise<{ id: st
           )}
         </section>
       )}
-      {!allowed.edit &&
+      {!allowed.submit &&
         can(actor, "travel.report") &&
         report.technician.id === actor.id &&
         report.status !== "paid" && (
@@ -579,7 +587,12 @@ export async function EditExpense({ params }: { params: Promise<{ id: string; ex
   const report = await loadReport(actor, id);
   const expense = report.expenses.find((candidate) => candidate.id === expenseId);
   if (!expense || !report.allowed.edit) notFound();
-  const vehicles = await expenseVehicleOptions(vehicleDeps(getDb()), actor, expense.vehicle?.id ?? null);
+  const vehicles = await expenseVehicleOptions(
+    vehicleDeps(getDb()),
+    actor,
+    expense.vehicle?.id ?? null,
+    report.technician.id,
+  );
   return (
     <section className="flex max-w-4xl flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
       <p className="text-sm text-muted-foreground">{reportWeek(report.weekStart)}</p>

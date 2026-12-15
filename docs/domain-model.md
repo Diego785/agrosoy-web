@@ -292,9 +292,10 @@ Modeled on Agrosoil's weekly expense spreadsheet (D30, D68). Amounts in bolivian
 
 - **Expense report:** one per technician and week (Monday to Saturday; a Sunday's expense goes on
   the week ending that day), with position and zone of work copied from the user. States: `draft`
-  → `submitted` (technician) → `approved` → `paid` (`travel.manage`), each with who and when. Only
-  the technician edits, and only a draft; a draft can be deleted. Management returns a submitted
-  or approved report to draft with a reason.
+  → `submitted` (technician) → `approved` → `paid` (`travel.manage`), each with who and when. The
+  technician edits, sends and deletes their draft; `travel.manage` corrects any report until it is
+  paid, keeping its state (D68). Management returns a submitted or approved report to draft with a
+  reason.
 - **Expense:** date, category (`fuel`, `lodging`, `food`, `tolls`, `entertainment`,
   `vehicle_repairs`, `vehicle_accessories`, `other`), amount, invoice control code, observation,
   optional receipt photo. Fuel records the odometer; entertainment says what it was for and

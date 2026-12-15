@@ -1245,9 +1245,9 @@ see it any more and it would only grow the backups; the change log keeps who cha
 
 - **Who.** `travel.report` ("Rendir viáticos", technicians by default) fills in one's own reports;
   `travel.manage` ("Viáticos de todos", administration and management) sees every report,
-  approves, returns and marks them paid, and keeps vehicles and monthly limits. Only the
-  technician changes their report, and only while it is a draft; a draft can be deleted with its
-  receipts.
+  approves, returns and marks them paid, and keeps vehicles and monthly limits. The technician
+  changes their report only while it is a draft, and only they send it or delete it with its
+  receipts. `travel.manage` also corrects any report that isn't paid (amended on 14 December, below).
 - **The week.** A report starts from any day of a week that has begun and covers Monday to
   Saturday as the form prints it; a Sunday's expense goes on the week ending that day. One report
   per technician and week. Position and zone of work are copied from the user when the report is
@@ -1256,7 +1256,7 @@ see it any more and it would only grow the backups; the change log keeps who cha
   for entertainment, "what it was for", and for "other"), the odometer for fuel only, and a vehicle
   for maintenance and accessories. Only those two can be paid by Agrosoil; everything else is the
   technician's. Each expense takes one receipt photo (`expense_receipt`, D67), added on the expense
-  once saved, while the report is a draft.
+  once saved, while the report can be changed.
 - **States.** Draft → submitted (the technician) → approved → paid (`travel.manage`), each with who
   and when. A submitted or approved report can be returned to draft with a reason, which the
   technician sees until sending it again; a paid one is closed.
@@ -1282,3 +1282,12 @@ under their feet; counting it on the technician's own page answers "how much do 
 Keeping company-paid costs out of the allowance follows the spreadsheet's two columns, "Monto
 viáticos" and "Agrosoil". Returning instead of rejecting keeps one report per week, as the paper
 has. Vehicles are deactivated, never deleted, so their history stays in the reports.
+
+**Amended on 14 December 2026:** administration asked (10 December) to fix a report itself instead
+of returning it to the technician. Whoever has `travel.manage` now corrects, removes and adds
+expenses (vehicle ones included), their receipt photos, the cash advanced and the observations on
+any report until it is paid, whatever its state, and the report keeps its state: a correction
+before paying doesn't ask for a new approval. Position and zone are still read from the
+technician. Each change is in the change log under who made it, as the technician's own are; a
+paid report stays closed. Returning a report is still there for what only the technician can
+answer.
