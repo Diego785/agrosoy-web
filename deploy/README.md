@@ -9,8 +9,10 @@ real use. "staging" is only the environment's internal name (folder and containe
 see it in the address.
 
 Staging is live at **`https://agrosoil.marketia.store`** (since 12 November 2026; before that at
-`agrosoil.market-ia.shop`, whose domain expired). It went through two phases, kept here because
-production and any move to another domain repeat them:
+`agrosoil.market-ia.shop`, whose domain expired). On the switch day ([Production and
+staging](#production-and-staging)) production takes that address with a copy of staging's data, and
+staging moves to **`https://staging.agrosoil.marketia.store`**. Staging went through two phases, kept
+here because any move to another domain repeats them:
 
 - **Phase A, done:** reached by IP and port, `http://38.242.145.246:3100`, with nginx prepared for
   the domain (step A6).
@@ -19,15 +21,17 @@ production and any move to another domain repeat them:
 
 ## Files
 
-| File                               | What it is                                                                      |
-| ---------------------------------- | ------------------------------------------------------------------------------- |
-| `compose.yaml`                     | App + Postgres. Publishes no ports; joins the shared `server-network` for nginx |
-| `compose.ip.yaml`                  | Phase A only: publishes the app on the public port. Turned on from `.env`       |
-| `.env.example`                     | Every setting, with phase A and phase B values                                  |
-| `backup.sh`                        | Daily database dump, 30 days kept, optional off-server copy                     |
-| `nginx/agrosoy-staging.http.conf`  | Step A6: HTTP only, serves the certificate challenge                            |
-| `nginx/agrosoy-staging.https.conf` | Step B3: HTTPS, HTTP redirects to it                                            |
-| `server-log.md`                    | Every change made on the server: removed, added, pending, how to undo           |
+| File                                  | What it is                                                                      |
+| ------------------------------------- | ------------------------------------------------------------------------------- |
+| `compose.yaml`                        | App + Postgres. Publishes no ports; joins the shared `server-network` for nginx |
+| `compose.ip.yaml`                     | Phase A only: publishes the app on the public port. Turned on from `.env`       |
+| `.env.example`                        | Every setting, with phase A and phase B values                                  |
+| `backup.sh`                           | Daily database dump, 30 days kept, optional off-server copy                     |
+| `row-counts.sql`                      | Rows per table, to check that two copies of the database match                  |
+| `nginx/agrosoy-staging.http.conf`     | Step P3: HTTP only, serves the certificate challenge for staging's new name     |
+| `nginx/agrosoy-staging.https.conf`    | Staging over HTTPS at `staging.agrosoil.marketia.store`                         |
+| `nginx/agrosoy-production.https.conf` | Production over HTTPS at `agrosoil.marketia.store`                              |
+| `server-log.md`                       | Every change made on the server: removed, added, pending, how to undo           |
 
 ## How it fits together
 
@@ -177,9 +181,8 @@ curl -sI -H "Host: agrosoil.marketia.store" http://127.0.0.1/
 
 Starts when the DNS record exists. Domain: `agrosoil.marketia.store`, given by the developer on
 12 November 2026 (the first one, `agrosoil.market-ia.shop`, went down when `market-ia.shop` expired on
-9 November). If production later takes this name, staging moves to another one (e.g.
-`demo-agrosoil.marketia.store`) by replacing the name in both `nginx/` files and repeating A6 and
-phase B.
+9 November). Production takes this name on the switch day, and staging moves to
+`staging.agrosoil.marketia.store` ([Production and staging](#production-and-staging)).
 
 The domain is renewed yearly by whoever holds its registrar account, not on this server: an expired
 domain takes the site down even though the server is fine.
@@ -251,11 +254,228 @@ docker exec nginx nginx -t && docker exec nginx nginx -s reload
 - Without `--cert-name`, `renew` also renews every other site's certificate that is due, so a
   server-wide schedule is for the server's admin to agree on.
 
-## Production (later)
+## Production and staging
 
-Same steps in `/home/apps/www/solution/agrosoy/production` with `ENVIRONMENT=production`, its own
-secrets, its own domain and nginx files named `agrosoy-production.*`, pointing to
-`agrosoy-production:3000`. It goes straight to phase B: real data never travels over plain HTTP.
+Administration has been working on staging as if it were the real system (D14, amended 15 December
+2026). So production starts as a **copy of staging's database**, on the same server, and takes
+staging's address; staging keeps the same data on a new name, for trying things:
+
+| Environment | Folder                                       | Address                                   | Containers                                    |
+| ----------- | -------------------------------------------- | ----------------------------------------- | --------------------------------------------- |
+| Production  | `/home/apps/www/solution/agrosoy/production` | `https://agrosoil.marketia.store`         | `agrosoy-production`, `agrosoy-production-db` |
+| Staging     | `/home/apps/www/solution/agrosoy/staging`    | `https://staging.agrosoil.marketia.store` | `agrosoy-staging`, `agrosoy-staging-db`       |
+
+People keep opening the same address; it simply becomes production. Staging shows a yellow banner on
+every page, "Sistema de pruebas" (`ENVIRONMENT=staging`). Data only goes from production to staging,
+never back.
+
+### Preparation (any day before; nothing changes for users)
+
+#### P1 · DNS for staging's new name
+
+In the registrar of `marketia.store`: an A record `staging.agrosoil` → `38.242.145.246`.
+
+- **Check:** `nslookup staging.agrosoil.marketia.store 1.1.1.1` returns `38.242.145.246`.
+- **Undo:** delete the record.
+
+#### P2 · Production's folder
+
+```bash
+mkdir -p /home/apps/www/solution/agrosoy/production/backups
+```
+
+From the repository on your computer (`row-counts.sql` goes to both folders):
+
+```bash
+scp deploy/compose.yaml deploy/backup.sh deploy/row-counts.sql root@38.242.145.246:/home/apps/www/solution/agrosoy/production/
+scp deploy/row-counts.sql root@38.242.145.246:/home/apps/www/solution/agrosoy/staging/
+scp deploy/nginx/agrosoy-production.https.conf deploy/nginx/agrosoy-staging.https.conf root@38.242.145.246:~/
+```
+
+On the server, a new `.env`, never a copy of staging's (each environment has its own secrets):
+
+```bash
+cd /home/apps/www/solution/agrosoy/production
+openssl rand -hex 24          # → POSTGRES_PASSWORD
+openssl rand -base64 32       # → BETTER_AUTH_SECRET
+nano .env
+chmod 600 .env && chmod +x backup.sh
+docker compose config -q && echo ok
+```
+
+```
+ENVIRONMENT=production
+# Step P4 replaces it with the commit that goes live.
+IMAGE_TAG=main
+PROXY_NETWORK=server-network
+POSTGRES_PASSWORD=<new>
+BETTER_AUTH_SECRET=<new>
+BETTER_AUTH_URL=https://agrosoil.marketia.store
+```
+
+No `COMPOSE_FILE` or `PUBLIC_PORT`: production never publishes a port, and gets no SMTP account yet.
+
+- **Check:** `ok`.
+- **Undo:** `rm -r /home/apps/www/solution/agrosoy/production` (only while nothing runs in it).
+
+#### P3 · Staging's certificate
+
+The live site isn't touched: this file only names the new address. From your computer:
+
+```bash
+scp deploy/nginx/agrosoy-staging.http.conf root@38.242.145.246:/home/apps/nginx-certbot-docker/conf/agrosoy-staging-cert.conf
+```
+
+On the server, from `/home/apps/nginx-certbot-docker`:
+
+```bash
+docker exec nginx nginx -t && docker exec nginx nginx -s reload
+docker compose run --rm certbot certonly --webroot --webroot-path /var/www/certbot/ -d staging.agrosoil.marketia.store --dry-run
+docker compose run --rm certbot certonly --webroot --webroot-path /var/www/certbot/ -d staging.agrosoil.marketia.store
+```
+
+- **Check:** `Successfully received certificate`; `https://agrosoil.marketia.store` still works.
+- **Undo:** `rm conf/agrosoy-staging-cert.conf`, `nginx -t`, reload; then
+  `docker compose run --rm certbot delete --cert-name staging.agrosoil.marketia.store`.
+
+#### P4 · Production's version
+
+Once `main` is pushed and CI is green, `git rev-parse origin/main` on your computer gives the
+commit: write it as `IMAGE_TAG` in production's `.env`.
+
+Staging is not updated yet: until the switch it is still the system administration works on, and
+the banner would tell them their entries aren't real. It moves to this version in step S5. If the
+version has migrations, production applies them on start after the restore, over staging's data.
+
+- **Check:** `grep IMAGE_TAG .env` in production's folder shows the commit.
+
+#### P5 · Rehearsal in production (recommended)
+
+The same restore as the switch day, with last night's backup. Nobody can reach production yet: no
+nginx file points to it.
+
+```bash
+cd /home/apps/www/solution/agrosoy/production
+docker compose pull
+docker compose up -d db
+docker compose exec -T db pg_restore -U agrosoy -d agrosoy --clean --if-exists < ../staging/backups/agrosoy-YYYY-MM-DD.dump
+docker compose up -d
+docker compose ps                                                    # app "Up … (healthy)"
+docker exec nginx curl -s http://agrosoy-production:3000/api/health  # {"status":"ok","database":true}
+```
+
+- **Check:** the health answer, and `docker compose logs --tail 30 app` shows no errors.
+- **Undo:** `docker compose down` (keeps the volume; the switch day restores over it).
+
+### Switch day (after hours, about an hour)
+
+Tell administration beforehand: from the agreed time nobody enters anything until you confirm.
+
+#### S1 · Close staging and take its last backup
+
+```bash
+cd /home/apps/www/solution/agrosoy/staging
+docker compose stop app              # the site answers 502 from here on: nothing more gets in
+./backup.sh                          # prints the file it wrote
+cp backups/agrosoy-YYYY-MM-DD.dump backups/antes-produccion.dump
+```
+
+#### S2 · Restore it in production
+
+```bash
+cd ../production
+docker compose stop app
+docker compose up -d db
+docker compose exec -T db pg_restore -U agrosoy -d agrosoy --clean --if-exists < ../staging/backups/antes-produccion.dump
+docker compose up -d
+docker compose ps
+docker exec nginx curl -s http://agrosoy-production:3000/api/health
+```
+
+#### S3 · Compare both databases
+
+```bash
+cd ../staging    && docker compose exec -T db psql -U agrosoy -d agrosoy -At < row-counts.sql > ~/rows-staging.txt
+cd ../production && docker compose exec -T db psql -U agrosoy -d agrosoy -At < row-counts.sql > ~/rows-production.txt
+diff ~/rows-staging.txt ~/rows-production.txt && echo "same rows"
+```
+
+- **Check:** `same rows`. Any difference: stop here and look before the switch.
+
+#### S4 · nginx: production takes the address, staging moves
+
+One reload swaps both. From `/home/apps/nginx-certbot-docker`:
+
+```bash
+cp conf/agrosoy-staging.conf ~/agrosoy-staging.conf.antes-produccion     # outside conf/
+cp ~/agrosoy-production.https.conf conf/agrosoy-production.conf
+cp ~/agrosoy-staging.https.conf conf/agrosoy-staging.conf
+rm conf/agrosoy-staging-cert.conf
+docker exec nginx nginx -t && docker exec nginx nginx -s reload
+```
+
+- **Check:** `curl -sI https://agrosoil.marketia.store/` answers `307` to `/login` (production's
+  app is the one running).
+- **Undo:** `cp ~/agrosoy-staging.conf.antes-produccion conf/agrosoy-staging.conf`,
+  `rm conf/agrosoy-production.conf`, `nginx -t`, reload, and `docker compose start app` in staging.
+
+`agrosoy-production.conf` now sorts first, so production is the site that answers for unknown names
+and the bare IP, as staging did (server-log.md, 2026-11-02/03).
+
+#### S5 · Staging on its new name and version
+
+Staging's `IMAGE_TAG` is `main`, so `pull` brings the version with the banner (P4's commit or a
+newer one).
+
+```bash
+cd /home/apps/www/solution/agrosoy/staging
+cp .env .env.antes-produccion
+nano .env                            # BETTER_AUTH_URL=https://staging.agrosoil.marketia.store
+docker compose pull && docker compose up -d
+```
+
+- **Check:** `https://staging.agrosoil.marketia.store` opens with the yellow banner;
+  `https://agrosoil.marketia.store` opens without it.
+- **Undo:** `cp .env.antes-produccion .env && docker compose up -d`.
+
+#### S6 · Production's backups
+
+```bash
+cd /home/apps/www/solution/agrosoy/production
+./backup.sh && ls -lh backups/
+crontab -e
+# 30 3 * * * cd /home/apps/www/solution/agrosoy/production && ./backup.sh >> backups/backup.log 2>&1
+```
+
+Off the server, once Agrosoil's account exists: `rclone config`, then put `RCLONE_REMOTE=<remote>:agrosoil`
+before `./backup.sh` in that cron line.
+
+#### S7 · Open it
+
+- Sign in at `https://agrosoil.marketia.store` (production has its own session secret, so everyone
+  signs in again once) and compare a few balances and stock figures with staging.
+- Tell administration it's open, and that staging is the yellow one, for trying things only.
+- In staging, administration deactivates whoever shouldn't use it (the technicians, say).
+- Write the day in [server-log.md](server-log.md).
+
+### Releasing a version
+
+1. Merge into `main`; CI publishes the image as `:main` and `:<sha>`.
+2. Staging: `./backup.sh && docker compose pull && docker compose up -d`. Administration tries it.
+3. Production: `./backup.sh`, set `IMAGE_TAG=<that sha>` in `.env`, then
+   `docker compose pull && docker compose up -d`. A version with migrations is rehearsed first on a
+   copy of production's database, as always.
+
+### Refreshing staging with production's data
+
+Only in that direction. Staging must run the same version as production or a newer one.
+
+```bash
+cd /home/apps/www/solution/agrosoy/production && ./backup.sh
+cd ../staging && ./backup.sh && docker compose stop app
+docker compose exec -T db pg_restore -U agrosoy -d agrosoy --clean --if-exists < ../production/backups/agrosoy-YYYY-MM-DD.dump
+docker compose up -d
+```
 
 ## Email (optional)
 
@@ -264,17 +484,18 @@ an SMTP account in the environment's `.env` (variables in `.env.example`), then 
 to recreate the app with them. On start the log says `Correos diarios activos`. In the app,
 Administración → Correos shows the account, sends you a test and lists what went out.
 
-Set it only where emails should go: a staging with a copy of the real users would write to them too.
+Production only: staging has a copy of the real users and would write to them too.
 
 ## Everyday operations
 
-All commands run in the environment's folder: `cd /home/apps/www/solution/agrosoy/staging`.
+All commands run in the environment's folder: `cd /home/apps/www/solution/agrosoy/<environment>`
+(`production` or `staging`).
 
 | Task                         | Command                                                                                                            |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Deploy the latest `main`     | `./backup.sh && docker compose pull && docker compose up -d`                                                       |
+| Deploy the latest `main`     | Staging: `./backup.sh && docker compose pull && docker compose up -d`. Production: see "Releasing a version"       |
 | Pin or roll back to a commit | set `IMAGE_TAG=<sha>` in `.env`, then `docker compose up -d`                                                       |
-| Is it up?                    | `docker compose ps` and `docker exec nginx curl -s http://agrosoy-staging:3000/api/health`                         |
+| Is it up?                    | `docker compose ps` and `docker exec nginx curl -s http://agrosoy-<environment>:3000/api/health`                   |
 | Logs                         | `docker compose logs -f app`                                                                                       |
 | Backup now                   | `./backup.sh`                                                                                                      |
 | Restore a backup             | `docker compose exec -T db pg_restore -U agrosoy -d agrosoy --clean --if-exists < backups/agrosoy-YYYY-MM-DD.dump` |
