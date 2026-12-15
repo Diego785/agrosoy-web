@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { Suspense } from "react";
+import { EnvironmentBanner } from "@/shared/presentation/environment-banner";
 import { Toaster } from "@/shared/presentation/ui/sonner";
 import "./globals.css";
 
@@ -17,6 +19,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="es-BO" className={`${sans.variable} ${mono.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
+        <Suspense>
+          <EnvironmentBanner />
+        </Suspense>
         {children}
         <Toaster position="top-center" richColors />
       </body>

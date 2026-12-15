@@ -164,6 +164,22 @@ network and nginx proxies to it by container name, with one `.conf` file of ours
 second proxy on ports 80/443 isn't possible on that server, and following its conventions keeps our
 changes inside our own folder and file.
 
+**Amended (15 December 2026), production from staging's data:** administration has been working on
+staging as if it were the real system, so production starts as a copy of staging's database instead
+of an empty one. On the switch day production takes staging's address, `agrosoil.marketia.store`, so
+nobody changes how they open the system, and staging moves to `staging.agrosoil.marketia.store` with
+the same data, for trying things. Both stay on the same server for now; Agrosoil's own subdomain can
+come later. From then on:
+
+- staging shows a banner on every page, "Sistema de pruebas", read from `ENVIRONMENT` at run time, so
+  the one image serves both;
+- data only flows from production to staging (to refresh it), never back;
+- staging follows `main`, and production pins the commit staging tested (`IMAGE_TAG`);
+- only production gets an SMTP account, since staging has the real users too.
+
+Why: two environments with identical data look identical, and one sale typed in the wrong one is
+only noticed when a balance doesn't match. Pinning production keeps an untested `main` off it.
+
 ## D15 · Language and time
 
 **Decision:** code, identifiers, comments, docs and commits in English; user-facing text in
