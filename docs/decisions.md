@@ -932,6 +932,12 @@ reason, sends the count back to be counted again, or cancels it with a reason.
 and the base of each warehouse's opening stock. Administration rarely approves on the day of the
 count, and the warehouse keeps selling meanwhile.
 
+**Amended on 17 December 2026:** counting Santa Rosa on her own, administration expected the stock
+to appear when she opened the count and read the column of zeros as nothing recorded. A
+warehouse's first count now says it will be the opening stock from the moment it is opened ("Stock
+inicial" and one line on its page), not only once approved, and the system's column is called
+"Antes del conteo". Approval still decides it: a count cancelled leaves the next one as the first.
+
 ## D54 · A note says where its product comes from, and each line its lot
 
 **Decision:** once inventory runs (D51), a delivery note says where its product comes from ("Sale
@@ -1307,3 +1313,14 @@ before paying doesn't ask for a new approval. Position and zone are still read f
 technician. Each change is in the change log under who made it, as the technician's own are; a
 paid report stays closed. Returning a report is still there for what only the technician can
 answer.
+
+**Amended on 17 December 2026:** administration's review of the first real reports (16 December):
+
+- The control code isn't printed on invoices any more, so the field is "N° de factura o recibo",
+  on the form, the report and the PDF. The column keeps its name, `control_code`, and what was typed
+  in it.
+- The kilometres driven come from the week's first and last fuel loads, and some technicians leave
+  the odometer out. A report isn't sent while either lacks it (one load alone counts as both); the
+  loads between them may go without. Reports already sent aren't checked again.
+- Vehicle costs that Agrosoil pays outside any report (bank or cash), entered by administration or
+  the keeper, are a new request: the developer and David decide on it apart.

@@ -79,7 +79,10 @@ describe("counts and opening stock (proposal, section 7; D51)", () => {
     });
     await saveCountLine(deps(), saul, id, { presentationId: ids.fulvin, lotCode: "f 22", quantity: "200" });
     await saveCountLine(deps(), saul, id, { presentationId: ids.energy, quantity: "12,5" });
+    // Said before anyone approves it, so nobody expects stock from opening it (administration, 16 December).
+    expect((await getCount(deps(), saul, id)).isOpening).toBe(true);
     await submitCount(deps(), saul, id);
+    expect((await listCounts(deps(), admin)).map((count) => count.isOpening)).toEqual([true]);
     await approveCount(deps(), admin, id, { reason: "Conteo de inicio del sistema" });
 
     expect(await held(warehouseId)).toEqual({ "Fulvin 40-22 F-22": "200.000", "4-energy S/L": "12.500" });
@@ -135,6 +138,7 @@ describe("counts and opening stock (proposal, section 7; D51)", () => {
       admin.id,
     );
     const review = await getCount(deps(), admin, second.id);
+    expect(review.isOpening).toBe(false);
     expect(review.lines.map((line) => [line.lot.code, line.system, line.counted])).toEqual([
       ["S/L", "10.000", null],
       ["F-22", "200.000", "195.000"],
@@ -178,7 +182,11 @@ describe("counts and opening stock (proposal, section 7; D51)", () => {
     expect(reopened.lines.map((row) => row.system)).toEqual([null]);
     await removeCountLine(deps(), saul, id, reopened.lines[0]!.id);
     await cancelCount(deps(), admin, id, { reason: "Se abrió por error" });
-    expect((await listCounts(deps(), saul)).map((count) => count.status)).toEqual(["cancelled"]);
-    await openCount(deps(), admin, { warehouseId, countDate: "2026-12-01" });
+    expect((await listCounts(deps(), saul)).map((count) => [count.status, count.isOpening])).toEqual([
+      ["cancelled", false],
+    ]);
+    const next = await openCount(deps(), admin, { warehouseId, countDate: "2026-12-01" });
+    // A cancelled count leaves the warehouse without opening stock, so the next one still is.
+    expect((await getCount(deps(), admin, next.id)).isOpening).toBe(true);
   });
 });

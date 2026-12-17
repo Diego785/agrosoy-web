@@ -482,6 +482,30 @@ describe("weekly expense reports (M10, D30, D68)", () => {
     });
   });
 
+  it("isn't sent while the week's first or last fuel load lacks the odometer", async () => {
+    const { favio } = await people();
+    const { id } = await startExpenseReport(deps(), favio, { weekOf: "2026-11-24", cashAdvance: "" });
+    const fuel = (expenseDate: string, odometer = "") =>
+      expense({ expenseDate, category: "fuel", amount: "200", odometer });
+    await addExpense(deps(), favio, id, fuel("2026-11-24", "125000"));
+    await addExpense(deps(), favio, id, fuel("2026-11-26"));
+    await addExpense(deps(), favio, id, fuel("2026-11-28"));
+    await expect(submitExpenseReport(deps(), favio, id)).rejects.toMatchObject({
+      details: {
+        fieldErrors: {
+          root: [
+            "Falta el kilometraje en la carga de combustible del 28/11/2026: la primera y la última carga de la semana lo llevan.",
+          ],
+        },
+      },
+    });
+    // The load between them may go without it.
+    const last = (await getExpenseReport(deps(), favio, id)).expenses.at(-1)!;
+    await updateExpense(deps(), favio, last.id, fuel("2026-11-28", "125600"));
+    await submitExpenseReport(deps(), favio, id);
+    expect((await getExpenseReport(deps(), favio, id)).status).toBe("submitted");
+  });
+
   it("adds up reports 14 and 15 from the reports already sent", async () => {
     const { favio, saul, liz, vehicleId } = await people();
     const week = async (
@@ -496,7 +520,7 @@ describe("weekly expense reports (M10, D30, D68)", () => {
       if (send) await submitExpenseReport(deps(), technician, id);
     };
     await week(favio, "2026-11-24", [
-      { category: "fuel", amount: "400" },
+      { category: "fuel", amount: "400", odometer: "125000" },
       { category: "vehicle_repairs", amount: "1000", paidBy: "company", vehicleId },
     ]);
     await week(favio, "2026-12-01", [

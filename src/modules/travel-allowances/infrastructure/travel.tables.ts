@@ -99,7 +99,7 @@ export const travelExpenses = pgTable(
     vehicleId: uuid().references(() => vehicles.id),
     /** Kilometers on the odometer when refueling. */
     odometer: integer(),
-    /** The invoice's control code. */
+    /** The invoice or receipt number; it held the control code until 16 December (D68). */
     controlCode: text(),
     description: text(),
     ...timestamps,

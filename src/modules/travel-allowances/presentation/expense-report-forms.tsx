@@ -329,11 +329,14 @@ export const ExpenseForm = resetOnLeave(function ExpenseForm({
               aria-invalid={!!errors.odometer}
               {...form.register("odometer")}
             />
+            <FieldDescription>Obligatorio en la primera y la última carga de la semana.</FieldDescription>
             <FieldError errors={[errors.odometer]} />
           </Field>
         )}
         <Field data-invalid={!!errors.controlCode}>
-          <FieldLabel htmlFor="controlCode">Código de control</FieldLabel>
+          <FieldLabel htmlFor="controlCode">
+            N° de factura o recibo<span className="font-normal text-muted-foreground"> (opcional)</span>
+          </FieldLabel>
           <Input id="controlCode" aria-invalid={!!errors.controlCode} {...form.register("controlCode")} />
           <FieldError errors={[errors.controlCode]} />
         </Field>

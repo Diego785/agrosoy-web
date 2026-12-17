@@ -14,7 +14,9 @@ export function drizzleCountRepository(executor: DbExecutor): CountRepository {
         warehouse: { id: warehouses.id, name: warehouses.name, keeperId: warehouses.keeperId },
         countDate: stockCounts.countDate,
         status: stockCounts.status,
-        isOpening: stockCounts.isOpening,
+        // Approval stores it; until then a count is the opening one while its warehouse has none
+        // approved, so the page can say so before anyone approves it (administration, 16 December).
+        isOpening: sql<boolean>`(${stockCounts.isOpening} or (${stockCounts.status} in ('open', 'submitted') and not exists (select 1 from stock_counts approved where approved.warehouse_id = ${stockCounts.warehouseId} and approved.status = 'approved')))`,
         reason: stockCounts.reason,
         openedByName: users.name,
         submittedAt: stockCounts.submittedAt,

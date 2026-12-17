@@ -323,7 +323,7 @@ function ExpenseItem({ report, expense }: { report: ExpenseReportView; expense: 
     formatDate(expense.expenseDate),
     expense.vehicle?.name,
     expense.odometer !== null && `${expense.odometer.toLocaleString("es-BO")} km`,
-    expense.controlCode && `Cód. ${expense.controlCode}`,
+    expense.controlCode && `N° ${expense.controlCode}`,
   ].filter(Boolean);
   const receipt = expense.receiptId ? expenseReceiptPath(expense.id, expense.receiptId) : null;
   return (

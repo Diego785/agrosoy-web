@@ -262,7 +262,7 @@ export function countDifferencesSections(report: CountDifferences, filter: Repor
       [
         ...header,
         ...LOT_COLUMNS,
-        { key: "system", label: "Sistema", kind: "quantity" },
+        { key: "system", label: "Antes del conteo", kind: "quantity" },
         { key: "counted", label: "Contado", kind: "quantity" },
         { key: "difference", label: "Diferencia", kind: "quantity" },
         { key: "unit", label: "Unidad", kind: "text" },

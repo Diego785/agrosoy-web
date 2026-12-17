@@ -28,6 +28,7 @@ here because any move to another domain repeats them:
 | `.env.example`                        | Every setting, with phase A and phase B values                                  |
 | `backup.sh`                           | Daily database dump, 30 days kept, optional off-server copy                     |
 | `row-counts.sql`                      | Rows per table, to check that two copies of the database match                  |
+| `cleanup-demo-data.sql`               | One-off: removes the demo and test data from production before it opens         |
 | `nginx/agrosoy-staging.http.conf`     | Step P3: HTTP only, serves the certificate challenge for staging's new name     |
 | `nginx/agrosoy-staging.https.conf`    | Staging over HTTPS at `staging.agrosoil.marketia.store`                         |
 | `nginx/agrosoy-production.https.conf` | Production over HTTPS at `agrosoil.marketia.store`                              |
@@ -382,8 +383,16 @@ cp backups/agrosoy-YYYY-MM-DD.dump backups/antes-produccion.dump
 
 #### S2 · Restore it in production
 
+If `main` got a newer release after P4, put its commit in production's `.env` (`IMAGE_TAG`) first;
+`docker compose pull` below brings it. From your computer, the clean-up script for S3b:
+
+```bash
+scp deploy/cleanup-demo-data.sql root@38.242.145.246:/home/apps/www/solution/agrosoy/production/
+```
+
 ```bash
 cd ../production
+docker compose pull
 docker compose stop app
 docker compose up -d db
 docker compose exec -T db pg_restore -U agrosoy -d agrosoy --clean --if-exists < ../staging/backups/antes-produccion.dump
@@ -401,6 +410,23 @@ diff ~/rows-staging.txt ~/rows-production.txt && echo "same rows"
 ```
 
 - **Check:** `same rows`. Any difference: stop here and look before the switch.
+
+#### S3b · Clean up the demo data in production
+
+[cleanup-demo-data.sql](cleanup-demo-data.sql) removes what demos and tests left (its header lists
+it). It stops on its own if a real balance or the stock would change, or if the data isn't what it
+expects. A dry run first, then the real one:
+
+```bash
+docker compose exec -T db psql -U agrosoy -d agrosoy -v dry_run=1 < cleanup-demo-data.sql
+docker compose exec -T db psql -U agrosoy -d agrosoy < cleanup-demo-data.sql
+```
+
+- **Check:** the dry run ends in `Dry run: nothing was changed.` with the customer of notes 1000 and
+  2000 as the only balance that moves; the real one ends in `Clean-up committed.`
+- **Undo:** S2 again (staging still holds everything), then S3.
+- From here production no longer has the same rows as staging; staging is refreshed from production
+  once it is open ("Refreshing staging with production's data").
 
 #### S4 · nginx: production takes the address, staging moves
 
@@ -421,6 +447,19 @@ docker exec nginx nginx -t && docker exec nginx nginx -s reload
 
 `agrosoy-production.conf` now sorts first, so production is the site that answers for unknown names
 and the bare IP, as staging did (server-log.md, 2026-11-02/03).
+
+**If staging's new name has no certificate yet** (P1 or P3 still pending), production goes live
+anyway and staging waits, stopped since S1. Instead of the block above:
+
+```bash
+cp conf/agrosoy-staging.conf ~/agrosoy-staging.conf.antes-produccion     # outside conf/
+cp ~/agrosoy-production.https.conf conf/agrosoy-production.conf
+rm conf/agrosoy-staging.conf
+docker exec nginx nginx -t && docker exec nginx nginx -s reload
+```
+
+Once the DNS record exists, P3, then `cp ~/agrosoy-staging.https.conf conf/agrosoy-staging.conf`,
+`rm conf/agrosoy-staging-cert.conf`, `nginx -t`, reload, and S5.
 
 #### S5 · Staging on its new name and version
 
