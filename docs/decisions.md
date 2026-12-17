@@ -180,6 +180,11 @@ come later. From then on:
 Why: two environments with identical data look identical, and one sale typed in the wrong one is
 only noticed when a balance doesn't match. Pinning production keeps an untested `main` off it.
 
+**Amended on 17 December 2026, no banner:** the developer dropped staging's banner. For Agrosoil
+there is one system, the one they use; staging's address is only for the developer's and David's
+trials, so nobody at Agrosoil types into the wrong one. It also let staging, still the system
+administration works on until the switch, take each version before production opens.
+
 ## D15 · Language and time
 
 **Decision:** code, identifiers, comments, docs and commits in English; user-facing text in
