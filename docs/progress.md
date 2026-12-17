@@ -30,7 +30,18 @@ up without re-reading the whole history.
   staging's backup of 15 December: a dry run, the real run, and a second run refused.
 - **Switch without staging's name:** if David's DNS record isn't there yet, production goes live and
   staging waits, stopped (README, S4).
-- **Next:** merge into `main`, push, pin production on the new commit, and the switch.
+- **Afternoon (branch `fix/no-staging-banner`):** `main` pushed and production pinned on `2324a5c`
+  (healthy, migrations applied). Santa Rosa's opening count had 80 units of 4-Energy lot 20230901
+  from a report of 8 December; 40 had been sold on 10 December with notes older than the opening,
+  and administration had recorded and then voided a withdrawal to bring them down.
+  `deploy/fix-santa-rosa-opening.sql` set the opening to 40 and removed the voided withdrawal on
+  staging (rehearsed on that day's backup; only those rows changed). The banner is gone (D14
+  amended): for Agrosoil there is one system, so staging takes each version too.
+- **Ideas from the afternoon, not built:** a partial count (administration picks the products; the
+  rest of the warehouse isn't touched), to correct one product without recounting the warehouse;
+  rejecting a withdrawal dated before the warehouse's opening stock. Administration has another
+  remark on product descriptions, to be asked about.
+- **Next:** staging on the new version, and the switch.
 
 ## 2026-12-15 (branch `feature/production`, from `main`)
 

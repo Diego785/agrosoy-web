@@ -266,9 +266,9 @@ staging's address; staging keeps the same data on a new name, for trying things:
 | Production  | `/home/apps/www/solution/agrosoy/production` | `https://agrosoil.marketia.store`         | `agrosoy-production`, `agrosoy-production-db` |
 | Staging     | `/home/apps/www/solution/agrosoy/staging`    | `https://staging.agrosoil.marketia.store` | `agrosoy-staging`, `agrosoy-staging-db`       |
 
-People keep opening the same address; it simply becomes production. Staging shows a yellow banner on
-every page, "Sistema de pruebas" (`ENVIRONMENT=staging`). Data only goes from production to staging,
-never back.
+People keep opening the same address; it simply becomes production. Both look the same, with no
+banner (D14, amended on 17 December 2026): for Agrosoil there is one system, and only the developer
+and David use staging's address. Data only goes from production to staging, never back.
 
 ### Preparation (any day before; nothing changes for users)
 
@@ -344,9 +344,9 @@ docker compose run --rm certbot certonly --webroot --webroot-path /var/www/certb
 Once `main` is pushed and CI is green, `git rev-parse origin/main` on your computer gives the
 commit: write it as `IMAGE_TAG` in production's `.env`.
 
-Staging is not updated yet: until the switch it is still the system administration works on, and
-the banner would tell them their entries aren't real. It moves to this version in step S5. If the
-version has migrations, production applies them on start after the restore, over staging's data.
+Staging, still the system administration works on, gets the same version with
+`docker compose pull && docker compose up -d` in its folder, after `./backup.sh`. If the version has
+migrations, each environment applies them on start.
 
 - **Check:** `grep IMAGE_TAG .env` in production's folder shows the commit.
 
@@ -463,8 +463,7 @@ Once the DNS record exists, P3, then `cp ~/agrosoy-staging.https.conf conf/agros
 
 #### S5 · Staging on its new name and version
 
-Staging's `IMAGE_TAG` is `main`, so `pull` brings the version with the banner (P4's commit or a
-newer one).
+Staging's `IMAGE_TAG` is `main`, so `pull` brings the latest version (P4's commit or a newer one).
 
 ```bash
 cd /home/apps/www/solution/agrosoy/staging
@@ -473,8 +472,8 @@ nano .env                            # BETTER_AUTH_URL=https://staging.agrosoil.
 docker compose pull && docker compose up -d
 ```
 
-- **Check:** `https://staging.agrosoil.marketia.store` opens with the yellow banner;
-  `https://agrosoil.marketia.store` opens without it.
+- **Check:** `https://staging.agrosoil.marketia.store` and `https://agrosoil.marketia.store` both
+  open the login page.
 - **Undo:** `cp .env.antes-produccion .env && docker compose up -d`.
 
 #### S6 · Production's backups
