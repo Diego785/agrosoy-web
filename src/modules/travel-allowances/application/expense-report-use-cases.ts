@@ -9,6 +9,7 @@ import { Money } from "@/shared/domain/money";
 import { optionalText } from "@/shared/domain/text";
 import {
   categoryTotals,
+  fuelLoadsMissingOdometer,
   isInWeek,
   isVehicleCost,
   limitUse,
@@ -300,6 +301,19 @@ export async function submitExpenseReport(
   if (report.expenses.length === 0 && Money.parse(report.cashAdvance, "BOB").isZero()) {
     throw new DomainError("VALIDATION_FAILED", {
       fieldErrors: { root: ["Agrega al menos un gasto antes de enviarlo."] },
+    });
+  }
+  const missing = fuelLoadsMissingOdometer(report.expenses);
+  if (missing.length > 0) {
+    const dates = missing.map((expense) => expense.expenseDate.split("-").reverse().join("/"));
+    throw new DomainError("VALIDATION_FAILED", {
+      fieldErrors: {
+        root: [
+          missing.length === 1
+            ? `Falta el kilometraje en la carga de combustible del ${dates[0]}: la primera y la última carga de la semana lo llevan.`
+            : `Falta el kilometraje en la primera y la última carga de combustible (${dates.join(" y ")}).`,
+        ],
+      },
     });
   }
   await moveReport(

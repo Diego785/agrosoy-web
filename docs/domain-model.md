@@ -297,8 +297,9 @@ Modeled on Agrosoil's weekly expense spreadsheet (D30, D68). Amounts in bolivian
   paid, keeping its state (D68). Management returns a submitted or approved report to draft with a
   reason.
 - **Expense:** date, category (`fuel`, `lodging`, `food`, `tolls`, `entertainment`,
-  `vehicle_repairs`, `vehicle_accessories`, `other`), amount, invoice control code, observation,
-  optional receipt photo. Fuel records the odometer; entertainment says what it was for and
+  `vehicle_repairs`, `vehicle_accessories`, `other`), amount, invoice or receipt number, observation,
+  optional receipt photo. Fuel records the odometer, required on the week's first and last load
+  before the report is sent; entertainment says what it was for and
   "other" what it was. Maintenance and accessories name a vehicle and say who paid: the technician
   or the company; everything else is the technician's.
 - **Result:** subtotal of what the technician paid minus the **cash advanced** = amount reimbursed

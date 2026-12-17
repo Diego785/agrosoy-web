@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   categoryTotals,
+  fuelLoadsMissingOdometer,
   isInWeek,
   limitUse,
   monthsOfWeek,
@@ -61,5 +62,23 @@ describe("an expense report's totals", () => {
       limit: "4800.00",
       remaining: "-200.00",
     });
+  });
+});
+
+describe("the odometer on fuel loads (administration, 16 December)", () => {
+  const fuel = (id: string, odometer: number | null) => ({ id, category: "fuel" as const, odometer });
+  const food = { id: "food", category: "food" as const, odometer: null };
+
+  it("asks for it on the week's first and last load only", () => {
+    const loads = [fuel("mon", null), food, fuel("wed", null), fuel("fri", 125400)];
+    expect(fuelLoadsMissingOdometer(loads).map((expense) => expense.id)).toEqual(["mon"]);
+    expect(fuelLoadsMissingOdometer([fuel("mon", 125000), fuel("wed", null), fuel("fri", 125400)])).toEqual(
+      [],
+    );
+  });
+
+  it("asks for it on a single load, and on nothing in a week without fuel", () => {
+    expect(fuelLoadsMissingOdometer([food, fuel("tue", null)]).map((expense) => expense.id)).toEqual(["tue"]);
+    expect(fuelLoadsMissingOdometer([food])).toEqual([]);
   });
 });

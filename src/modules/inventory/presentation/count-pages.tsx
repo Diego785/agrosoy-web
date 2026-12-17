@@ -199,7 +199,7 @@ function CountLines({
             <TableRow>
               <TableHead>Producto</TableHead>
               <TableHead>Lote</TableHead>
-              {withSystem && <TableHead className="text-right">Sistema</TableHead>}
+              {withSystem && <TableHead className="text-right">Antes del conteo</TableHead>}
               <TableHead className="text-right">Contado</TableHead>
               {withSystem && <TableHead className="text-right">Diferencia</TableHead>}
               {removable && (
@@ -268,7 +268,7 @@ function CountLines({
             </div>
             <CardField label="Lote">{line.lot.code}</CardField>
             {withSystem && (
-              <CardField label="Sistema">
+              <CardField label="Antes del conteo">
                 {stockQuantityLabel(line.presentation, line.system ?? "0")}
               </CardField>
             )}
@@ -315,10 +315,15 @@ export async function CountDetail({ params }: { params: Promise<{ id: string }> 
               : " El encargado del almacén está contando.")}
           {count.status === "submitted" &&
             (canManage
-              ? " El encargado terminó: revisa las diferencias y apruébalas, o pide que vuelva a contar."
+              ? " Ya se terminó de contar: revisa las diferencias y apruébalas, o pide que se vuelva a contar."
               : " Terminado; espera que administración apruebe las diferencias.")}
           {count.reason && ` Motivo: ${count.reason}`}
         </p>
+        {count.isOpening && count.status !== "approved" && (
+          <p className="text-sm font-medium">
+            Es el primer conteo de este almacén: al aprobarlo, lo contado queda como stock inicial.
+          </p>
+        )}
       </section>
 
       {canEnter && <CountLineForm countId={count.id} presentations={presentations} />}

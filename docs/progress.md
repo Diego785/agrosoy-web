@@ -3,6 +3,35 @@
 What has been done, newest first. Each working session adds an entry, so the next one can pick
 up without re-reading the whole history.
 
+## 2026-12-17 (branch `fix/administration-feedback`, from `main`)
+
+- **Administration's audios of 16 December** (count of Santa Rosa, first real travel reports):
+  - **Counts (D53 amended):** a warehouse's first count shows "Stock inicial" and says it will be
+    the opening stock from the moment it is opened, not only once approved; the repository works it
+    out (`isOpening`) while no count of the warehouse is approved. The system's column is "Antes del
+    conteo", and the review line no longer says the keeper finished, since administration may count.
+  - **Travel allowances (D68 amended):** "Código de control" is "N° de factura o recibo" on the form,
+    the report and the PDF (same column). A report isn't sent while the week's first or last fuel
+    load lacks the odometer (`fuelLoadsMissingOdometer`); the form says so under the field.
+  - Tests: the opening flag before approval and after a cancellation, the odometer rule (domain and
+    the whole flow); a report-14 test now gives its fuel load an odometer.
+- **Data in staging:** the zones Chiquitos and Cuatro Cañadas, created by us at the start, renamed
+  Norte and Este in the app (administration asked for those two on 7 November).
+- **New request, outside the scope:** vehicle costs Agrosoil pays outside any report, entered by
+  administration or the keeper. Waits for David's decision.
+- **Production rehearsal on the server** (P2, P4, P5): production's folder and `.env`, staging's
+  backup of 15 December restored, the app healthy on `69fe72e`. Nobody reaches it yet.
+- **Clean-up before production opens** (`deploy/cleanup-demo-data.sql`, README step S3b): removes the
+  276 notes voided by undone conversions, the developer's and David's test notes, receipts, charges
+  and the count cancelled on 11 December, with their ledger entries and reversals, allocations,
+  photos, change-log rows and every session. It stops if a real balance or the stock would move; only
+  the customer of test notes 1000 and 2000 changes (US$ 850). Receipt 6, a real payment allocated to
+  a note an undone conversion voided, keeps its campaign and amount without that note. Rehearsed on
+  staging's backup of 15 December: a dry run, the real run, and a second run refused.
+- **Switch without staging's name:** if David's DNS record isn't there yet, production goes live and
+  staging waits, stopped (README, S4).
+- **Next:** merge into `main`, push, pin production on the new commit, and the switch.
+
 ## 2026-12-15 (branch `feature/production`, from `main`)
 
 - **Production from staging's data (D14 amended):** administration has worked on staging as the real

@@ -85,7 +85,7 @@ export function ExpenseReportPdf({
           { header: "Fecha", width: "9%" },
           { header: "Categoría", width: "17%" },
           { header: "Detalle", width: "24%" },
-          { header: "Código de control", width: "16%" },
+          { header: "N° de factura o recibo", width: "16%" },
           { header: "Vehículo / km", width: "14%" },
           { header: "Viáticos Bs", width: "10%", align: "right" },
           { header: "Agrosoil Bs", width: "10%", align: "right" },

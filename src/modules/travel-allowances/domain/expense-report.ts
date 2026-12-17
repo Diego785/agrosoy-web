@@ -36,6 +36,19 @@ export function needsDescription(category: ExpenseCategory): boolean {
   return category === "entertainment" || category === "other";
 }
 
+/**
+ * The week's first and last fuel loads give the kilometres driven, so a report isn't sent while
+ * either lacks the odometer; the loads between them may (administration, 16 December). Expenses come
+ * in the order the report lists them, by date.
+ */
+export function fuelLoadsMissingOdometer<T extends { category: ExpenseCategory; odometer: number | null }>(
+  expenses: readonly T[],
+): T[] {
+  const fuel = expenses.filter((expense) => expense.category === "fuel");
+  const ends = fuel.length > 1 ? [fuel[0]!, fuel[fuel.length - 1]!] : fuel;
+  return ends.filter((expense) => expense.odometer === null);
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function shift(isoDate: string, days: number): string {

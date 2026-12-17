@@ -154,6 +154,7 @@ export type CountView = {
   warehouse: { id: string; name: string; keeperId: string | null };
   countDate: string;
   status: CountStatus;
+  /** Approved as its warehouse's opening stock, or open or waiting while the warehouse has none approved. */
   isOpening: boolean;
   /** Why administration approved or cancelled it. */
   reason: string | null;
