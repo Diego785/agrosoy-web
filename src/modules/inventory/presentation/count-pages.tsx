@@ -21,7 +21,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/shared/presentation/ui/table";
-import { canEnterCount, countFormOptions, getCount, listCounts } from "../application/count-use-cases";
+import {
+  canEnterCount,
+  countFormOptions,
+  getCount,
+  listCounts,
+  openCountOptions,
+} from "../application/count-use-cases";
 import type { CountLineView, CountView } from "../application/inventory-ports";
 import { listWarehouses } from "../application/warehouse-use-cases";
 import type { CountStatus } from "../domain/count";
@@ -94,6 +100,7 @@ export async function CountsTable() {
                   {count.isOpening && (
                     <span className="ml-2 text-xs text-muted-foreground">stock inicial</span>
                   )}
+                  {count.partial && <span className="ml-2 text-xs text-muted-foreground">parcial</span>}
                 </TableCell>
                 <TableCell className="text-right tabular-nums">{count.lineCount}</TableCell>
                 <TableCell className="text-muted-foreground">{count.openedByName ?? "—"}</TableCell>
@@ -123,7 +130,10 @@ export async function CountsTable() {
               </Link>
               <StatusBadge status={count.status} />
             </div>
-            <CardField label="Fecha">{formatDate(count.countDate)}</CardField>
+            <CardField label="Fecha">
+              {formatDate(count.countDate)}
+              {count.isOpening ? " · stock inicial" : count.partial ? " · parcial" : ""}
+            </CardField>
             <CardField label="Lotes contados">{count.lineCount}</CardField>
           </CardListItem>
         ))}
@@ -153,11 +163,19 @@ export function CountsTableSkeleton() {
 
 export async function NewCount() {
   const actor = await requireActor();
-  const warehouses = (await listWarehouses(warehouseDeps(getDb()), actor)).filter(
-    (warehouse) => warehouse.isActive,
-  );
+  const db = getDb();
+  const [warehouses, { presentations, openedWarehouseIds }] = await Promise.all([
+    listWarehouses(warehouseDeps(db), actor),
+    openCountOptions(countDeps(db), actor),
+  ]);
   return (
-    <OpenCountForm warehouses={warehouses.map(({ id, name }) => ({ id, name }))} today={todayInBolivia()} />
+    <OpenCountForm
+      warehouses={warehouses
+        .filter((warehouse) => warehouse.isActive)
+        .map(({ id, name }) => ({ id, name, opened: openedWarehouseIds.includes(id) }))}
+      presentations={presentations}
+      today={todayInBolivia()}
+    />
   );
 }
 
@@ -296,7 +314,11 @@ export async function CountDetail({ params }: { params: Promise<{ id: string }> 
   });
   const canManage = can(actor, "inventory.manage");
   const canEnter = count.status === "open" && canEnterCount(actor, count);
-  const { presentations } = canEnter ? await countFormOptions(deps, actor) : { presentations: [] };
+  const { presentations: all } = canEnter ? await countFormOptions(deps, actor) : { presentations: [] };
+  const presentations =
+    count.products.length > 0
+      ? all.filter((presentation) => count.products.some((product) => product.id === presentation.id))
+      : all;
 
   return (
     <div className="flex max-w-4xl flex-col gap-6">
@@ -323,6 +345,22 @@ export async function CountDetail({ params }: { params: Promise<{ id: string }> 
           <p className="text-sm font-medium">
             Es el primer conteo de este almacén: al aprobarlo, lo contado queda como stock inicial.
           </p>
+        )}
+        {count.products.length > 0 && (
+          <div className="flex flex-col gap-1.5 text-sm">
+            <p className="font-medium">
+              Conteo parcial: solo estos productos se comparan, lo demás queda como está.
+            </p>
+            <ul className="flex flex-wrap gap-1.5">
+              {count.products.map((product) => (
+                <li key={product.id}>
+                  <Badge variant="secondary">
+                    {product.code} · {stockPresentationLabel(product)}
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </section>
 

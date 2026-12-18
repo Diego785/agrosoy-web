@@ -264,11 +264,13 @@ The **ledger** is an append-only table of entries:
   which keeps what the system held right then. Administration approves the differences with a
   reason (movements dated the day of the count: `opening` on the warehouse's first approved count,
   `count_adjustment` after), sends it back to be counted again, or cancels it. A lot held but not
-  counted is a shortage.
+  counted is a shortage. After the first count, a count can be partial: it covers only the products
+  chosen when opening it, and the rest of the warehouse stays as it is.
 - **Withdrawal (D44, D55):** whoever takes product out of a warehouse records it (a technician their
   own; keepers and administration for anyone); the stock moves at once to the technician, who holds
   it until delivery notes cover it (D54) or it comes back with a withdrawal return. The warehouse's
-  keeper confirms each one afterwards; a mistake is voided with a reason.
+  keeper confirms each one afterwards; a mistake is voided with a reason. It can't be dated before
+  the warehouse's opening count.
 - **What a technician holds:** per lot, since the day its holding last rose from zero, with every
   withdrawal, note (number and customer) and return behind it (Stock → a technician's name).
 - Every stock change comes from a document: note, purchase, transfer, withdrawal or approved

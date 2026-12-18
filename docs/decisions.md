@@ -943,6 +943,13 @@ warehouse's first count now says it will be the opening stock from the moment it
 inicial" and one line on its page), not only once approved, and the system's column is called
 "Antes del conteo". Approval still decides it: a count cancelled leaves the next one as the first.
 
+**Amended on 17 December 2026 (afternoon):** a mistake in one product of an approved count needed a
+whole new count to correct, since a lot nobody counted counts as none. Administration can now open a
+partial count: when opening it, it picks the products it covers (`stock_count_products`), the keeper
+can only enter those, and finishing keeps the system's figures of those products alone, so the rest
+of the warehouse stays as it is. A warehouse's first count is always complete, because its opening
+stock is the whole warehouse.
+
 ## D54 · A note says where its product comes from, and each line its lot
 
 **Decision:** once inventory runs (D51), a delivery note says where its product comes from ("Sale

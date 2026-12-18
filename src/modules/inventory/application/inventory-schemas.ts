@@ -31,6 +31,8 @@ const quantityText = (message: string) =>
 export const openCountSchema = z.object({
   warehouseId: z.uuid({ error: "Elige el almacén." }),
   countDate: isoDate,
+  /** Only these products, for a partial count; none counts the whole warehouse. */
+  presentationIds: z.array(z.uuid()).max(500).optional(),
 });
 
 export type OpenCountInput = z.input<typeof openCountSchema>;
