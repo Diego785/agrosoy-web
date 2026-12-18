@@ -1353,3 +1353,10 @@ technicians know and asked for the report to look like it:
   with the name and the time, on the page and in the PDF's observation (`corrected_by`,
   `corrected_at`). The technician changing it again, in a draft, drops the mark. The change log
   keeps every step either way.
+- The vehicle costs Agrosoil pays outside any report, left open above, are built as part of these
+  fixes: administration was adding them to technicians' reports only to get them counted. Under
+  Viáticos → Gastos de vehículos, administration (`travel.manage`) records them (date, vehicle,
+  maintenance or accessories, amount, invoice number, observation and the invoice's photo) in
+  `vehicle_costs`, corrects or removes them, and sees them in one list beside the ones in reports
+  already sent, which are still changed in their report. They are always Agrosoil's: report 15
+  adds them to its "Agrosoil" column, and they never touch an allowance or its monthly limit.

@@ -31,7 +31,7 @@ export type TravelRow = TravelFigures & {
 export type TravelAllowancesReport = { period: Period; rows: TravelRow[]; totals: TravelFigures };
 
 const bs = (value: string) => Money.parse(value, "BOB");
-const sum = (expenses: readonly ReportTravelExpense[]) =>
+const sum = (expenses: readonly Pick<ReportTravelExpense, "amount">[]) =>
   Money.sum(
     expenses.map((expense) => bs(expense.amount)),
     "BOB",
@@ -113,7 +113,12 @@ export type VehicleCostsReport = {
   totals: Omit<VehicleCostRow, "vehicle" | "personInCharge" | "month">;
 };
 
-function vehicleFigures(expenses: readonly ReportTravelExpense[]): VehicleCostsReport["totals"] {
+/** A vehicle cost from a report or recorded apart, as report 15 adds them up. */
+type VehicleCostEntry = Pick<ReportTravelExpense, "expenseDate" | "category" | "amount" | "paidBy"> & {
+  vehicle: NonNullable<ReportTravelExpense["vehicle"]>;
+};
+
+function vehicleFigures(expenses: readonly VehicleCostEntry[]): VehicleCostsReport["totals"] {
   return {
     repairs: sum(expenses.filter((expense) => expense.category === "vehicle_repairs")).toDecimalString(),
     accessories: sum(
@@ -127,7 +132,7 @@ function vehicleFigures(expenses: readonly ReportTravelExpense[]): VehicleCostsR
 
 /**
  * Report 15: each vehicle's maintenance and accessories per month, whoever paid them (D30): the
- * spreadsheet's monthly cost per vehicle.
+ * spreadsheet's monthly cost per vehicle. The ones Agrosoil paid outside any report count as its own.
  */
 export async function vehicleCosts(
   deps: TravelReportDeps,
@@ -136,15 +141,28 @@ export async function vehicleCosts(
 ): Promise<VehicleCostsReport> {
   const filter = reportFilterFor(actor, input);
   assertCan(actor, "travel.manage");
-  const expenses = await deps.travel.expenses({ from: filter.from, to: filter.to, vehicleCostsOnly: true });
+  const [reported, direct] = await Promise.all([
+    deps.travel.expenses({ from: filter.from, to: filter.to, vehicleCostsOnly: true }),
+    deps.travel.vehicleCosts({ from: filter.from, to: filter.to }),
+  ]);
+  const expenses: VehicleCostEntry[] = [
+    ...reported.flatMap(({ vehicle, ...expense }) => (vehicle ? [{ ...expense, vehicle }] : [])),
+    ...direct.map((cost) => ({
+      expenseDate: cost.costDate,
+      category: cost.category,
+      amount: cost.amount,
+      paidBy: "company" as const,
+      vehicle: cost.vehicle,
+    })),
+  ];
   const rows = [
     ...Map.groupBy(
       expenses,
-      (expense) => `${expense.vehicle?.id}|${periodStart(expense.expenseDate, "month")}`,
+      (expense) => `${expense.vehicle.id}|${periodStart(expense.expenseDate, "month")}`,
     ).values(),
   ]
     .map((own): VehicleCostRow => {
-      const vehicle = own[0]!.vehicle!;
+      const vehicle = own[0]!.vehicle;
       return {
         vehicle: { id: vehicle.id, name: vehicle.name },
         personInCharge: vehicle.personInCharge,

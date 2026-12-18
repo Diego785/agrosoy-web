@@ -286,7 +286,7 @@ export const REPORTS: readonly ReportEntry[] = [
     filters: ["from", "to"],
     requires: ["travel.manage"],
     landscape: false,
-    notes: ["Montos en Bs, de los informes ya enviados"],
+    notes: ["Montos en Bs, de los informes ya enviados y de Gastos de vehículos"],
     load: async (actor, input) => [vehicleCostsSection(await vehicleCosts(travelReportDeps(), actor, input))],
   },
 ];

@@ -1,4 +1,9 @@
-import type { ExpenseCategory, ExpenseReportStatus, Payer } from "../domain/expense-report";
+import type {
+  ExpenseCategory,
+  ExpenseReportStatus,
+  Payer,
+  VehicleCostCategory,
+} from "../domain/expense-report";
 
 export type PersonRef = { id: string; name: string; isActive: boolean };
 
@@ -13,6 +18,54 @@ export interface VehicleRepository {
   insert(record: VehicleRecord): Promise<{ id: string }>;
   update(id: string, record: VehicleRecord): Promise<void>;
   setActive(id: string, active: boolean): Promise<void>;
+}
+
+/** A cost Agrosoil paid for a vehicle outside any allowance report. */
+export type VehicleCost = {
+  id: string;
+  costDate: string;
+  category: VehicleCostCategory;
+  amount: string;
+  vehicle: { id: string; name: string };
+  controlCode: string | null;
+  description: string | null;
+  /** The invoice's photo, when it has one. */
+  receiptId: string | null;
+  recorded: Signature;
+};
+
+export type VehicleCostRecord = {
+  vehicleId: string;
+  costDate: string;
+  category: VehicleCostCategory;
+  amount: string;
+  controlCode: string | null;
+  description: string | null;
+};
+
+/** A vehicle cost in an allowance report already sent: listed beside the direct ones, changed in the report. */
+export type ReportedVehicleCost = {
+  expenseId: string;
+  reportId: string;
+  technicianName: string;
+  costDate: string;
+  category: VehicleCostCategory;
+  amount: string;
+  paidBy: Payer;
+  vehicle: { id: string; name: string };
+  controlCode: string | null;
+  description: string | null;
+};
+
+export interface VehicleCostRepository {
+  /** Newest first. */
+  list(): Promise<VehicleCost[]>;
+  /** Maintenance and accessories in reports submitted, approved or paid; newest first. */
+  fromReports(): Promise<ReportedVehicleCost[]>;
+  findById(id: string): Promise<VehicleCost | undefined>;
+  insert(record: VehicleCostRecord, recordedBy: string): Promise<{ id: string }>;
+  update(id: string, record: VehicleCostRecord): Promise<void>;
+  delete(id: string): Promise<void>;
 }
 
 export type TravelExpense = {

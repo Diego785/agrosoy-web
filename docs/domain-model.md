@@ -311,6 +311,9 @@ Modeled on Agrosoil's weekly expense spreadsheet (D30, D68). Amounts in bolivian
   own page only.
 - **Vehicle:** plate or name and person in charge; deactivated, never deleted. Its maintenance and
   accessories add up per month, whoever paid them.
+- **Vehicle cost:** maintenance or accessories Agrosoil paid outside any report, recorded by
+  administration with its invoice; always the company's, never part of an allowance. Listed with the
+  vehicle costs of reports already sent.
 - Documents: the weekly report as a PDF to sign, report 14 (per technician and category, by week
   or month; by week for one technician it is the monthly summary per category and week) and report
   15, the monthly cost per vehicle.
@@ -328,7 +331,8 @@ Inventory reports (9 to 12) read the stock pages' queries, the kardex and approv
 whoever sees the stock; purchases (13) need `purchases.manage`. Stock per warehouse includes what
 travels and what each technician holds; count differences leave out each warehouse's opening count;
 a product's cost is compared as the average of what was paid, by supplier and period (D65). Travel
-allowances (14) and vehicle costs (15) read only expense reports already sent (D68).
+allowances (14) and vehicle costs (15) read only expense reports already sent (D68); report 15 also
+adds the vehicle costs recorded apart.
 
 ## Notifications (M11)
 

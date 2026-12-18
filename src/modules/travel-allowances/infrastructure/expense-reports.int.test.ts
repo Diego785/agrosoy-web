@@ -41,6 +41,14 @@ import {
 } from "../application/vehicle-use-cases";
 import { drizzleExpenseReportRepository } from "./drizzle-expense-report-repository";
 import { drizzleMonthlyLimitStore, drizzleTravelLookups } from "./drizzle-travel-lookups";
+import {
+  attachVehicleCostReceipt,
+  listVehicleCosts,
+  recordVehicleCost,
+  removeVehicleCost,
+  updateVehicleCost,
+} from "../application/vehicle-cost-use-cases";
+import { drizzleVehicleCostRepository } from "./drizzle-vehicle-cost-repository";
 import { drizzleVehicleRepository } from "./drizzle-vehicle-repository";
 import { travelExpenses } from "./travel.tables";
 
@@ -56,6 +64,7 @@ const deps = () => ({
   today: () => TODAY,
 });
 const reportDeps = () => ({ travel: drizzleTravelReportReader(testDb) });
+const costDeps = () => ({ ...deps(), costs: drizzleVehicleCostRepository(testDb) });
 const photo = (fill: number) =>
   Uint8Array.from({ length: 2000 }, (_, index) => [0xff, 0xd8, 0xff][index] ?? fill);
 
@@ -603,6 +612,85 @@ describe("weekly expense reports (M10, D30, D68)", () => {
         byTechnician: "250.00",
         byCompany: "0.00",
       },
+    ]);
+  });
+  it("keeps the vehicle costs Agrosoil pays outside the reports, beside the reported ones", async () => {
+    const { favio, liz, vehicleId } = await people();
+    const yanine = await user("Yanine Paz", "admin");
+    const cost = (values: object = {}) => ({
+      costDate: "2026-12-02",
+      category: "vehicle_repairs",
+      vehicleId,
+      amount: "650",
+      controlCode: "F-881",
+      description: "Cambio de aceite",
+      ...values,
+    });
+    await expect(recordVehicleCost(costDeps(), favio, cost())).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(
+      recordVehicleCost(costDeps(), yanine, cost({ costDate: "2026-12-04" })),
+    ).rejects.toMatchObject({
+      details: { fieldErrors: { costDate: ["La fecha no puede ser posterior a hoy."] } },
+    });
+    const { id } = await recordVehicleCost(costDeps(), yanine, cost({ amount: "600,50" }));
+    await updateVehicleCost(costDeps(), yanine, id, cost());
+    await attachVehicleCostReceipt(costDeps(), yanine, id, photo(1));
+    const { id: mistake } = await recordVehicleCost(
+      costDeps(),
+      yanine,
+      cost({ category: "vehicle_accessories", amount: "90" }),
+    );
+    await removeVehicleCost(costDeps(), yanine, mistake);
+
+    // One in a report sent shows beside it; a draft's doesn't yet.
+    const { id: report } = await startExpenseReport(deps(), favio, { weekOf: "2026-11-30", cashAdvance: "" });
+    await addExpense(
+      deps(),
+      favio,
+      report,
+      expense({ category: "vehicle_accessories", amount: "250", vehicleId }),
+    );
+    expect((await listVehicleCosts(costDeps(), liz)).map((row) => row.source)).toEqual(["direct"]);
+    await submitExpenseReport(deps(), favio, report);
+    const rows = await listVehicleCosts(costDeps(), liz);
+    expect(rows.map((row) => [row.source, row.costDate, row.category, row.amount])).toEqual([
+      ["direct", "2026-12-02", "vehicle_repairs", "650.00"],
+      ["report", "2026-12-01", "vehicle_accessories", "250.00"],
+    ]);
+    expect(rows[0]).toMatchObject({ recorded: { byName: "Yanine Paz" }, controlCode: "F-881" });
+    expect(rows[0]?.source === "direct" && rows[0].receiptId).toBeTruthy();
+    expect(rows[1]).toMatchObject({ technicianName: "Favio Añez", reportId: report, paidBy: "technician" });
+
+    // Report 15 adds them up as Agrosoil's; they never touch the allowance.
+    const costs = await vehicleCosts(reportDeps(), liz, { from: "2026-12-01" });
+    expect(costs.rows).toEqual([
+      {
+        vehicle: { id: vehicleId, name: "2456-KLM" },
+        personInCharge: "Favio Añez",
+        month: "2026-12-01",
+        repairs: "650.00",
+        accessories: "250.00",
+        total: "900.00",
+        byTechnician: "250.00",
+        byCompany: "650.00",
+      },
+    ]);
+    expect((await travelAllowances(reportDeps(), liz, {})).totals).toMatchObject({
+      total: "250.00",
+      paidByCompany: "0.00",
+    });
+
+    const actions = await testDb
+      .select({ action: auditLog.action })
+      .from(auditLog)
+      .where(eq(auditLog.actorId, yanine.id))
+      .orderBy(auditLog.occurredAt);
+    expect(actions.map((row) => row.action)).toEqual([
+      "travel.record_vehicle_cost",
+      "travel.update_vehicle_cost",
+      "travel.attach_vehicle_cost_receipt",
+      "travel.record_vehicle_cost",
+      "travel.remove_vehicle_cost",
     ]);
   });
 });

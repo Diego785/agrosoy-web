@@ -14,7 +14,12 @@ import {
 } from "drizzle-orm/pg-core";
 import { users } from "@/modules/identity/infrastructure/auth.tables";
 import { id, timestamps } from "@/shared/infrastructure/db/columns";
-import { EXPENSE_CATEGORIES, EXPENSE_REPORT_STATUSES, PAYERS } from "../domain/expense-report";
+import {
+  EXPENSE_CATEGORIES,
+  EXPENSE_REPORT_STATUSES,
+  PAYERS,
+  VEHICLE_COST_CATEGORIES,
+} from "../domain/expense-report";
 
 export const VEHICLE_NAME_KEY = "vehicles_comparison_name_key";
 export const EXPENSE_REPORT_WEEK_KEY = "expense_reports_one_per_week";
@@ -120,5 +125,33 @@ export const travelExpenses = pgTable(
       "travel_expenses_company_pays_only_vehicles",
       sql`${table.paidBy} = 'technician' or ${table.category} in ('vehicle_repairs', 'vehicle_accessories')`,
     ),
+  ],
+);
+
+/**
+ * Maintenance and accessories Agrosoil pays outside any allowance report (D68, amended 17 December):
+ * administration records them here instead of adding them to a technician's report.
+ */
+export const vehicleCosts = pgTable(
+  "vehicle_costs",
+  {
+    id: id(),
+    vehicleId: uuid()
+      .notNull()
+      .references(() => vehicles.id),
+    costDate: date({ mode: "string" }).notNull(),
+    category: text({ enum: VEHICLE_COST_CATEGORIES }).notNull(),
+    amount: numeric({ precision: 12, scale: 2 }).notNull(),
+    controlCode: text(),
+    description: text(),
+    recordedBy: uuid()
+      .notNull()
+      .references(() => users.id),
+    ...timestamps,
+  },
+  (table) => [
+    index().on(table.vehicleId),
+    index().on(table.costDate),
+    check("vehicle_costs_amount_positive", sql`${table.amount} > 0`),
   ],
 );
