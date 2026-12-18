@@ -22,6 +22,7 @@ import { drizzleLotRepository, drizzleStockLedger } from "./drizzle-stock-ledger
 import { drizzleWarehouseRepository } from "./drizzle-warehouse-repository";
 import { drizzleWithdrawalRepository } from "./drizzle-withdrawal-repository";
 import { inventoryLookups } from "./inventory-lookups";
+import { stockCounts } from "./inventory.tables";
 
 const admin = actorWithRole("admin");
 
@@ -130,6 +131,33 @@ describe("withdrawals (D44)", () => {
       details: { fieldErrors: { "lines.0.lotId": ["Ese lote no es de este producto."] } },
     });
     await recordWithdrawal(deps(), saul, input({ technicianId: favio.id }));
+  });
+
+  it("never dates a withdrawal before the warehouse's opening stock", async () => {
+    const { favio, warehouseId, input } = await setup();
+    // Before any count there is no opening to hold it to.
+    await recordWithdrawal(deps(), favio, input({ withdrawalDate: "2026-11-18" }));
+    await testDb.insert(stockCounts).values({
+      warehouseId,
+      countDate: "2026-11-20",
+      status: "approved",
+      isOpening: true,
+      reason: "Conteo de inicio",
+      openedBy: admin.id,
+    });
+
+    await expect(
+      recordWithdrawal(deps(), favio, input({ withdrawalDate: "2026-11-19" })),
+    ).rejects.toMatchObject({
+      details: {
+        fieldErrors: {
+          withdrawalDate: [
+            "El stock inicial de este almacén es del 20/11/2026: el retiro no puede ser anterior.",
+          ],
+        },
+      },
+    });
+    await recordWithdrawal(deps(), favio, input({ withdrawalDate: "2026-11-20" }));
   });
 
   it("brings back what was not sold, and a void puts the stock back where it was", async () => {

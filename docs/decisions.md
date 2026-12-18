@@ -985,6 +985,11 @@ afterwards, and until then it shows "Por confirmar".
 confirms, keeps the warehouse's figures true while the keeper is away selling, which is the reason
 withdrawals exist; the confirmation is the keeper's check, not the movement.
 
+**Amended on 17 December 2026:** a withdrawal can't be dated before the warehouse's opening count.
+At Santa Rosa one dated 10 December went out of a warehouse whose opening stock was counted on the
+16th, so the kardex showed product leaving before it had come in. While a warehouse has no approved
+count there is nothing to hold it to.
+
 ## D56 · Warehouse transfers are shipped by the origin's keeper and received by the destination's
 
 **Decision:** Inventario → Traspasos ("Traspaso entre almacenes", never just "traspaso", which is the

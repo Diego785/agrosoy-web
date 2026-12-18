@@ -34,6 +34,8 @@ export interface WarehouseRepository {
   findById(id: string): Promise<Warehouse | undefined>;
   /** Active ones first, then by name. */
   list(): Promise<Warehouse[]>;
+  /** The date of its approved opening count, or null while it has none (D51). */
+  openingDate(id: string): Promise<string | null>;
 }
 
 export type Lot = { id: string; presentationId: string; code: string; expiresOn: string | null };
