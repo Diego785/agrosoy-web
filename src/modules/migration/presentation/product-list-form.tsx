@@ -4,7 +4,8 @@ import { FileSearchIcon, UploadIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 import { toast } from "sonner";
-import { LINE_LABELS, contentLabel, priceUnitLabel } from "@/modules/catalog/presentation/catalog-labels";
+import type { StartingLineId } from "@/modules/catalog/domain/product-line";
+import { contentLabel, priceUnitLabel } from "@/modules/catalog/presentation/catalog-labels";
 import { PRODUCTS_PATH } from "@/modules/catalog/presentation/catalog-routes";
 import { errorMessage } from "@/shared/presentation/error-messages";
 import { resetOnLeave } from "@/shared/presentation/reset-on-leave";
@@ -27,6 +28,12 @@ import type { ProductListFinding, SkippedProductListRow } from "../domain/produc
 import { importProductListAction, previewProductListAction } from "./product-list-actions";
 
 type Row = ProductListPreview["rows"][number];
+
+/** The section of Agrosoil's list each product is under, which says its line. */
+const SHEET_SECTIONS: Record<StartingLineId, string> = {
+  agrochemicals: "Agroquímicos",
+  fertilizers: "Fertilizantes",
+};
 
 export const ProductListForm = resetOnLeave(function ProductListForm({
   campaigns,
@@ -183,7 +190,7 @@ export const ProductListForm = resetOnLeave(function ProductListForm({
                       </span>
                     )}
                   </TableCell>
-                  <TableCell className="text-muted-foreground">{LINE_LABELS[row.line]}</TableCell>
+                  <TableCell className="text-muted-foreground">{SHEET_SECTIONS[row.line]}</TableCell>
                   <TableCell className="whitespace-normal">
                     <PlanBadge plan={row.plan} />
                     {row.findings.map((finding) => (

@@ -1,6 +1,11 @@
 import type { ContentUnit, SaleUnit } from "@/modules/catalog/domain/product";
 import type { Season } from "@/modules/campaigns/domain/campaign";
-import type { StockLocation, StockPosting, StockSource } from "@/modules/inventory/domain/stock";
+import type {
+  StockLocation,
+  StockMovement,
+  StockPosting,
+  StockSource,
+} from "@/modules/inventory/domain/stock";
 import type { Quantity } from "@/shared/domain/quantity";
 import type { Carrier, DraftNote, FreeReason, ImportedNote, PaymentTerms } from "../domain/delivery-note";
 import type { FollowUpNote, NoteType, OriginalLine } from "../domain/follow-up";
@@ -82,11 +87,11 @@ export type NoteView = {
   /** byName is null when the user no longer exists (imports run by scripts). */
   confirmed: { at: Date; byName: string | null } | null;
   voided: { at: Date; byName: string | null; reason: string } | null;
-  /** The last time administration corrected an imported note's prices or quantities (D60). */
+  /** The last time administration corrected the note's quantities, prices or campaign (D60, D69). */
   corrected: { at: Date; byName: string | null; reason: string } | null;
 };
 
-/** A line of an imported note as a correction leaves it (D60). */
+/** A line of a confirmed delivery as a correction leaves it (D60, D69). */
 export type CorrectedLine = { id: string; quantity: Quantity; unitPrice: UnitPrice; total: Money };
 
 /** A return or transfer that took product from a note. */
@@ -134,8 +139,16 @@ export interface NoteRepository {
   markConfirmed(id: string, number: number, actorId: string): Promise<void>;
   /** Confirmed → voided. INVALID_STATE if it isn't confirmed. */
   markVoided(id: string, reason: string, actorId: string): Promise<void>;
-  /** Rewrites lines of a confirmed imported note. INVALID_STATE when it isn't one any more. */
-  correctLines(id: string, lines: readonly CorrectedLine[], reason: string, actorId: string): Promise<void>;
+  /**
+   * Rewrites lines, and the campaign, of a confirmed delivery (D60, D69). INVALID_STATE when it
+   * isn't confirmed any more.
+   */
+  correct(
+    id: string,
+    correction: { lines: readonly CorrectedLine[]; campaignId: string },
+    reason: string,
+    actorId: string,
+  ): Promise<void>;
   /** Any note has the number, voided ones included: the counter never gives it again. */
   numberInUse(number: number): Promise<boolean>;
   /** A note that isn't voided has the number; a voided note's printed number can be typed again (D28). */
@@ -199,6 +212,11 @@ export interface NoteStock {
   /** What a warehouse, or a technician, holds of a lot now. */
   available(location: StockLocation, lotId: string): Promise<Quantity>;
   post(postings: readonly StockPosting[], actorId: string): Promise<void>;
-  /** Cancels what a note moved, dated the day of the void. */
-  reverse(source: StockSource, date: string, actorId: string): Promise<void>;
+  /** Everything a note moved, the reversals of its voids and corrections included. */
+  movements(source: StockSource): Promise<StockMovement[]>;
+  /**
+   * Cancels what a note moved, dated the day of the void; only in these lots when they are given,
+   * as a correction does (D69).
+   */
+  reverse(source: StockSource, date: string, actorId: string, lotIds?: readonly string[]): Promise<void>;
 }

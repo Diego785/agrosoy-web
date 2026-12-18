@@ -12,12 +12,19 @@ export async function postStock(
   if (postings.length > 0) await ledger.append(postings, actorId);
 }
 
-/** Cancels every movement a document wrote, dated the day of the void (D6). */
+/**
+ * Cancels every movement a document wrote, dated the day of the void (D6); only those of some lots
+ * when a correction names them (D69).
+ */
 export async function reverseStock(
   ledger: StockLedger,
   source: StockSource,
   date: string,
   actorId: string,
+  lotIds?: readonly string[],
 ): Promise<void> {
-  await postStock(ledger, stockReversalsOf(await ledger.movementsOf(source), date), actorId);
+  const movements = await ledger.movementsOf(source);
+  const only = lotIds && new Set(lotIds);
+  const reversed = only ? movements.filter((movement) => only.has(movement.lotId)) : movements;
+  await postStock(ledger, stockReversalsOf(reversed, date), actorId);
 }

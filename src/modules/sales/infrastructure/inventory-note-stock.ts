@@ -41,6 +41,7 @@ export function inventoryNoteStock(executor: DbExecutor): NoteStock {
 
     available: (location, lotId) => ledger.quantityAt(location, lotId),
     post: (postings, actorId) => postStock(ledger, postings, actorId),
-    reverse: (source, date, actorId) => reverseStock(ledger, source, date, actorId),
+    movements: (source) => ledger.movementsOf(source),
+    reverse: (source, date, actorId, lotIds) => reverseStock(ledger, source, date, actorId, lotIds),
   };
 }

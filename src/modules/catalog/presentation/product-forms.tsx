@@ -14,7 +14,7 @@ import { Button, buttonVariants } from "@/shared/presentation/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/shared/presentation/ui/field";
 import { Input } from "@/shared/presentation/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/shared/presentation/ui/native-select";
-import type { ProductView } from "../application/catalog-ports";
+import type { ProductLineView, ProductView } from "../application/catalog-ports";
 import {
   newProductSchema,
   presentationSchema,
@@ -22,7 +22,7 @@ import {
   type NewProductInput,
   type PresentationInput,
 } from "../application/catalog-schemas";
-import { CONTENT_UNITS, PRODUCT_LINES, SALE_UNITS, nextPresentationCodes } from "../domain/product";
+import { CONTENT_UNITS, SALE_UNITS, nextPresentationCodes } from "../domain/product";
 import {
   addPresentationAction,
   createProductAction,
@@ -30,7 +30,7 @@ import {
   setProductActiveAction,
   updateProductAction,
 } from "./catalog-actions";
-import { LINE_LABELS, SALE_UNIT_LABELS, UNIT_LABELS, contentLabel } from "./catalog-labels";
+import { SALE_UNIT_LABELS, UNIT_LABELS, contentLabel } from "./catalog-labels";
 import { PRODUCTS_PATH, productPath } from "./catalog-routes";
 
 const EMPTY_PRESENTATION: PresentationInput = { code: "", content: "", unit: "l", saleUnit: "container" };
@@ -46,14 +46,21 @@ const DUPLICATE_NAME = { name: "Ya hay un producto con ese nombre." };
 const DUPLICATE_CODE = "Ese código ya es de otra presentación.";
 
 /** `nextCode` is the first free code: it is proposed, and can be changed. */
-export const NewProductForm = resetOnLeave(function NewProductForm({ nextCode }: { nextCode: string }) {
+export const NewProductForm = resetOnLeave(function NewProductForm({
+  nextCode,
+  lines,
+}: {
+  nextCode: string;
+  lines: ProductLineView[];
+}) {
   const router = useRouter();
   const [isSaving, startSaving] = useTransition();
   const form = useForm({
     resolver: zodResolver(newProductSchema),
     defaultValues: {
       name: "",
-      line: "fertilizers",
+      // Most of what Agrosoil sells; with that line deactivated, whoever creates the product chooses.
+      line: lines.some((line) => line.id === "fertilizers") ? "fertilizers" : "",
       presentations: [presentationWith(nextCode)],
     } satisfies NewProductInput,
   });
@@ -86,7 +93,7 @@ export const NewProductForm = resetOnLeave(function NewProductForm({ nextCode }:
             <Input id="name" autoFocus aria-invalid={!!errors.name} {...form.register("name")} />
             <FieldError errors={[errors.name]} />
           </Field>
-          <LineField registration={form.register("line")} />
+          <LineField registration={form.register("line")} lines={lines} error={errors.line?.message} />
         </div>
       </FieldGroup>
 
@@ -155,12 +162,18 @@ export const NewProductForm = resetOnLeave(function NewProductForm({ nextCode }:
   );
 });
 
-export const EditProductForm = resetOnLeave(function EditProductForm({ product }: { product: ProductView }) {
+export const EditProductForm = resetOnLeave(function EditProductForm({
+  product,
+  lines,
+}: {
+  product: ProductView;
+  lines: ProductLineView[];
+}) {
   const router = useRouter();
   const [isSaving, startSaving] = useTransition();
   const form = useForm({
     resolver: zodResolver(productSchema),
-    defaultValues: { name: product.name, line: product.line },
+    defaultValues: { name: product.name, line: product.line.id },
   });
   const { errors } = form.formState;
 
@@ -182,7 +195,7 @@ export const EditProductForm = resetOnLeave(function EditProductForm({ product }
           <Input id="name" aria-invalid={!!errors.name} {...form.register("name")} />
           <FieldError errors={[errors.name]} />
         </Field>
-        <LineField registration={form.register("line")} />
+        <LineField registration={form.register("line")} lines={lines} error={errors.line?.message} />
       </div>
       <FieldError errors={[errors.root]} />
       <Button type="submit" variant="outline" disabled={isSaving} className="self-start">
@@ -244,17 +257,29 @@ export const AddPresentationForm = resetOnLeave(function AddPresentationForm({
   );
 });
 
-function LineField({ registration }: { registration: UseFormRegisterReturn }) {
+function LineField({
+  registration,
+  lines,
+  error,
+}: {
+  registration: UseFormRegisterReturn;
+  lines: ProductLineView[];
+  error?: string;
+}) {
   return (
-    <Field>
+    <Field data-invalid={!!error}>
       <FieldLabel htmlFor="line">Línea</FieldLabel>
-      <NativeSelect id="line" {...registration}>
-        {PRODUCT_LINES.map((line) => (
-          <NativeSelectOption key={line} value={line}>
-            {LINE_LABELS[line]}
+      <NativeSelect id="line" aria-invalid={!!error} {...registration}>
+        <NativeSelectOption value="" disabled>
+          Elige la línea
+        </NativeSelectOption>
+        {lines.map((line) => (
+          <NativeSelectOption key={line.id} value={line.id}>
+            {line.isActive ? line.name : `${line.name} (desactivada)`}
           </NativeSelectOption>
         ))}
       </NativeSelect>
+      {error && <FieldError>{error}</FieldError>}
     </Field>
   );
 }

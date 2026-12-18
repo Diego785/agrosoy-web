@@ -154,7 +154,7 @@ export function kardexSections(report: KardexReport): ReportSection[] {
         const positive = !movement.quantity.startsWith("-");
         return {
           date: movement.date,
-          movement: `${MOVEMENT_KIND_LABELS[movement.kind]}${movement.isReversal ? " (anulación)" : ""}`,
+          movement: `${MOVEMENT_KIND_LABELS[movement.kind]}${movement.isCorrection ? " (corrección)" : movement.isReversal ? " (anulación)" : ""}`,
           document: documentText(movement),
           lot: movement.lot.code,
           entered: positive ? movement.quantity : null,

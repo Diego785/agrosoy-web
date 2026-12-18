@@ -18,14 +18,23 @@ import {
   setProductActive,
   updateProduct,
 } from "../application/catalog-use-cases";
+import {
+  createProductLine,
+  listProductLines,
+  productLineOptions,
+  setProductLineActive,
+  updateProductLine,
+} from "../application/product-line-use-cases";
 import { catalogLookups } from "./catalog-lookups";
 import { drizzlePriceRepository, drizzleProductRepository } from "./drizzle-catalog-repositories";
+import { drizzleProductLineRepository } from "./drizzle-product-line-repository";
 
 const admin = actorWithRole("admin");
 
 function deps() {
   return {
     products: drizzleProductRepository(testDb),
+    lines: drizzleProductLineRepository(testDb),
     prices: drizzlePriceRepository(testDb),
     lookups: catalogLookups(testDb),
     audit: drizzleAuditTrail(testDb),
@@ -73,7 +82,11 @@ describe("products", () => {
     const products = await listProducts(deps(), actorWithRole("sales_technician"), { text: "" });
     // By code: Fulvin's 001 comes before 4-energy's 026.
     expect(products.map((product) => product.name)).toEqual(["Fulvin 40-22", "4-energy"]);
-    expect(products[1]).toMatchObject({ id, line: "agrochemicals", isActive: true });
+    expect(products[1]).toMatchObject({
+      id,
+      line: { id: "agrochemicals", name: "Agroquímicos", isAgrochemical: true },
+      isActive: true,
+    });
     expect(products[1]?.presentations.map((p) => `${p.code} ${p.content} ${p.unit}`)).toEqual([
       "026 250.000 ml",
       "027 1.000 l",
@@ -185,6 +198,94 @@ describe("products", () => {
   it("only lets catalog managers change products", async () => {
     await expect(createProduct(deps(), actorWithRole("sales_technician"), fulvin)).rejects.toMatchObject({
       code: "FORBIDDEN",
+    });
+  });
+});
+
+describe("product lines (D70)", () => {
+  it("starts with the two lines, and administration adds and changes its own", async () => {
+    const lines = async () =>
+      (await listProductLines(deps(), admin)).map((line) => [
+        line.name,
+        line.isAgrochemical,
+        line.productCount,
+      ]);
+    expect(await lines()).toEqual([
+      ["Agroquímicos", true, 0],
+      ["Fertilizantes", false, 0],
+    ]);
+
+    const { id } = await createProductLine(deps(), admin, { name: "  Envases ", isAgrochemical: false });
+    await createProduct(deps(), admin, { ...fulvin, name: "Bidón 20 L", line: id });
+    expect(await lines()).toEqual([
+      ["Agroquímicos", true, 0],
+      ["Envases", false, 1],
+      ["Fertilizantes", false, 0],
+    ]);
+    expect((await listProducts(deps(), admin, { text: "", line: id })).map((p) => p.name)).toEqual([
+      "Bidón 20 L",
+    ]);
+
+    await updateProductLine(deps(), admin, id, { name: "Envases y bidones", isAgrochemical: true });
+    expect((await listProducts(deps(), admin, { text: "" }))[0]?.line).toEqual({
+      id,
+      name: "Envases y bidones",
+      isAgrochemical: true,
+    });
+
+    for (const name of ["FERTILIZANTES", "envases y  bidones"]) {
+      await expect(createProductLine(deps(), admin, { name, isAgrochemical: false })).rejects.toMatchObject({
+        code: "DUPLICATE",
+        details: { field: "name" },
+      });
+    }
+    await expect(
+      updateProductLine(deps(), admin, "fertilizers", { name: "agroquimicos", isAgrochemical: false }),
+    ).rejects.toMatchObject({ code: "DUPLICATE", details: { field: "name" } });
+  });
+
+  it("stops offering a deactivated line, which its products keep", async () => {
+    const { id } = await createProductLine(deps(), admin, { name: "Semillas", isAgrochemical: false });
+    const { id: productId } = await createProduct(deps(), admin, { ...fulvin, line: id });
+    await setProductLineActive(deps(), admin, id, false);
+
+    const inactive = { details: { fieldErrors: { line: ["Elige una línea activa."] } } };
+    await expect(createProduct(deps(), admin, { ...fulvin, name: "Otro", line: id })).rejects.toMatchObject(
+      inactive,
+    );
+    await expect(
+      createProduct(deps(), admin, { ...fulvin, name: "Otro", line: "no existe" }),
+    ).rejects.toMatchObject(inactive);
+    const offered = async (keep?: string) =>
+      (await productLineOptions(deps(), admin, keep)).map((line) => line.name);
+    expect(await offered()).toEqual(["Agroquímicos", "Fertilizantes"]);
+    expect(await offered(id)).toEqual(["Agroquímicos", "Fertilizantes", "Semillas"]);
+
+    await updateProduct(deps(), admin, productId, { name: "Fulvin Plus", line: id });
+    await updateProduct(deps(), admin, productId, { name: "Fulvin Plus", line: "fertilizers" });
+    await expect(
+      updateProduct(deps(), admin, productId, { name: "Fulvin Plus", line: id }),
+    ).rejects.toMatchObject(inactive);
+
+    await setProductLineActive(deps(), admin, id, true);
+    await updateProduct(deps(), admin, productId, { name: "Fulvin Plus", line: id });
+  });
+
+  it("is kept by whoever manages the catalog", async () => {
+    const technician = actorWithRole("sales_technician");
+    const forbidden = { code: "FORBIDDEN" };
+    expect(await listProductLines(deps(), technician)).toHaveLength(2);
+    await expect(
+      createProductLine(deps(), technician, { name: "Envases", isAgrochemical: false }),
+    ).rejects.toMatchObject(forbidden);
+    await expect(
+      updateProductLine(deps(), technician, "fertilizers", { name: "Otra", isAgrochemical: false }),
+    ).rejects.toMatchObject(forbidden);
+    await expect(setProductLineActive(deps(), technician, "fertilizers", false)).rejects.toMatchObject(
+      forbidden,
+    );
+    await expect(setProductLineActive(deps(), admin, "no existe", false)).rejects.toMatchObject({
+      code: "NOT_FOUND",
     });
   });
 });

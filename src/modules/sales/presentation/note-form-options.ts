@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, eq } from "drizzle-orm";
 import { listCampaigns } from "@/modules/campaigns/application/campaign-use-cases";
+import { noteCampaigns } from "@/modules/campaigns/domain/campaign";
 import { currentRate } from "@/modules/collections/application/collection-use-cases";
 import { drizzleDailyRateRepository } from "@/modules/collections/infrastructure/drizzle-collection-repositories";
 import { followOfficialRateToday } from "@/modules/collections/presentation/follow-official-rate";
@@ -160,4 +161,48 @@ async function rateInForce(actor: Actor, db: DbExecutor): Promise<string | null>
   const today = todayInBolivia();
   await followOfficialRateToday(today);
   return (await currentRate({ rates: drizzleDailyRateRepository(db) }, actor, today))?.rate ?? null;
+}
+
+/**
+ * What the correction form offers (D69): the campaigns the note can go in, the one it has first, and
+ * each one's reference price for its products in the customer's zone, so moving the note moves the
+ * lines still at the suggested price, as the note form does (D37).
+ */
+export async function loadCorrectionOptions(
+  actor: Actor,
+  note: { noteDate: string; imported: unknown; customer: { id: string }; campaign: { id: string } },
+) {
+  assertCan(actor, "catalog.view");
+  const db = getDb();
+  const campaigns = await listCampaigns({ campaigns: drizzleCampaignRepository(db) }, actor);
+  const current = campaigns.find((campaign) => campaign.id === note.campaign.id);
+  // A note from a sheet stays in its sheet's campaign (D60).
+  const others = note.imported
+    ? []
+    : noteCampaigns(campaigns, note.noteDate).filter(
+        (choice) => choice.status === "open" && choice.id !== note.campaign.id,
+      );
+  const choices = [...(current ? [current] : []), ...others].map(({ id, season, year }) => ({
+    id,
+    season,
+    year,
+  }));
+
+  const [customer] = await db
+    .select({ zoneId: customers.zoneId })
+    .from(customers)
+    .where(eq(customers.id, note.customer.id));
+  const prices: Record<string, Record<string, string>> = {};
+  for (const choice of choices) {
+    const priced = async (zoneId: string) =>
+      (await priceSheet(catalogDeps(db), actor, { campaignId: choice.id, zoneId })).flatMap((row) =>
+        row.price ? [[row.presentation.id, row.price] as const] : [],
+      );
+    // The zone's price where it has one, the general one otherwise.
+    prices[choice.id] = Object.fromEntries([
+      ...(await priced("")),
+      ...(customer?.zoneId ? await priced(customer.zoneId) : []),
+    ]);
+  }
+  return { campaigns: choices, prices };
 }

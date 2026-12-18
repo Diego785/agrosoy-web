@@ -13,7 +13,7 @@ import type { ReportDeps, SalesTotal } from "./report-ports";
 export type TechnicianSummaryFigures = {
   /** Deliveries minus returns, US$. */
   netSales: string;
-  /** Net sales of fertilizers: what is left once agrochemicals are taken out. */
+  /** Net sales of every line that isn't of agrochemicals (D70). */
   withoutAgrochemicals: string;
   /** Net sales of cash notes, and of credit notes; together they are the net sales. */
   cash: string;
@@ -102,7 +102,7 @@ function figures(ledger: StatementTotals, sales: readonly SalesTotal[]): Technic
     ).toDecimalString();
   return {
     netSales: ledger.delivered.subtract(ledger.returned).toDecimalString(),
-    withoutAgrochemicals: net((total) => total.line !== "agrochemicals"),
+    withoutAgrochemicals: net((total) => !total.isAgrochemical),
     cash: net((total) => total.paymentTerms === "cash"),
     credit: net((total) => total.paymentTerms === "credit"),
     collected: ledger.paid.toDecimalString(),

@@ -4,7 +4,7 @@ import { CircleCheckIcon, PackagePlusIcon, UserPlusIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { LINE_LABELS, SALE_UNIT_LABELS, UNIT_LABELS } from "@/modules/catalog/presentation/catalog-labels";
+import { SALE_UNIT_LABELS, UNIT_LABELS } from "@/modules/catalog/presentation/catalog-labels";
 import { formatCustomerCode } from "@/modules/customers/domain/customer";
 import { errorMessage } from "@/shared/presentation/error-messages";
 import { formatQuantity } from "@/shared/presentation/format";
@@ -245,9 +245,9 @@ export const ProductConversion = resetOnLeave(function ProductConversion({
                       aria-label={`Línea de ${group.name}`}
                     >
                       <NativeSelectOption value="">Elegir…</NativeSelectOption>
-                      {Object.entries(LINE_LABELS).map(([value, label]) => (
-                        <NativeSelectOption key={value} value={value}>
-                          {label}
+                      {preview.lines.map((line) => (
+                        <NativeSelectOption key={line.id} value={line.id}>
+                          {line.name}
                         </NativeSelectOption>
                       ))}
                     </NativeSelect>

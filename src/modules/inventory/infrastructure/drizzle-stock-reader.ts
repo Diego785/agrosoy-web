@@ -126,16 +126,22 @@ export function drizzleStockReader(executor: DbExecutor): StockReader {
           sourceId: stockMovements.sourceId,
           reversesMovementId: stockMovements.reversesMovementId,
           createdByName: users.name,
+          noteStatus: deliveryNotes.status,
         })
         .from(stockMovements)
         .innerJoin(lots, eq(lots.id, stockMovements.lotId))
         .leftJoin(users, sql`${users.id}::text = ${stockMovements.createdBy}`)
+        .leftJoin(
+          deliveryNotes,
+          and(eq(stockMovements.sourceType, "delivery_note"), eq(deliveryNotes.id, stockMovements.sourceId)),
+        )
         .where(and(eq(stockMovements.warehouseId, warehouseId), eq(lots.presentationId, presentationId)))
         .orderBy(asc(stockMovements.movementDate), asc(stockMovements.seq));
-      return rows.map(({ sourceType, sourceId, reversesMovementId, ...row }) => ({
+      return rows.map(({ sourceType, sourceId, reversesMovementId, noteStatus, ...row }) => ({
         ...row,
         source: { type: sourceType, id: sourceId },
         isReversal: reversesMovementId !== null,
+        isCorrection: reversesMovementId !== null && noteStatus === "confirmed",
       }));
     },
 
@@ -153,6 +159,7 @@ export function drizzleStockReader(executor: DbExecutor): StockReader {
           reversesMovementId: stockMovements.reversesMovementId,
           createdByName: users.name,
           noteNumber: deliveryNotes.number,
+          noteStatus: deliveryNotes.status,
           customerName: customers.name,
         })
         .from(stockMovements)
@@ -167,12 +174,15 @@ export function drizzleStockReader(executor: DbExecutor): StockReader {
         .leftJoin(customers, eq(customers.id, deliveryNotes.customerId))
         .where(eq(stockMovements.technicianId, technicianId))
         .orderBy(asc(stockMovements.movementDate), asc(stockMovements.seq));
-      return rows.map(({ sourceType, sourceId, reversesMovementId, noteNumber, customerName, ...row }) => ({
-        ...row,
-        source: { type: sourceType, id: sourceId },
-        isReversal: reversesMovementId !== null,
-        note: customerName === null ? null : { number: noteNumber, customerName },
-      }));
+      return rows.map(
+        ({ sourceType, sourceId, reversesMovementId, noteNumber, noteStatus, customerName, ...row }) => ({
+          ...row,
+          source: { type: sourceType, id: sourceId },
+          isReversal: reversesMovementId !== null,
+          isCorrection: reversesMovementId !== null && noteStatus === "confirmed",
+          note: customerName === null ? null : { number: noteNumber, customerName },
+        }),
+      );
     },
 
     async technician(id) {

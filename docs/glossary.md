@@ -92,7 +92,7 @@ tables and docs, and the Spanish column in the user interface.
 | En poder del técnico     | `held_by_technician`                              | Withdrawn product not yet covered by a note or brought back (D44).                 |
 | Producto                 | `product`                                         | Has a name and a line; groups its presentations.                                   |
 | Código de producto       | `presentation.code`                               | Agrosoil's code, one per container: "001" Fulvin 40-22 20 L (D23).                 |
-| Línea                    | `product_line`: `agrochemicals` / `fertilizers`   | Needed for "ventas sin agroquímicos".                                              |
+| Línea                    | `product_line`                                    | A list administration keeps (D70); its mark decides "ventas sin agroquímicos".     |
 | Presentación             | `presentation`                                    | Container with content and unit, e.g. 20 L can, 50-unit bag.                       |
 | Unidad de venta          | `sale_unit`: `per_unit_measure` / `per_container` | Price per liter or kilo, or per container (frasco, bolsa, sobre).                  |
 | Lote / vencimiento       | `lot` / `expires_on`                              | Tracked per warehouse.                                                             |

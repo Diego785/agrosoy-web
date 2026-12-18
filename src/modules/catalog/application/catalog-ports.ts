@@ -1,11 +1,6 @@
 import type { Money } from "@/shared/domain/money";
-import type {
-  ContentUnit,
-  PresentationRecord,
-  ProductLine,
-  ProductRecord,
-  SaleUnit,
-} from "../domain/product";
+import type { ContentUnit, PresentationRecord, ProductRecord, SaleUnit } from "../domain/product";
+import type { ProductLine, ProductLineRecord } from "../domain/product-line";
 
 export type PresentationView = {
   id: string;
@@ -28,7 +23,22 @@ export type ProductView = {
 
 export type ProductStatus = "active" | "inactive";
 
-export type ProductQuery = { text: string; line?: ProductLine; status?: ProductStatus };
+/** `line` is a line's id. */
+export type ProductQuery = { text: string; line?: string; status?: ProductStatus };
+
+export type ProductLineView = ProductLine & { isActive: boolean; productCount: number };
+
+export interface ProductLineRepository {
+  /** Active first, then by name, with how many products each has. */
+  listAll(): Promise<ProductLineView[]>;
+  find(id: string): Promise<Omit<ProductLineView, "productCount"> | undefined>;
+  /** Throws DomainError "DUPLICATE" (field "name"). */
+  insert(line: ProductLineRecord): Promise<{ id: string }>;
+  /** Same duplicate rule; NOT_FOUND when missing. */
+  update(id: string, line: ProductLineRecord): Promise<void>;
+  /** NOT_FOUND when missing. */
+  setActive(id: string, isActive: boolean): Promise<void>;
+}
 
 export interface ProductRepository {
   /** Throws DomainError "DUPLICATE" (field "name", or "code" when a presentation's code is taken). */

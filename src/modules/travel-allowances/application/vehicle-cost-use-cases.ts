@@ -8,6 +8,7 @@ import { validateInput } from "@/shared/application/validate-input";
 import { DomainError } from "@/shared/domain/domain-error";
 import { Money } from "@/shared/domain/money";
 import { optionalText } from "@/shared/domain/text";
+import { RECEIPT_SIDES, type ReceiptSide } from "../domain/expense-report";
 import { vehicleCostSchema } from "./travel-schemas";
 import type {
   ReportedVehicleCost,
@@ -119,6 +120,7 @@ export async function removeVehicleCost(
   assertCan(actor, "travel.manage");
   const cost = await findCost(deps.costs, costId);
   await deps.files.remove("vehicle_cost_receipt", cost.id);
+  await deps.files.remove("vehicle_cost_receipt_back", cost.id);
   await deps.costs.delete(cost.id);
   await deps.audit.record({
     actorId: actor.id,
@@ -134,48 +136,69 @@ export async function removeVehicleCost(
   });
 }
 
+const sideSchema = z.enum(RECEIPT_SIDES).default("front");
+
+/** Where each side of a vehicle cost's invoice is kept (D67). */
+function receiptKind(side: ReceiptSide) {
+  return side === "back" ? "vehicle_cost_receipt_back" : "vehicle_cost_receipt";
+}
+
 export async function vehicleCostReceiptFile(
   deps: Pick<VehicleCostDeps, "costs" | "files">,
   actor: Actor,
   costId: unknown,
+  side?: unknown,
 ): Promise<StoredFile> {
+  const kind = receiptKind(validateInput(sideSchema, side));
   const cost = await getVehicleCost(deps, actor, costId);
-  const file = await deps.files.read("vehicle_cost_receipt", cost.id);
+  const file = await deps.files.read(kind, cost.id);
   if (!file) throw new DomainError("NOT_FOUND", { entity: "stored_file", id: cost.id });
   return file;
 }
 
-/** A new photo of the invoice replaces the old. */
+/** A new photo of the invoice replaces the old; the back goes once the front is there. */
 export async function attachVehicleCostReceipt(
   deps: Pick<VehicleCostDeps, "costs" | "files" | "audit">,
   actor: Actor,
   costId: unknown,
   photo: unknown,
+  side?: unknown,
 ): Promise<void> {
+  const chosen = validateInput(sideSchema, side);
   const cost = await getVehicleCost(deps, actor, costId);
-  const { replaced } = await deps.files.replace("vehicle_cost_receipt", cost.id, validPhoto(photo), actor.id);
+  if (chosen === "back" && !cost.receiptId) {
+    throw new DomainError("VALIDATION_FAILED", {
+      fieldErrors: { root: ["Primero sube la foto del frente de la factura."] },
+    });
+  }
+  const { replaced } = await deps.files.replace(receiptKind(chosen), cost.id, validPhoto(photo), actor.id);
   await deps.audit.record({
     actorId: actor.id,
     action: "travel.attach_vehicle_cost_receipt",
     entityType: "vehicle_cost",
     entityId: cost.id,
-    payload: { name: cost.vehicle.name, replaced },
+    payload: { name: cost.vehicle.name, side: chosen, replaced },
   });
 }
 
+/** Without its front, the back goes too. */
 export async function removeVehicleCostReceipt(
   deps: Pick<VehicleCostDeps, "costs" | "files" | "audit">,
   actor: Actor,
   costId: unknown,
+  side?: unknown,
 ): Promise<void> {
+  const chosen = validateInput(sideSchema, side);
   const cost = await getVehicleCost(deps, actor, costId);
-  if (!(await deps.files.remove("vehicle_cost_receipt", cost.id))) return;
+  const removed = await deps.files.remove(receiptKind(chosen), cost.id);
+  if (chosen === "front") await deps.files.remove(receiptKind("back"), cost.id);
+  if (!removed) return;
   await deps.audit.record({
     actorId: actor.id,
     action: "travel.remove_vehicle_cost_receipt",
     entityType: "vehicle_cost",
     entityId: cost.id,
-    payload: { name: cost.vehicle.name },
+    payload: { name: cost.vehicle.name, side: chosen },
   });
 }
 

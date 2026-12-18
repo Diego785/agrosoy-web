@@ -1083,7 +1083,7 @@ hotfix of 26 November 2026.
   planilla": each one is reversed and posted again with the new amount, the same date and kind; zero
   leaves it out. The conciliation marks customers corrected since the sheet was last passed.
 - Notes with a system number keep their rule: printed and handed over, they are voided and done
-  again.
+  again. (Superseded by D69 on 18 December 2026: administration corrects any confirmed delivery.)
 
 **Why:** on 26 November administration found that nothing a sheet brought in could be changed: a
 technician had sold at 36 what the sheet had at 37, and the import rounded Excel's prices to 2
@@ -1360,3 +1360,59 @@ technicians know and asked for the report to look like it:
   `vehicle_costs`, corrects or removes them, and sees them in one list beside the ones in reports
   already sent, which are still changed in their report. They are always Agrosoil's: report 15
   adds them to its "Agrosoil" column, and they never touch an allowance or its monthly limit.
+
+**Amended on 18 December 2026:** some invoices carry their detail on the back, so a travel expense
+and a vehicle cost take a second, optional photo. The back is its own kind of file
+(`expense_receipt_back`, `vehicle_cost_receipt_back`), which keeps D67's one file per document and
+kind and needs no migration. It is added once the front is there and never stays without it: the
+screen removes the back first, and removing the front takes the back along.
+
+## D69 · A confirmed delivery is corrected, not voided and typed again
+
+**Decision:** administration (`notes.void`) corrects any confirmed delivery from its page
+("Corregir"): each line's quantity and unit price, and its campaign, with a reason. A note from a
+sheet is still corrected by whoever imports (D60) and stays in its sheet's campaign. The note keeps
+its number, date, customer, products and lots; changing those still means voiding it and typing it
+again.
+
+- **Debt:** as in D60, the delivery entry is reversed and the new total posted, both on the note's
+  own date and in the chosen campaign, so balances, aging and interest read as if it had been right
+  from the start. The statement leaves the reversed pair out.
+- **Campaign:** the one it has, or another its date can take (the date's own, or the open one right
+  before or after it, D37). Lines still at the old campaign's reference price take the new one's,
+  as on the note form. Refused while payments are applied to the note (a cash note's payment, or
+  one applied to it): they were credited in that campaign (D20).
+- **Stock:** a note that took stock (D54) gives back what it took of each lot whose quantity
+  changes and takes the corrected quantity, from the same warehouse or technician, on the note's
+  date. Taking more needs the lot to hold the difference there; the message names the product, the
+  lot and the figures. The kardex marks what the correction gave back "(corrección)"; a later void
+  still gives back everything.
+- Refused while the note has confirmed returns or campaign transfers, as voiding is. The note shows
+  "Corregida el … por …: motivo"; the change log keeps the old and new figures and campaign.
+
+**Why:** administration, 18 December 2026: a note confirmed after checking only the litres had 100 L
+where the technician delivered 200, and another went to winter because of its date when it was a
+summer sale. Voiding and typing a whole note again to fix one line was time lost, and the void,
+dated the day it happens, left the debt doubled between the note's date and the void. D60 had kept
+system notes out because they are printed and handed over; the printed copy now simply shows the
+corrected figures, and the change log keeps what it said before.
+
+## D70 · Product lines are a list administration keeps
+
+**Decision:** the line of a product comes from `product_lines`, which administration
+(`catalog.manage`) keeps under Productos → Líneas: it adds lines, renames them and deactivates the
+ones it no longer uses. Each says whether it is of agrochemicals (`is_agrochemical`): report 1's
+"Sin agroquímicos" leaves those lines out, whatever they are called.
+
+- The two lines there were, Agroquímicos and Fertilizantes, come with the migration and keep their
+  values, `agrochemicals` and `fertilizers`, as ids. `products.line` stays as it was and only gains a
+  foreign key, so no product is rewritten and the version before this one still runs on the same
+  database. Lines added later get a generated id.
+- A deactivated line isn't offered for new products; the ones that have it keep it. None is deleted.
+- Reading Agrosoil's product list still goes by its two sections, into those two lines.
+- Changing a line's mark changes report 1 for past campaigns too, as changing a product's line
+  always has. Both are in the change log.
+
+**Why:** on 18 December 2026 Agrosoil said it imports products that are neither (fertilizer
+containers, for one) and will bring more. A third fixed value would have needed a new version for
+each; a flag keeps the one figure that depends on the line out of the line's name.

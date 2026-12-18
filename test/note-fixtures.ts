@@ -4,6 +4,7 @@ import { createCampaign } from "@/modules/campaigns/application/campaign-use-cas
 import { drizzleCampaignRepository } from "@/modules/campaigns/infrastructure/drizzle-campaign-repository";
 import { createProduct } from "@/modules/catalog/application/catalog-use-cases";
 import { drizzleProductRepository } from "@/modules/catalog/infrastructure/drizzle-catalog-repositories";
+import { drizzleProductLineRepository } from "@/modules/catalog/infrastructure/drizzle-product-line-repository";
 import { addCustomerProperty, registerCustomer } from "@/modules/customers/application/customer-use-cases";
 import { drizzleCustomerRepository } from "@/modules/customers/infrastructure/drizzle-customer-repository";
 import { drizzleZoneRepository } from "@/modules/customers/infrastructure/drizzle-zone-repository";
@@ -85,7 +86,11 @@ export async function seedNoteFixtures() {
   const { id: foreignPropertyId } = await addCustomerProperty(customerDeps, admin, otherId, {
     name: "La Loma",
   });
-  const catalog = { products: drizzleProductRepository(testDb), audit: audit() };
+  const catalog = {
+    products: drizzleProductRepository(testDb),
+    lines: drizzleProductLineRepository(testDb),
+    audit: audit(),
+  };
   await createProduct(catalog, admin, {
     name: "Fulvin 40-22",
     line: "fertilizers",

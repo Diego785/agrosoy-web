@@ -1,11 +1,33 @@
+import { sql } from "drizzle-orm";
 import { boolean, numeric, pgTable, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { campaigns } from "@/modules/campaigns/infrastructure/campaigns.table";
 import { zones } from "@/modules/customers/infrastructure/customers.tables";
 import { id, timestamps } from "@/shared/infrastructure/db/columns";
 
+export const PRODUCT_LINE_NAME_KEY = "product_lines_comparison_name_key";
 export const PRODUCT_NAME_KEY = "products_comparison_name_key";
 export const PRESENTATION_KEY = "presentations_product_content_key";
 export const PRESENTATION_CODE_KEY = "presentations_code_key";
+
+/**
+ * The lines administration keeps (D70). The id is text: "agrochemicals" and "fertilizers", which the
+ * migration adds, were the products' own values before this table, and the rest get a generated one.
+ */
+export const productLines = pgTable(
+  "product_lines",
+  {
+    id: text()
+      .primaryKey()
+      .default(sql`gen_random_uuid()::text`),
+    name: text().notNull(),
+    comparisonName: text().notNull(),
+    /** Left out of "Ventas sin agroquímicos". */
+    isAgrochemical: boolean().notNull().default(false),
+    isActive: boolean().notNull().default(true),
+    ...timestamps,
+  },
+  (table) => [uniqueIndex(PRODUCT_LINE_NAME_KEY).on(table.comparisonName)],
+);
 
 export const products = pgTable(
   "products",
@@ -13,7 +35,9 @@ export const products = pgTable(
     id: id(),
     name: text().notNull(),
     comparisonName: text().notNull(),
-    line: text({ enum: ["agrochemicals", "fertilizers"] }).notNull(),
+    line: text()
+      .notNull()
+      .references(() => productLines.id),
     isActive: boolean().notNull().default(true),
     ...timestamps,
   },

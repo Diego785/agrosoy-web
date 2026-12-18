@@ -1,6 +1,6 @@
 import { and, asc, eq, gte, inArray, isNotNull, lte, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { presentations, products } from "@/modules/catalog/infrastructure/catalog.tables";
+import { presentations, productLines, products } from "@/modules/catalog/infrastructure/catalog.tables";
 import { customers, zones } from "@/modules/customers/infrastructure/customers.tables";
 import { users } from "@/modules/identity/infrastructure/auth.tables";
 import { deliveryNoteLines, deliveryNotes } from "@/modules/sales/infrastructure/notes.tables";
@@ -23,13 +23,14 @@ export function drizzleReportReader(executor: DbExecutor): ReportReader {
           campaignId: deliveryNotes.campaignId,
           type: deliveryNotes.type,
           paymentTerms,
-          line: products.line,
+          isAgrochemical: productLines.isAgrochemical,
           amount: sql<string>`sum(${deliveryNoteLines.total})`,
         })
         .from(deliveryNoteLines)
         .innerJoin(deliveryNotes, eq(deliveryNotes.id, deliveryNoteLines.noteId))
         .innerJoin(presentations, eq(presentations.id, deliveryNoteLines.presentationId))
         .innerJoin(products, eq(products.id, presentations.productId))
+        .innerJoin(productLines, eq(productLines.id, products.line))
         .leftJoin(returnedLine, eq(returnedLine.id, deliveryNoteLines.originalLineId))
         .leftJoin(returnedNote, eq(returnedNote.id, returnedLine.noteId))
         .where(
@@ -45,7 +46,7 @@ export function drizzleReportReader(executor: DbExecutor): ReportReader {
           deliveryNotes.campaignId,
           deliveryNotes.type,
           paymentTerms,
-          products.line,
+          productLines.isAgrochemical,
         );
       // A sum of numeric(14, 2) keeps its 2 decimals: "1250.00".
       return rows.map((row) => ({ ...row, type: row.type === "return" ? "return" : "delivery" }));
@@ -69,7 +70,7 @@ export function drizzleReportReader(executor: DbExecutor): ReportReader {
           presentationId: presentations.id,
           presentationCode: presentations.code,
           productName: products.name,
-          line: products.line,
+          line: productLines.name,
           content: presentations.content,
           unit: presentations.unit,
           saleUnit: presentations.saleUnit,
@@ -83,6 +84,7 @@ export function drizzleReportReader(executor: DbExecutor): ReportReader {
         .innerJoin(customers, eq(customers.id, deliveryNotes.customerId))
         .innerJoin(presentations, eq(presentations.id, deliveryNoteLines.presentationId))
         .innerJoin(products, eq(products.id, presentations.productId))
+        .innerJoin(productLines, eq(productLines.id, products.line))
         .leftJoin(originLine, eq(originLine.id, deliveryNoteLines.originalLineId))
         .leftJoin(originNote, eq(originNote.id, originLine.noteId))
         .where(

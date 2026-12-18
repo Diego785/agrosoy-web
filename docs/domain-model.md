@@ -73,7 +73,10 @@ inventory (M8) and receivables (M7) inside one transaction.
 
 ## Products and prices (M3)
 
-- **Product:** name and line (`agrochemicals` or `fertilizers`); it groups its presentations.
+- **Product:** name and line; it groups its presentations.
+- **Line (D70):** a list administration keeps, starting with Agroquímicos and Fertilizantes. A line
+  marked as agrochemicals is left out of "Ventas sin agroquímicos" (report 1). Lines are renamed or
+  deactivated, never deleted.
 - **Presentation (D23):** Agrosoil's **code** ("001"), content and unit (20 L, 250 ml, 25 kg, 50
   units…) and sale unit: the price is either per liter/kilo or per container (frasco, bolsa,
   sobre). Each note line knows its total liters or kilos.
@@ -134,6 +137,10 @@ A note has a header and lines.
   corrected (quantities and prices, with a reason), its debt reversed and posted again at the
   note's own date.
 - **States:** `draft` → `confirmed` → `voided` (with reason). Only drafts can be edited.
+- **Corrections (D69):** administration corrects a confirmed delivery's quantities, prices and
+  campaign, with a reason, instead of voiding it and typing it again. Its debt is reversed and
+  posted again at the note's own date; a note that took stock gives back and takes again what
+  changed in each lot, on that date. Customer, date, products and lots still need a void.
 - **Numbering (D19, D28):** one gapless counter, shared by the three types, given on confirmation.
   Paper notes typed in later keep their printed number; the counter skips numbers already taken and
   a repeated number is rejected. A voided note's printed number can be typed again on the note that
@@ -349,8 +356,8 @@ SMTP account nothing is sent and nothing fails.
 ## Files and photos
 
 A photo belongs to one document by kind: the signed paper copy of a confirmed delivery note (M5),
-the proof of a payment (M6), and a travel expense's receipt (M10, D68). A document has at most
-one of each kind; a new one replaces the old. Photos are reduced in the browser to a JPEG of at
+the proof of a payment (M6), and the front and the optional back of the invoice of a travel expense
+or a vehicle cost (M10, D68). A document has at most one of each kind; a new one replaces the old. Photos are reduced in the browser to a JPEG of at
 most 1,600 px and kept in the database (`stored_files`), so backups carry them. The document's own
 address serves its photo to whoever may see the document, and the change log records who added or
 removed it (D67). A voided document keeps its photo but takes no new one.

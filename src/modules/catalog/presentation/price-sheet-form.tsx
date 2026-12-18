@@ -15,15 +15,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/shared/presentation/ui/table";
-import type { ContentUnit, ProductLine, SaleUnit } from "../domain/product";
+import type { ContentUnit, SaleUnit } from "../domain/product";
 import { savePricesAction } from "./catalog-actions";
-import { LINE_LABELS, contentLabel, priceUnitLabel } from "./catalog-labels";
+import { contentLabel, priceUnitLabel } from "./catalog-labels";
 
 export type PriceRow = {
   presentationId: string;
   code: string;
   productName: string;
-  line: ProductLine;
+  lineName: string;
   content: string;
   unit: ContentUnit;
   saleUnit: SaleUnit;
@@ -88,7 +88,7 @@ export const PriceSheetForm = resetOnLeave(function PriceSheetForm({
               <TableCell className="font-mono text-xs text-muted-foreground">{row.code}</TableCell>
               <TableCell className="font-medium">{row.productName}</TableCell>
               <TableCell className="text-muted-foreground">{contentLabel(row)}</TableCell>
-              <TableCell className="text-muted-foreground">{LINE_LABELS[row.line]}</TableCell>
+              <TableCell className="text-muted-foreground">{row.lineName}</TableCell>
               <TableCell>
                 <div className="flex items-center gap-2">
                   <Input

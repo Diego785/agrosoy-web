@@ -47,6 +47,7 @@ import {
   recordVehicleCost,
   removeVehicleCost,
   updateVehicleCost,
+  vehicleCostReceiptFile,
 } from "../application/vehicle-cost-use-cases";
 import { drizzleVehicleCostRepository } from "./drizzle-vehicle-cost-repository";
 import { drizzleVehicleRepository } from "./drizzle-vehicle-repository";
@@ -432,9 +433,29 @@ describe("weekly expense reports (M10, D30, D68)", () => {
       true,
     );
 
+    // The back of the invoice is optional, and goes wherever its front goes.
+    await attachExpenseReceipt(deps(), favio, food, photo(6), "back");
+    expect((await expenseReceiptFile(deps(), liz, food, "back")).bytes).toEqual(photo(6));
+    expect((await expenseReceiptFile(deps(), liz, food)).bytes).toEqual(photo(3));
+    await expect(expenseReceiptFile(deps(), saul, food, "back")).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(expenseReceiptFile(deps(), liz, lodging, "back")).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+    await expect(expenseReceiptFile(deps(), liz, food, "side")).rejects.toMatchObject({
+      code: "VALIDATION_FAILED",
+    });
+
     await removeExpense(deps(), favio, food);
     expect(await testDb.$count(storedFiles)).toBe(1);
+    await attachExpenseReceipt(deps(), favio, lodging, photo(7), "back");
+    await removeExpenseReceipt(deps(), favio, lodging, "back");
+    expect((await expenseReceiptFile(deps(), liz, lodging)).bytes).toEqual(photo(2));
+    await attachExpenseReceipt(deps(), favio, lodging, photo(7), "back");
     await removeExpenseReceipt(deps(), favio, lodging);
+    expect(await testDb.$count(storedFiles)).toBe(0);
+    await expect(attachExpenseReceipt(deps(), favio, lodging, photo(7), "back")).rejects.toMatchObject({
+      details: { fieldErrors: { root: ["Primero sube la foto del frente de la factura."] } },
+    });
     await attachExpenseReceipt(deps(), favio, lodging, photo(5));
 
     await submitExpenseReport(deps(), favio, id);
@@ -635,11 +656,18 @@ describe("weekly expense reports (M10, D30, D68)", () => {
     const { id } = await recordVehicleCost(costDeps(), yanine, cost({ amount: "600,50" }));
     await updateVehicleCost(costDeps(), yanine, id, cost());
     await attachVehicleCostReceipt(costDeps(), yanine, id, photo(1));
+    await attachVehicleCostReceipt(costDeps(), yanine, id, photo(2), "back");
+    expect((await vehicleCostReceiptFile(costDeps(), liz, id, "back")).bytes).toEqual(photo(2));
     const { id: mistake } = await recordVehicleCost(
       costDeps(),
       yanine,
       cost({ category: "vehicle_accessories", amount: "90" }),
     );
+    await expect(
+      attachVehicleCostReceipt(costDeps(), yanine, mistake, photo(3), "back"),
+    ).rejects.toMatchObject({
+      details: { fieldErrors: { root: ["Primero sube la foto del frente de la factura."] } },
+    });
     await removeVehicleCost(costDeps(), yanine, mistake);
 
     // One in a report sent shows beside it; a draft's doesn't yet.
@@ -658,7 +686,7 @@ describe("weekly expense reports (M10, D30, D68)", () => {
       ["report", "2026-12-01", "vehicle_accessories", "250.00"],
     ]);
     expect(rows[0]).toMatchObject({ recorded: { byName: "Yanine Paz" }, controlCode: "F-881" });
-    expect(rows[0]?.source === "direct" && rows[0].receiptId).toBeTruthy();
+    expect(rows[0]?.source === "direct" && rows[0].receiptId && rows[0].receiptBackId).toBeTruthy();
     expect(rows[1]).toMatchObject({ technicianName: "Favio Añez", reportId: report, paidBy: "technician" });
 
     // Report 15 adds them up as Agrosoil's; they never touch the allowance.
@@ -688,6 +716,7 @@ describe("weekly expense reports (M10, D30, D68)", () => {
     expect(actions.map((row) => row.action)).toEqual([
       "travel.record_vehicle_cost",
       "travel.update_vehicle_cost",
+      "travel.attach_vehicle_cost_receipt",
       "travel.attach_vehicle_cost_receipt",
       "travel.record_vehicle_cost",
       "travel.remove_vehicle_cost",

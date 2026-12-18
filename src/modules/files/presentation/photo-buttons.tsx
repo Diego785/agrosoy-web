@@ -13,18 +13,23 @@ const failure = (result: Extract<ActionResult<unknown>, { ok: false }>) =>
 
 /**
  * Takes or picks a photo, reduces it in the browser and uploads it (D67); with a photo, also
- * changes or removes it. The actions come bound to their document. `removeLabel` names the photo
- * where another "Quitar" sits beside it, as on an expense.
+ * changes it or, where `remove` is given, removes it. The actions come bound to their document. The
+ * labels name the photo where another button sits beside it, as on an expense and on the back of its
+ * invoice.
  */
 export function PhotoButtons({
   hasPhoto,
   upload,
   remove,
+  uploadLabel = "Subir foto",
+  changeLabel = "Cambiar foto",
   removeLabel = "Quitar",
 }: {
   hasPhoto: boolean;
   upload: (data: FormData) => Promise<ActionResult<null>>;
-  remove: () => Promise<ActionResult<null>>;
+  remove?: () => Promise<ActionResult<null>>;
+  uploadLabel?: string;
+  changeLabel?: string;
   removeLabel?: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
@@ -50,6 +55,7 @@ export function PhotoButtons({
   }
 
   function drop() {
+    if (!remove) return;
     setWorking("remove");
     startWork(async () => {
       const result = await remove();
@@ -82,9 +88,9 @@ export function PhotoButtons({
         onClick={() => input.current?.click()}
       >
         <CameraIcon aria-hidden />
-        {isWorking && working === "upload" ? "Subiendo…" : hasPhoto ? "Cambiar foto" : "Subir foto"}
+        {isWorking && working === "upload" ? "Subiendo…" : hasPhoto ? changeLabel : uploadLabel}
       </Button>
-      {hasPhoto && (
+      {hasPhoto && remove && (
         <Button type="button" variant="ghost" size="sm" disabled={isWorking} onClick={drop}>
           <Trash2Icon aria-hidden />
           {isWorking && working === "remove" ? "Quitando…" : removeLabel}

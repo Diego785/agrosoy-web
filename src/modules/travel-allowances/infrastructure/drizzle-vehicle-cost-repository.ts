@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray, ne } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { storedFiles } from "@/modules/files/infrastructure/files.tables";
 import { users } from "@/modules/identity/infrastructure/auth.tables";
 import { DomainError } from "@/shared/domain/domain-error";
@@ -6,6 +7,8 @@ import type { DbExecutor } from "@/shared/infrastructure/db/client";
 import type { VehicleCost, VehicleCostRepository } from "../application/travel-ports";
 import { isVehicleCost, VEHICLE_COST_CATEGORIES } from "../domain/expense-report";
 import { expenseReports, travelExpenses, vehicleCosts, vehicles } from "./travel.tables";
+
+const backPhoto = alias(storedFiles, "back_photo");
 
 export function drizzleVehicleCostRepository(executor: DbExecutor): VehicleCostRepository {
   const select = () =>
@@ -19,6 +22,7 @@ export function drizzleVehicleCostRepository(executor: DbExecutor): VehicleCostR
         controlCode: vehicleCosts.controlCode,
         description: vehicleCosts.description,
         receiptId: storedFiles.id,
+        receiptBackId: backPhoto.id,
         recordedAt: vehicleCosts.createdAt,
         recordedByName: users.name,
       })
@@ -28,6 +32,10 @@ export function drizzleVehicleCostRepository(executor: DbExecutor): VehicleCostR
       .leftJoin(
         storedFiles,
         and(eq(storedFiles.kind, "vehicle_cost_receipt"), eq(storedFiles.ownerId, vehicleCosts.id)),
+      )
+      .leftJoin(
+        backPhoto,
+        and(eq(backPhoto.kind, "vehicle_cost_receipt_back"), eq(backPhoto.ownerId, vehicleCosts.id)),
       );
   type Row = Awaited<ReturnType<typeof select>>[number];
   const view = ({ recordedAt, recordedByName, ...row }: Row): VehicleCost => ({

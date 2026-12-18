@@ -49,7 +49,7 @@ describe("importing Agrosoil's product list", () => {
     await importProductList(deps(), admin, { ...(await file()), campaignId });
 
     const products = await listProducts(catalogDeps(testDb), admin, { text: "" });
-    expect(products.map((p) => [p.name, p.line, p.presentations.map((x) => x.code)])).toEqual([
+    expect(products.map((p) => [p.name, p.line.id, p.presentations.map((x) => x.code)])).toEqual([
       ["Fulvin 40-22", "fertilizers", ["001", "002"]],
       ["Papel Hidrosensible", "fertilizers", ["020"]],
       ["4-Energy", "fertilizers", ["026"]],

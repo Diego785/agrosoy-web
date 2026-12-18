@@ -1,8 +1,6 @@
 import { ChevronRightIcon, ReceiptIcon } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { PhotoButtons } from "@/modules/files/presentation/photo-buttons";
 import { requireActor } from "@/modules/identity/presentation/current-user";
 import { can } from "@/shared/application/permissions";
 import { isDomainError } from "@/shared/domain/domain-error";
@@ -56,6 +54,7 @@ import {
   ReturnReportButton,
   StartExpenseReportForm,
 } from "./expense-report-forms";
+import { ReceiptPhotoButtons, ReceiptThumbnails } from "./receipt-photos";
 import {
   approveExpenseReportAction,
   attachExpenseReceiptAction,
@@ -325,24 +324,12 @@ function ExpenseItem({ report, expense }: { report: ExpenseReportView; expense: 
     expense.odometer !== null && `${expense.odometer.toLocaleString("es-BO")} km`,
     expense.controlCode && `N° ${expense.controlCode}`,
   ].filter(Boolean);
-  const receipt = expense.receiptId ? expenseReceiptPath(expense.id, expense.receiptId) : null;
   return (
     <li className="flex gap-3 p-4">
-      {receipt ? (
-        <a
-          href={receipt}
-          target="_blank"
-          rel="noopener"
-          className="relative size-16 shrink-0 overflow-hidden rounded-md border bg-muted"
-        >
-          {/* Not optimized: the photo is behind the session, and it is already reduced (D67). */}
-          <Image src={receipt} alt="Factura" fill unoptimized sizes="4rem" className="object-cover" />
-        </a>
-      ) : (
-        <span className="flex size-16 shrink-0 items-center justify-center rounded-md border border-dashed text-muted-foreground">
-          <ReceiptIcon className="size-5" aria-label="Sin foto" />
-        </span>
-      )}
+      <ReceiptThumbnails
+        front={expense.receiptId && expenseReceiptPath(expense.id, expense.receiptId)}
+        back={expense.receiptBackId && expenseReceiptPath(expense.id, expense.receiptBackId, "back")}
+      />
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -368,11 +355,17 @@ function ExpenseItem({ report, expense }: { report: ExpenseReportView; expense: 
         </div>
         {report.allowed.edit && (
           <div className="flex flex-wrap items-center gap-2">
-            <PhotoButtons
-              hasPhoto={expense.receiptId !== null}
-              upload={attachExpenseReceiptAction.bind(null, report.id, expense.id)}
-              remove={removeExpenseReceiptAction.bind(null, report.id, expense.id)}
-              removeLabel="Quitar foto"
+            <ReceiptPhotoButtons
+              hasFront={expense.receiptId !== null}
+              hasBack={expense.receiptBackId !== null}
+              upload={{
+                front: attachExpenseReceiptAction.bind(null, report.id, expense.id, "front"),
+                back: attachExpenseReceiptAction.bind(null, report.id, expense.id, "back"),
+              }}
+              remove={{
+                front: removeExpenseReceiptAction.bind(null, report.id, expense.id, "front"),
+                back: removeExpenseReceiptAction.bind(null, report.id, expense.id, "back"),
+              }}
             />
             <Link
               href={expensePath(report.id, expense.id)}
@@ -383,7 +376,7 @@ function ExpenseItem({ report, expense }: { report: ExpenseReportView; expense: 
             <ConfirmButton
               label="Quitar"
               title="¿Quitar este gasto?"
-              description="Se borra del informe junto con la foto de su factura."
+              description="Se borra del informe junto con las fotos de su factura."
               confirm="Quitar"
               variant="destructive"
               run={removeExpenseAction.bind(null, report.id, expense.id)}

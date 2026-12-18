@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { pagingFields } from "@/shared/application/pagination";
-import { CONTENT_UNITS, PRODUCT_LINES, SALE_UNITS } from "../domain/product";
+import { CONTENT_UNITS, SALE_UNITS } from "../domain/product";
 
 // Shared by the forms and the use cases; the messages are shown next to the fields.
 
@@ -27,13 +27,27 @@ export const presentationSchema = z.object({
 
 export type PresentationInput = z.input<typeof presentationSchema>;
 
+/** Not always a uuid: the two lines from the start keep their own ids (D70). */
+export const productLineIdSchema = z.string().min(1, { error: "Elige la línea." }).max(64);
+
+export const productLineSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, { error: "Escribe el nombre de la línea." })
+    .max(60, { error: "El nombre admite hasta 60 caracteres." }),
+  isAgrochemical: z.boolean(),
+});
+
+export type ProductLineInput = z.input<typeof productLineSchema>;
+
 const productFields = {
   name: z
     .string()
     .trim()
     .min(2, { error: "Escribe el nombre del producto." })
     .max(100, { error: "El nombre admite hasta 100 caracteres." }),
-  line: z.enum(PRODUCT_LINES, { error: "Elige la línea." }),
+  line: productLineIdSchema,
 };
 
 export const newProductSchema = z
@@ -66,7 +80,7 @@ export const productPageSchema = () => productSearchSchema.extend(pagingFields);
 
 export const productSearchSchema = z.object({
   text: z.string().trim().max(100).catch(""),
-  line: z.enum(PRODUCT_LINES).optional().catch(undefined),
+  line: productLineIdSchema.optional().catch(undefined),
   status: z.enum(["active", "inactive"]).catch("active"),
 });
 

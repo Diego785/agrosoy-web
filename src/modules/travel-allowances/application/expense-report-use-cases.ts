@@ -209,6 +209,7 @@ export async function deleteExpenseReport(
   const report = await ownDraft(deps.reports, actor, reportId);
   for (const expense of report.expenses) {
     if (expense.receiptId) await deps.files.remove("expense_receipt", expense.id);
+    if (expense.receiptBackId) await deps.files.remove("expense_receipt_back", expense.id);
   }
   await deps.reports.delete(report.id);
   await deps.audit.record({
@@ -282,6 +283,7 @@ export async function removeExpense(
 ): Promise<void> {
   const { report, expense } = await editableExpense(deps.reports, actor, expenseId);
   if (expense.receiptId) await deps.files.remove("expense_receipt", expense.id);
+  if (expense.receiptBackId) await deps.files.remove("expense_receipt_back", expense.id);
   await deps.reports.deleteExpense(expense.id);
   await deps.audit.record({
     actorId: actor.id,

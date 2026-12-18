@@ -2,9 +2,9 @@ import {
   measureOf,
   presentationCode,
   type ContentUnit,
-  type ProductLine,
   type SaleUnit,
 } from "@/modules/catalog/domain/product";
+import type { StartingLineId } from "@/modules/catalog/domain/product-line";
 import { cleanText, normalizeForComparison } from "@/shared/domain/text";
 import { parseProductLabel } from "./product-label";
 import type { CellValue, SheetGrid } from "./sales-sheet";
@@ -44,7 +44,7 @@ export type ProductListRow = {
   price: string | null;
   /** As written in the sheet ("Litro"), shown next to the findings. */
   priceUnit: string | null;
-  line: ProductLine;
+  line: StartingLineId;
   findings: ProductListFinding[];
 };
 
@@ -78,7 +78,7 @@ export function parseProductList(grid: SheetGrid): ParsedProductList | undefined
   const rows: ProductListRow[] = [];
   const skipped: SkippedProductListRow[] = [];
   const seenCodes = new Set<string>();
-  let section: "fertilizers" | "agrochemicals" | "charges" = "fertilizers";
+  let section: StartingLineId | "charges" = "fertilizers";
 
   for (let index = header.row + 1; index < grid.rows.length; index++) {
     const cells = grid.rows[index] ?? [];
