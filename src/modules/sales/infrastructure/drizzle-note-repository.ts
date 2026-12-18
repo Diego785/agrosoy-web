@@ -8,7 +8,6 @@ import {
   gte,
   ilike,
   inArray,
-  isNotNull,
   lte,
   ne,
   or,
@@ -232,17 +231,11 @@ export function drizzleNoteRepository(executor: DbExecutor): NoteRepository {
       };
     },
 
-    async correctLines(id, lines, reason, actorId) {
+    async correct(id, { lines, campaignId }, reason, actorId) {
       const updated = await executor
         .update(deliveryNotes)
-        .set({ correctedAt: new Date(), correctedBy: actorId, correctionReason: reason })
-        .where(
-          and(
-            eq(deliveryNotes.id, id),
-            eq(deliveryNotes.status, "confirmed"),
-            isNotNull(deliveryNotes.importBatchId),
-          ),
-        )
+        .set({ campaignId, correctedAt: new Date(), correctedBy: actorId, correctionReason: reason })
+        .where(and(eq(deliveryNotes.id, id), eq(deliveryNotes.status, "confirmed")))
         .returning({ id: deliveryNotes.id });
       if (updated.length === 0) throw new DomainError("INVALID_STATE", { entity: "delivery_note", id });
       for (const line of lines) {

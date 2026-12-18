@@ -20,6 +20,7 @@ import { Quantity } from "@/shared/domain/quantity";
 import { drizzleAuditTrail } from "@/shared/infrastructure/audit/drizzle-audit-trail";
 import { drizzleSettingsStore } from "@/shared/infrastructure/db/app-settings";
 import { followUpOptions, registerReturn } from "../application/note-follow-ups";
+import { correctNote } from "../application/note-corrections";
 import { confirmNote, voidNote } from "../application/note-lifecycle";
 import { createDraftNote, getNote } from "../application/note-use-cases";
 
@@ -247,5 +248,72 @@ describe("notes take stock (D54)", () => {
       await drizzleLotRepository(testDb).findOrCreate(lotRecord({ presentationId: ids.fulvin }), admin.id)
     ).id;
     expect(await held({ warehouseId }, unknown)).toBe("20.000");
+  });
+});
+
+describe("correcting a confirmed delivery (D69)", () => {
+  it("gives back or takes the difference in the lot, on the note's date, and a void still gives it all back", async () => {
+    const { ids, warehouseId, fulvinLot, energyLot } = await stocked();
+    const noteId = await confirmed(stockedNote(ids, { fulvinLot, energyLot }, { warehouseId }));
+    const [fulvin, energy] = (await getNote(noteDeps(), admin, noteId)).lines;
+    const correction = (quantity: string, unitPrice = "11") => ({
+      reason: "El técnico anotó mal los litros",
+      lines: [
+        { lineId: fulvin!.id, quantity, unitPrice },
+        { lineId: energy!.id, quantity: "2", unitPrice: "0" },
+      ],
+    });
+
+    await correctNote(noteDeps(), admin, noteId, correction("250", "10.5"));
+    expect(await held({ warehouseId }, fulvinLot)).toBe("50.000");
+    expect(await held({ warehouseId }, energyLot)).toBe("8.000");
+    const note = await getNote(noteDeps(), admin, noteId);
+    expect(note.lines.map((line) => [line.quantity, line.total])).toEqual([
+      ["250.000", "2625.00"],
+      ["2.000", "0.00"],
+    ]);
+    expect(note.corrected).toMatchObject({ reason: "El técnico anotó mal los litros" });
+    // The lot gives back what the note took and takes the corrected quantity, on the note's date.
+    const kardex = await drizzleStockReader(testDb).kardex(warehouseId, ids.fulvin);
+    expect(
+      kardex
+        .filter((movement) => movement.source.type === "delivery_note")
+        .map((movement) => [movement.date, movement.quantity, movement.isCorrection]),
+    ).toEqual([
+      ["2026-10-26", "-200.000", false],
+      ["2026-10-26", "200.000", true],
+      ["2026-10-26", "-250.000", false],
+    ]);
+
+    await expect(correctNote(noteDeps(), admin, noteId, correction("400"))).rejects.toMatchObject({
+      details: {
+        fieldErrors: {
+          root: ["No alcanza Fulvin 40-22 lote F-22: hay 50 en el almacén y la corrección lleva 150 más."],
+        },
+      },
+    });
+    await correctNote(noteDeps(), admin, noteId, correction("100"));
+    expect(await held({ warehouseId }, fulvinLot)).toBe("200.000");
+
+    await voidNote(noteDeps("2026-11-05"), admin, noteId, { reason: "Se registró dos veces" });
+    expect(await held({ warehouseId }, fulvinLot)).toBe("300.000");
+    expect(await held({ warehouseId }, energyLot)).toBe("10.000");
+  });
+
+  it("moves no stock for a note dated before inventory starts, and only administration corrects", async () => {
+    const { ids, warehouseId, fulvinLot, energyLot } = await stocked();
+    await startInventory("2026-11-01");
+    const noteId = await confirmed(stockedNote(ids, { fulvinLot, energyLot }, { warehouseId }));
+    const [fulvin] = (await getNote(noteDeps(), admin, noteId)).lines;
+    const input = {
+      reason: "Eran 250 litros",
+      lines: [{ lineId: fulvin!.id, quantity: "250", unitPrice: "11" }],
+    };
+    await expect(correctNote(noteDeps(), technician, noteId, input)).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+    await correctNote(noteDeps(), admin, noteId, input);
+    expect(await held({ warehouseId }, fulvinLot)).toBe("300.000");
+    expect((await getNote(noteDeps(), admin, noteId)).lines[0]!.total).toBe("2750.00");
   });
 });

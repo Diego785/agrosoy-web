@@ -250,8 +250,12 @@ export type FollowUpTarget = z.input<typeof followUpTargetSchema>;
 export type ReturnInput = z.input<typeof returnSchema>;
 export type TransferInput = z.input<typeof transferSchema>;
 
-/** Correcting an imported note (D60): each line's quantity and price, and why. */
-export const correctImportedNoteSchema = z.object({
+/**
+ * Correcting a confirmed delivery (D60, D69): each line's quantity and price, its campaign ("" keeps
+ * the one it has), and why.
+ */
+export const correctNoteSchema = z.object({
+  campaignId: z.union([z.literal(""), z.uuid({ error: "Elige la campaña." })]).optional(),
   reason: z
     .string()
     .trim()
@@ -268,4 +272,4 @@ export const correctImportedNoteSchema = z.object({
     .min(1),
 });
 
-export type CorrectImportedNoteInput = z.input<typeof correctImportedNoteSchema>;
+export type CorrectNoteInput = z.input<typeof correctNoteSchema>;

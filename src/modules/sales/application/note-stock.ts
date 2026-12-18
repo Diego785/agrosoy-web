@@ -79,3 +79,73 @@ export async function deliveryStock(stock: NoteStock, note: NoteView): Promise<S
     }),
   );
 }
+
+/** What a correction does to stock: the lots whose quantity changes, and what they take now. */
+export type StockCorrection = { lotIds: string[]; postings: StockPosting[] };
+
+/**
+ * What correcting a delivery's quantities does to its stock (D69). Only a note that took stock moves
+ * any: each lot whose quantity changes gives back what the note took of it and takes the corrected
+ * quantity, from the same place and dated the note's own date, so the kardex reads as if it had been
+ * right from the start. Taking more needs the lot to hold the difference there. Null when nothing
+ * moves.
+ */
+export async function correctedStock(
+  stock: NoteStock,
+  note: NoteView,
+  quantities: ReadonlyMap<string, Quantity>,
+): Promise<StockCorrection | null> {
+  const source = { type: "delivery_note" as const, id: note.id };
+  const movements = await stock.movements(source);
+  const reversed = new Set(movements.flatMap((movement) => movement.reversesMovementId ?? []));
+  const held = movements.filter(
+    (movement) => movement.reversesMovementId === null && !reversed.has(movement.id),
+  );
+  const location = held[0]?.location;
+  if (!location) return null;
+
+  const quantityOf = (line: NoteView["lines"][number]) =>
+    quantities.get(line.id) ?? Quantity.parse(line.quantity);
+  const totals = new Map<string, { before: Quantity; after: Quantity; label: string }>();
+  for (const line of note.lines) {
+    if (!line.lot) continue;
+    const current = totals.get(line.lot.id);
+    totals.set(line.lot.id, {
+      before: (current?.before ?? Quantity.zero()).add(Quantity.parse(line.quantity)),
+      after: (current?.after ?? Quantity.zero()).add(quantityOf(line)),
+      label: `${line.productName} lote ${line.lot.code}`,
+    });
+  }
+  const changed = [...totals].filter(([, total]) => total.after.compare(total.before) !== 0);
+  if (changed.length === 0) return null;
+
+  for (const [lotId, { before, after, label }] of changed) {
+    if (after.compare(before) <= 0) continue;
+    const more = after.subtract(before);
+    const available = await stock.available(location, lotId);
+    if (available.compare(more) < 0) {
+      const where = location.warehouseId ? "en el almacén" : "en manos del técnico";
+      fail(
+        `No alcanza ${label}: hay ${quantityText(available)} ${where} y la corrección lleva ${quantityText(more)} más.`,
+      );
+    }
+  }
+
+  const lotIds = changed.map(([lotId]) => lotId);
+  return {
+    lotIds,
+    postings: note.lines
+      .filter((line) => line.lot && lotIds.includes(line.lot.id))
+      .map((line) =>
+        stockPosting({
+          location,
+          lotId: line.lot!.id,
+          date: note.noteDate,
+          kind: "delivery",
+          quantity: quantityOf(line),
+          direction: "out",
+          source,
+        }),
+      ),
+  };
+}

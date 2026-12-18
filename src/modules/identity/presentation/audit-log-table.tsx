@@ -74,6 +74,7 @@ const ACTION_LABELS: Record<string, string> = {
   "sales.confirm": "Confirmó la boleta N.º",
   "sales.void": "Anuló la boleta N.º",
   "sales.correct_imported_note": "Corrigió la boleta",
+  "sales.correct_note": "Corrigió la boleta",
   "sales.set_next_number": "Fijó la numeración de boletas desde el N.º",
   "sales.register_return": "Registró la devolución N.º",
   "sales.register_transfer": "Registró el traspaso N.º",

@@ -380,11 +380,12 @@ function MovementDocument({
   movement,
   number,
 }: {
-  movement: Pick<KardexMovement, "kind" | "isReversal" | "source">;
+  movement: Pick<KardexMovement, "kind" | "isReversal" | "isCorrection" | "source">;
   /** A note's number, shown after its kind. */
   number?: number | null;
 }) {
-  const label = `${MOVEMENT_KIND_LABELS[movement.kind]}${number ? ` Nº ${formatDocumentNumber(number)}` : ""}${movement.isReversal ? " (anulación)" : ""}`;
+  const reversal = movement.isCorrection ? " (corrección)" : movement.isReversal ? " (anulación)" : "";
+  const label = `${MOVEMENT_KIND_LABELS[movement.kind]}${number ? ` Nº ${formatDocumentNumber(number)}` : ""}${reversal}`;
   const href =
     movement.source.type === "delivery_note"
       ? notePath(movement.source.id)

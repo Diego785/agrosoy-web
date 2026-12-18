@@ -104,8 +104,10 @@ export type KardexMovement = {
   lot: { id: string; code: string };
   quantity: string;
   source: StockSource;
-  /** Set on the movements a void wrote. */
+  /** Set on the movements a void, or a note's correction, wrote. */
   isReversal: boolean;
+  /** A reversal whose note still stands: a correction gave that back (D69), not a void. */
+  isCorrection: boolean;
   createdByName: string | null;
 };
 

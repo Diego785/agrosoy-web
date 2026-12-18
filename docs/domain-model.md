@@ -134,6 +134,10 @@ A note has a header and lines.
   corrected (quantities and prices, with a reason), its debt reversed and posted again at the
   note's own date.
 - **States:** `draft` → `confirmed` → `voided` (with reason). Only drafts can be edited.
+- **Corrections (D69):** administration corrects a confirmed delivery's quantities, prices and
+  campaign, with a reason, instead of voiding it and typing it again. Its debt is reversed and
+  posted again at the note's own date; a note that took stock gives back and takes again what
+  changed in each lot, on that date. Customer, date, products and lots still need a void.
 - **Numbering (D19, D28):** one gapless counter, shared by the three types, given on confirmation.
   Paper notes typed in later keep their printed number; the counter skips numbers already taken and
   a repeated number is rejected. A voided note's printed number can be typed again on the note that

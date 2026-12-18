@@ -74,7 +74,7 @@ import type { NoteType } from "../domain/follow-up";
 import { commercialValue, type FreeReason } from "../domain/delivery-note";
 import { Quantity } from "@/shared/domain/quantity";
 import { UnitPrice } from "@/shared/domain/unit-price";
-import { canCorrectImportedNote } from "../application/note-corrections";
+import { canCorrectNote } from "../application/note-corrections";
 import { nextNoteNumber, noteReference } from "../application/note-lifecycle";
 import { NoteCorrectionForm } from "./note-correction-form";
 import { signedCopyOf } from "../application/note-signed-copy";
@@ -86,7 +86,7 @@ import { ConfirmNoteButton, VoidNoteButton } from "./note-lifecycle-forms";
 import { NoteForm } from "./note-form";
 import { NoteInvoiceButton } from "./note-invoice-button";
 import { noteDeps, signedCopyDeps } from "./note-deps";
-import { loadNoteFormOptions } from "./note-form-options";
+import { loadCorrectionOptions, loadNoteFormOptions } from "./note-form-options";
 import {
   NOTES_PATH,
   correctNotePath,
@@ -302,8 +302,8 @@ async function loadNote(params: Promise<{ id: string }>) {
     canInvoice: note.type === "delivery" && note.status === "confirmed" && can(actor, "notes.invoice"),
     // What a delivery or a transfer into a campaign brought can come back or move on (D25).
     canFollowUp: note.type !== "return" && note.status === "confirmed" && can(actor, "notes.manage"),
-    // An imported delivery is corrected instead of undoing its whole sheet (D60).
-    canCorrect: canCorrectImportedNote(actor, note),
+    // A confirmed delivery is corrected instead of voided and typed again (D60, D69).
+    canCorrect: canCorrectNote(actor, note),
     // Whoever writes notes keeps the photo of the paper the customer signed (M5, D67).
     canPhoto: note.status === "confirmed" && can(actor, "notes.manage"),
     actor,
@@ -926,21 +926,29 @@ function paymentLabel(terms: string): string {
   return terms === "cash" ? "Contado" : "Crédito";
 }
 
-/** Correcting an imported note's lines (D60); 404 for any note that can't be corrected. */
+/** Correcting a confirmed delivery (D60, D69); 404 for any note that can't be corrected. */
 export async function CorrectNote({ params }: { params: Promise<{ id: string }> }) {
-  const { note, canCorrect } = await loadNote(params);
+  const { note, canCorrect, actor } = await loadNote(params);
   if (!canCorrect) notFound();
+  const { campaigns, prices } = await loadCorrectionOptions(actor, note);
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        Boleta {noteReference(note)} de {note.customer.name}, {formatDate(note.noteDate)}. Cambia la cantidad
-        o el precio que vino mal de la planilla; la deuda se corrige desde la fecha de la boleta y el cambio
-        queda en el registro de cambios.
+        Boleta {noteReference(note)} de {note.customer.name}, {formatDate(note.noteDate)}.{" "}
+        {note.imported
+          ? "Cambia la cantidad o el precio que vino mal de la planilla"
+          : "Cambia la cantidad, el precio o la campaña que quedó mal"}
+        ; la deuda se corrige desde la fecha de la boleta y el cambio queda en el registro de cambios.
+        {!note.imported && " Si cambia la cantidad, el stock del lote también se corrige."} Para cambiar el
+        cliente, la fecha o un producto, anúlala y vuelve a crearla.
       </p>
       <NoteCorrectionForm
         noteId={note.id}
+        campaigns={campaigns.map((campaign) => ({ id: campaign.id, label: campaignLabel(campaign) }))}
+        prices={prices}
         lines={note.lines.map((line) => ({
           id: line.id,
+          presentationId: line.presentationId,
           label: `${line.productName} · ${contentLabel(line)}`,
           quantityUnit: quantityUnitLabel(line),
           priceUnit: priceUnitLabel(line),
