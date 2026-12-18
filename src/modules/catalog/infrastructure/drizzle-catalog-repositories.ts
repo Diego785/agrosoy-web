@@ -14,6 +14,7 @@ import {
   PRESENTATION_KEY,
   PRODUCT_NAME_KEY,
   presentations,
+  productLines,
   products,
   referencePrices,
 } from "./catalog.tables";
@@ -127,8 +128,18 @@ async function withPresentations(
   window?: { limit: number; offset: number },
 ): Promise<ProductView[]> {
   const ordered = executor
-    .select()
+    .select({
+      id: products.id,
+      name: products.name,
+      isActive: products.isActive,
+      line: {
+        id: productLines.id,
+        name: productLines.name,
+        isAgrochemical: productLines.isAgrochemical,
+      },
+    })
     .from(products)
+    .innerJoin(productLines, eq(productLines.id, products.line))
     .where(where)
     // By code, as administration knows them (001, 002…): a product sorts by its first presentation's.
     .orderBy(

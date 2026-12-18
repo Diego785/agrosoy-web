@@ -1,18 +1,18 @@
-import type { ContentUnit, ProductLine, SaleUnit } from "@/modules/catalog/domain/product";
+import type { ContentUnit, SaleUnit } from "@/modules/catalog/domain/product";
 import type { StatementReader } from "@/modules/receivables/application/statement-ports";
 import type { FreeReason, PaymentTerms } from "@/modules/sales/domain/delivery-note";
 
 /**
- * Confirmed sales added up by note technician, campaign, payment terms and product line. Returns
- * come apart from deliveries, with the terms of the note they return (D46: both belong to the
- * note's technician).
+ * Confirmed sales added up by note technician, campaign, payment terms and whether the product's
+ * line is of agrochemicals (D70). Returns come apart from deliveries, with the terms of the note
+ * they return (D46: both belong to the note's technician).
  */
 export type SalesTotal = {
   technicianId: string | null;
   campaignId: string;
   type: "delivery" | "return";
   paymentTerms: PaymentTerms;
-  line: ProductLine;
+  isAgrochemical: boolean;
   /** US$, positive for both deliveries and returns. */
   amount: string;
 };
@@ -35,7 +35,8 @@ export type SalesLine = {
   presentationId: string;
   presentationCode: string;
   productName: string;
-  line: ProductLine;
+  /** The name of the product's line. */
+  line: string;
   content: string;
   unit: ContentUnit;
   saleUnit: SaleUnit;

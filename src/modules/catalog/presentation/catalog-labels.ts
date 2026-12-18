@@ -1,12 +1,7 @@
 import { formatQuantity } from "@/shared/presentation/format";
 import type { PresentationView } from "../application/catalog-ports";
-import type { ContentUnit, ProductLine, SaleUnit } from "../domain/product";
+import type { ContentUnit, SaleUnit } from "../domain/product";
 import { measureOf } from "../domain/product";
-
-export const LINE_LABELS: Record<ProductLine, string> = {
-  agrochemicals: "Agroquímicos",
-  fertilizers: "Fertilizantes",
-};
 
 export const UNIT_LABELS: Record<ContentUnit, string> = { l: "L", ml: "ml", kg: "kg", g: "g", u: "unid." };
 

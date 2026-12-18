@@ -3,6 +3,33 @@
 What has been done, newest first. Each working session adds an entry, so the next one can pick
 up without re-reading the whole history.
 
+## 2026-12-18 (branch `fix/december-feedback-2`, from `main` at `f10d0a2`)
+
+`fix/december-feedback` merged into `main`, pushed and running on staging. What administration and
+David raised that day, built as fixes; legal collection still comes after.
+
+- **"Corregir" on any confirmed delivery (D69):** administration fixes each line's quantity and
+  price, and the campaign, with a reason. The debt is reversed and posted again on the note's date,
+  and a note that took stock gives back and takes again only what changed, which the kardex marks
+  "(corrección)". Customer, date and products still mean voiding the note.
+- **The back of an invoice (D68 amended):** a travel expense and a vehicle cost take a second,
+  optional photo. Built our way; administration hasn't said how it wants it.
+- **Product lines (D70):** Productos → Líneas, where administration adds, renames and deactivates
+  them, with a mark for the ones report 1 leaves out of "Sin agroquímicos" (`product_lines`,
+  migration 0045). Rehearsed on staging's copy of the 17th: every product row and the sales of each
+  line came out the same.
+- Each was checked on screen against the manual's fictional data. With the machine short of memory,
+  the integration tests for D70 timed out emptying the tables between tests; all 252 passed on a
+  throwaway Postgres with its data in memory (`--tmpfs`, through `TEST_DATABASE_URL`).
+- **Waiting on administration, not on us:** the remark on product descriptions, and the opening count
+  of Almacén Central whose reason reads "PRUEBA".
+- **Email (D66):** nothing is sent yet. Production needs a mail account of Agrosoil's (a Gmail with
+  an app password is enough) in its `.env`, and real addresses in the users' profiles.
+- **Legal collection's branch:** its `0042_legal_collection` becomes 0046 when `main` is merged into
+  it.
+- **Next:** merge into `main`, push and update staging (backup first: one migration); the certificate
+  for `staging.agrosoil.marketia.store`, whose DNS record exists; then the switch to production.
+
 ## 2026-12-17, evening (branch `fix/december-feedback`, from `main` at `a66a5e6`)
 
 Administration's and David's remarks of the 17th, built as fixes; legal collection comes after.

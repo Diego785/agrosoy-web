@@ -1396,3 +1396,23 @@ summer sale. Voiding and typing a whole note again to fix one line was time lost
 dated the day it happens, left the debt doubled between the note's date and the void. D60 had kept
 system notes out because they are printed and handed over; the printed copy now simply shows the
 corrected figures, and the change log keeps what it said before.
+
+## D70 · Product lines are a list administration keeps
+
+**Decision:** the line of a product comes from `product_lines`, which administration
+(`catalog.manage`) keeps under Productos → Líneas: it adds lines, renames them and deactivates the
+ones it no longer uses. Each says whether it is of agrochemicals (`is_agrochemical`): report 1's
+"Sin agroquímicos" leaves those lines out, whatever they are called.
+
+- The two lines there were, Agroquímicos and Fertilizantes, come with the migration and keep their
+  values, `agrochemicals` and `fertilizers`, as ids. `products.line` stays as it was and only gains a
+  foreign key, so no product is rewritten and the version before this one still runs on the same
+  database. Lines added later get a generated id.
+- A deactivated line isn't offered for new products; the ones that have it keep it. None is deleted.
+- Reading Agrosoil's product list still goes by its two sections, into those two lines.
+- Changing a line's mark changes report 1 for past campaigns too, as changing a product's line
+  always has. Both are in the change log.
+
+**Why:** on 18 December 2026 Agrosoil said it imports products that are neither (fertilizer
+containers, for one) and will bring more. A third fixed value would have needed a new version for
+each; a flag keeps the one figure that depends on the line out of the line's name.

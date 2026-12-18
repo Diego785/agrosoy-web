@@ -1,9 +1,13 @@
-import { PlusIcon, UploadIcon } from "lucide-react";
+import { PlusIcon, TagsIcon, UploadIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ProductsTable, ProductsTableSkeleton } from "@/modules/catalog/presentation/catalog-pages";
-import { IMPORT_PRODUCTS_PATH, NEW_PRODUCT_PATH } from "@/modules/catalog/presentation/catalog-routes";
+import {
+  IMPORT_PRODUCTS_PATH,
+  NEW_PRODUCT_PATH,
+  PRODUCT_LINES_PATH,
+} from "@/modules/catalog/presentation/catalog-routes";
 import { RequirePermission } from "@/modules/identity/presentation/require-permission";
 import { PageHeader } from "@/shared/presentation/app-shell";
 import { buttonVariants } from "@/shared/presentation/ui/button";
@@ -20,6 +24,10 @@ export default function ProductsPage({ searchParams }: PageProps<"/products">) {
           <Suspense>
             <div className="flex flex-wrap gap-2">
               <RequirePermission permission="catalog.manage" fallback={null}>
+                <Link href={PRODUCT_LINES_PATH} className={buttonVariants({ variant: "outline" })}>
+                  <TagsIcon aria-hidden />
+                  Líneas
+                </Link>
                 <Link href={IMPORT_PRODUCTS_PATH} className={buttonVariants({ variant: "outline" })}>
                   <UploadIcon aria-hidden />
                   Importar lista

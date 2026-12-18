@@ -73,7 +73,10 @@ inventory (M8) and receivables (M7) inside one transaction.
 
 ## Products and prices (M3)
 
-- **Product:** name and line (`agrochemicals` or `fertilizers`); it groups its presentations.
+- **Product:** name and line; it groups its presentations.
+- **Line (D70):** a list administration keeps, starting with Agroquímicos and Fertilizantes. A line
+  marked as agrochemicals is left out of "Ventas sin agroquímicos" (report 1). Lines are renamed or
+  deactivated, never deleted.
 - **Presentation (D23):** Agrosoil's **code** ("001"), content and unit (20 L, 250 ml, 25 kg, 50
   units…) and sale unit: the price is either per liter/kilo or per container (frasco, bolsa,
   sobre). Each note line knows its total liters or kilos.

@@ -1,25 +1,55 @@
-import { FlaskConicalIcon, SproutIcon, type LucideIcon } from "lucide-react";
+import { FlaskConicalIcon, PackageIcon, SproutIcon } from "lucide-react";
 import Link from "next/link";
 import { cn } from "cn";
 import { formatMoney } from "@/shared/presentation/format";
-import type { ProductView } from "../application/catalog-ports";
-import type { ProductLine } from "../domain/product";
+import { Badge } from "@/shared/presentation/ui/badge";
+import type { ProductLineView, ProductView } from "../application/catalog-ports";
+import type { ProductLine } from "../domain/product-line";
 import { contentLabel, priceUnitLabel } from "./catalog-labels";
 
-const LINE_LOOK: Record<ProductLine, { icon: LucideIcon; tile: string }> = {
-  agrochemicals: { icon: FlaskConicalIcon, tile: "bg-info/10 text-info" },
-  fertilizers: { icon: SproutIcon, tile: "bg-success/12 text-success" },
-};
+function lineLook(line: Pick<ProductLine, "id" | "isAgrochemical">) {
+  if (line.isAgrochemical) return { icon: FlaskConicalIcon, tile: "bg-info/10 text-info" };
+  if (line.id === "fertilizers") return { icon: SproutIcon, tile: "bg-success/12 text-success" };
+  return { icon: PackageIcon, tile: "bg-highlight/12 text-highlight" };
+}
 
-/** The product's line as a small colored tile: a flask for agrochemicals, a sprout for fertilizers. */
-export function LineMark({ line, className }: { line: ProductLine; className?: string }) {
-  const { icon: Icon, tile } = LINE_LOOK[line];
+/**
+ * The product's line as a small colored tile: a flask for agrochemicals, a sprout for the original
+ * fertilizers line and a box for the lines administration adds.
+ */
+export function LineMark({
+  line,
+  className,
+}: {
+  line: Pick<ProductLine, "id" | "isAgrochemical">;
+  className?: string;
+}) {
+  const { icon: Icon, tile } = lineLook(line);
   return (
     <span
       aria-hidden
       className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", tile, className)}
     >
       <Icon className="size-[1.15rem]" />
+    </span>
+  );
+}
+
+/** A line on the lines page: its tile, name, how many products it has and whether it is of agrochemicals. */
+export function ProductLineName({ line }: { line: ProductLineView }) {
+  return (
+    <span className="flex min-w-0 items-center gap-3">
+      <LineMark line={line} />
+      <span className="min-w-0">
+        <span className="flex flex-wrap items-center gap-2">
+          <span className={cn("font-medium", !line.isActive && "text-muted-foreground")}>{line.name}</span>
+          {!line.isActive && <Badge variant="destructive">Desactivada</Badge>}
+        </span>
+        <span className="block text-xs text-muted-foreground tabular-nums">
+          {line.productCount === 1 ? "1 producto" : `${line.productCount} productos`}
+          {line.isAgrochemical && " · cuenta como agroquímicos"}
+        </span>
+      </span>
     </span>
   );
 }

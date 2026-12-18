@@ -11,6 +11,7 @@ import {
   drizzlePriceRepository,
   drizzleProductRepository,
 } from "@/modules/catalog/infrastructure/drizzle-catalog-repositories";
+import { drizzleProductLineRepository } from "@/modules/catalog/infrastructure/drizzle-product-line-repository";
 import { presentations, products } from "@/modules/catalog/infrastructure/catalog.tables";
 import { linkCustomerName, registerCustomer } from "@/modules/customers/application/customer-use-cases";
 import { customerAliases, customers } from "@/modules/customers/infrastructure/customers.tables";
@@ -114,12 +115,7 @@ export function productListDeps(executor: DbExecutor, actor: Actor): ProductList
   const prices: GeneralPrices = {
     save(campaignId, rows) {
       return savePrices(
-        {
-          products: drizzleProductRepository(executor),
-          prices: drizzlePriceRepository(executor),
-          lookups: catalogLookups(executor),
-          audit,
-        },
+        { prices: drizzlePriceRepository(executor), lookups: catalogLookups(executor), audit },
         actor,
         { campaignId, zoneId: "", prices: rows },
       );
@@ -133,8 +129,17 @@ export function productListDeps(executor: DbExecutor, actor: Actor): ProductList
 }
 
 function productRegistry(executor: DbExecutor, actor: Actor): ProductRegistry {
-  const catalogDeps = { products: drizzleProductRepository(executor), audit: drizzleAuditTrail(executor) };
+  const catalogDeps = {
+    products: drizzleProductRepository(executor),
+    lines: drizzleProductLineRepository(executor),
+    audit: drizzleAuditTrail(executor),
+  };
   return {
+    async activeLines() {
+      return (await catalogDeps.lines.listAll())
+        .filter((line) => line.isActive)
+        .map(({ id, name }) => ({ id, name }));
+    },
     async findByKeys(keys) {
       if (keys.length === 0) return new Map();
       const productRows = await executor
@@ -201,7 +206,7 @@ function productRegistry(executor: DbExecutor, actor: Actor): ProductRegistry {
     async rename(productId, name) {
       const product = await catalogDeps.products.findById(productId);
       if (!product) throw new DomainError("NOT_FOUND", { entity: "product", id: productId });
-      await updateProduct(catalogDeps, actor, productId, { name, line: product.line });
+      await updateProduct(catalogDeps, actor, productId, { name, line: product.line.id });
     },
   };
 }
