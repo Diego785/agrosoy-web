@@ -19,6 +19,13 @@ export const EXPENSE_CATEGORIES = [
 ] as const;
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
 
+/** The categories that belong to a vehicle, also when Agrosoil pays them outside any report. */
+export const VEHICLE_COST_CATEGORIES = [
+  "vehicle_repairs",
+  "vehicle_accessories",
+] as const satisfies readonly ExpenseCategory[];
+export type VehicleCostCategory = (typeof VEHICLE_COST_CATEGORIES)[number];
+
 /** Who paid an expense: the technician from the allowance, or Agrosoil directly. */
 export const PAYERS = ["technician", "company"] as const;
 export type Payer = (typeof PAYERS)[number];
@@ -27,7 +34,7 @@ export type Payer = (typeof PAYERS)[number];
 export const DEFAULT_MONTHLY_LIMIT = "4800.00";
 
 /** Vehicle costs belong to a vehicle and may be paid by Agrosoil; everything else is the technician's. */
-export function isVehicleCost(category: ExpenseCategory): boolean {
+export function isVehicleCost(category: ExpenseCategory): category is VehicleCostCategory {
   return category === "vehicle_repairs" || category === "vehicle_accessories";
 }
 

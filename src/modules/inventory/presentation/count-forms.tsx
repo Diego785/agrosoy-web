@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CheckIcon, RotateCcwIcon, Trash2Icon } from "lucide-react";
+import { CheckIcon, RotateCcwIcon, Trash2Icon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
@@ -12,6 +12,7 @@ import { DateInput } from "@/shared/presentation/date-input";
 import { errorMessage } from "@/shared/presentation/error-messages";
 import { applyActionError } from "@/shared/presentation/form-errors";
 import { FormSection } from "@/shared/presentation/form-section";
+import { Badge } from "@/shared/presentation/ui/badge";
 import { Button, buttonVariants } from "@/shared/presentation/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/shared/presentation/ui/field";
 import { Input } from "@/shared/presentation/ui/input";
@@ -41,9 +42,12 @@ import { stockPresentationLabel } from "./stock-labels";
 
 export const OpenCountForm = resetOnLeave(function OpenCountForm({
   warehouses,
+  presentations,
   today,
 }: {
-  warehouses: { id: string; name: string }[];
+  /** `opened`: it has an approved count, so a partial one can be opened in it. */
+  warehouses: { id: string; name: string; opened: boolean }[];
+  presentations: StockPresentation[];
   today: string;
 }) {
   const router = useRouter();
@@ -53,13 +57,20 @@ export const OpenCountForm = resetOnLeave(function OpenCountForm({
     defaultValues: {
       warehouseId: warehouses.length === 1 ? warehouses[0]!.id : "",
       countDate: today,
+      presentationIds: [],
     } satisfies OpenCountInput,
   });
   const { errors } = form.formState;
+  const warehouseId = useWatch({ control: form.control, name: "warehouseId" });
+  const opened = warehouses.find((warehouse) => warehouse.id === warehouseId)?.opened ?? false;
 
   const submit = form.handleSubmit((values) =>
     startSaving(async () => {
-      const result = await openCountAction(values);
+      // Products chosen for a warehouse and then a first-count warehouse picked don't go along.
+      const result = await openCountAction({
+        ...values,
+        presentationIds: opened ? values.presentationIds : [],
+      });
       if (!result.ok) return applyActionError(form, result.error);
       toast.success("Conteo abierto");
       router.push(countPath(result.data.id));
@@ -96,6 +107,71 @@ export const OpenCountForm = resetOnLeave(function OpenCountForm({
             <FieldError errors={[errors.countDate]} />
           </Field>
         </div>
+        {opened && (
+          <Field data-invalid={!!errors.presentationIds}>
+            <FieldLabel htmlFor="addPresentation">Productos a contar</FieldLabel>
+            <Controller
+              control={form.control}
+              name="presentationIds"
+              render={({ field }) => {
+                const chosen = field.value ?? [];
+                return (
+                  <div className="flex flex-col gap-2">
+                    <NativeSelect
+                      id="addPresentation"
+                      value=""
+                      onChange={(event) => {
+                        const id = event.target.value;
+                        if (id && !chosen.includes(id)) field.onChange([...chosen, id]);
+                      }}
+                    >
+                      <NativeSelectOption value="">
+                        {chosen.length > 0 ? "Agregar otro producto…" : "Todo el almacén"}
+                      </NativeSelectOption>
+                      {presentations
+                        .filter((presentation) => !chosen.includes(presentation.id))
+                        .map((presentation) => (
+                          <NativeSelectOption key={presentation.id} value={presentation.id}>
+                            {presentation.code} · {stockPresentationLabel(presentation)}
+                          </NativeSelectOption>
+                        ))}
+                    </NativeSelect>
+                    {chosen.length > 0 && (
+                      <ul className="flex flex-wrap gap-1.5">
+                        {chosen.map((id) => {
+                          const presentation = presentations.find((option) => option.id === id);
+                          const label = presentation
+                            ? `${presentation.code} · ${stockPresentationLabel(presentation)}`
+                            : id;
+                          return (
+                            <li key={id}>
+                              <Badge variant="secondary" className="gap-1 pr-1">
+                                {label}
+                                <button
+                                  type="button"
+                                  aria-label={`Quitar ${label}`}
+                                  className="rounded-full p-0.5 hover:bg-foreground/10"
+                                  onClick={() => field.onChange(chosen.filter((other) => other !== id))}
+                                >
+                                  <XIcon className="size-3" aria-hidden />
+                                </button>
+                              </Badge>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                );
+              }}
+            />
+            <FieldDescription>
+              Para corregir uno o pocos productos: solo se comparan los elegidos y lo demás queda como está.
+              Sin elegir, se cuenta todo el almacén.
+            </FieldDescription>
+            <FieldError errors={[errors.presentationIds]} />
+          </Field>
+        )}
         <FieldDescription>
           El encargado del almacén registra lo que encuentra sin ver lo que dice el sistema. El primer conteo
           aprobado de cada almacén es su stock inicial.

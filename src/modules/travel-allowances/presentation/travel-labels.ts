@@ -45,3 +45,10 @@ export function weekLabel(start: string, saturday: string): string {
   const [year, month, day] = saturday.split("-");
   return `Semana del ${startDay}/${startMonth} al ${day}/${month}/${year}`;
 }
+
+const WEEKDAYS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+
+/** "Lunes" for 2026-12-08: food goes by day of the week, as the paper form lists it. */
+export function weekdayName(date: string): string {
+  return WEEKDAYS[new Date(`${date}T12:00:00Z`).getUTCDay()]!;
+}

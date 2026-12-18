@@ -45,6 +45,7 @@ export async function portfolioStatementFromImport(
     source: sourceOf(batch),
     customers: customers.map((customer) => ({
       ...customer,
+      code: null,
       totals: totalsView(customer.totals),
       over90: null,
       overdue: null,

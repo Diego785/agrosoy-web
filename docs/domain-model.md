@@ -50,7 +50,7 @@ inventory (M8) and receivables (M7) inside one transaction.
 
 ## Customers (M2)
 
-- **Customer:** automatic `code` (a number shown as 0042; searching "42" also finds it), name,
+- **Customer:** automatic `code` (a number shown as 042; searching "42" also finds it), name,
   NIT or CI, phone, zone (Agrosoil works with two, Norte and Este), locality (the technician's own
   area within the zone, optional), properties, assigned technician, exchange-rate agreement
   (`fixed` with its rate, or `daily`; a database check keeps the two consistent), active flag.
@@ -264,11 +264,13 @@ The **ledger** is an append-only table of entries:
   which keeps what the system held right then. Administration approves the differences with a
   reason (movements dated the day of the count: `opening` on the warehouse's first approved count,
   `count_adjustment` after), sends it back to be counted again, or cancels it. A lot held but not
-  counted is a shortage.
+  counted is a shortage. After the first count, a count can be partial: it covers only the products
+  chosen when opening it, and the rest of the warehouse stays as it is.
 - **Withdrawal (D44, D55):** whoever takes product out of a warehouse records it (a technician their
   own; keepers and administration for anyone); the stock moves at once to the technician, who holds
   it until delivery notes cover it (D54) or it comes back with a withdrawal return. The warehouse's
-  keeper confirms each one afterwards; a mistake is voided with a reason.
+  keeper confirms each one afterwards; a mistake is voided with a reason. It can't be dated before
+  the warehouse's opening count.
 - **What a technician holds:** per lot, since the day its holding last rose from zero, with every
   withdrawal, note (number and customer) and return behind it (Stock → a technician's name).
 - Every stock change comes from a document: note, purchase, transfer, withdrawal or approved
@@ -309,6 +311,9 @@ Modeled on Agrosoil's weekly expense spreadsheet (D30, D68). Amounts in bolivian
   own page only.
 - **Vehicle:** plate or name and person in charge; deactivated, never deleted. Its maintenance and
   accessories add up per month, whoever paid them.
+- **Vehicle cost:** maintenance or accessories Agrosoil paid outside any report, recorded by
+  administration with its invoice; always the company's, never part of an allowance. Listed with the
+  vehicle costs of reports already sent.
 - Documents: the weekly report as a PDF to sign, report 14 (per technician and category, by week
   or month; by week for one technician it is the monthly summary per category and week) and report
   15, the monthly cost per vehicle.
@@ -326,7 +331,8 @@ Inventory reports (9 to 12) read the stock pages' queries, the kardex and approv
 whoever sees the stock; purchases (13) need `purchases.manage`. Stock per warehouse includes what
 travels and what each technician holds; count differences leave out each warehouse's opening count;
 a product's cost is compared as the average of what was paid, by supplier and period (D65). Travel
-allowances (14) and vehicle costs (15) read only expense reports already sent (D68).
+allowances (14) and vehicle costs (15) read only expense reports already sent (D68); report 15 also
+adds the vehicle costs recorded apart.
 
 ## Notifications (M11)
 

@@ -174,6 +174,23 @@ export const stockCounts = pgTable(
   ],
 );
 
+/**
+ * The products a partial count covers (D53, amended 17 December). A count without any covers the
+ * whole warehouse, and a warehouse's first count always does.
+ */
+export const stockCountProducts = pgTable(
+  "stock_count_products",
+  {
+    countId: uuid()
+      .notNull()
+      .references(() => stockCounts.id, { onDelete: "cascade" }),
+    presentationId: uuid()
+      .notNull()
+      .references(() => presentations.id),
+  },
+  (table) => [primaryKey({ columns: [table.countId, table.presentationId] })],
+);
+
 /** A lot in a count: what the keeper found, and what the system held when they finished. */
 export const stockCountLines = pgTable(
   "stock_count_lines",

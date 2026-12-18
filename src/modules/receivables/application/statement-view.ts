@@ -34,6 +34,8 @@ export type PortfolioStatementView = {
   source: StatementSource;
   customers: {
     key: string;
+    /** The customer's code; null in a sheet's preview, whose customers have none yet. */
+    code: number | null;
     name: string;
     totals: StatementTotalsView;
     over90: string | null;

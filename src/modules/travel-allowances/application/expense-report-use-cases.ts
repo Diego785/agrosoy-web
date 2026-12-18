@@ -227,7 +227,10 @@ export async function addExpense(
   input: unknown,
 ): Promise<{ id: string }> {
   const report = await editableReport(deps.reports, actor, reportId);
-  const record = await validExpense(deps.vehicles, report, input);
+  const record = {
+    ...(await validExpense(deps.vehicles, report, input)),
+    correctedBy: correctorOf(actor, report),
+  };
   const created = await deps.reports.addExpense(report.id, record);
   await deps.audit.record({
     actorId: actor.id,
@@ -251,7 +254,10 @@ export async function updateExpense(
   input: unknown,
 ): Promise<void> {
   const { report, expense } = await editableExpense(deps.reports, actor, expenseId);
-  const record = await validExpense(deps.vehicles, report, input, expense);
+  const record = {
+    ...(await validExpense(deps.vehicles, report, input, expense)),
+    correctedBy: correctorOf(actor, report),
+  };
   await deps.reports.updateExpense(expense.id, record);
   await deps.audit.record({
     actorId: actor.id,
@@ -416,12 +422,17 @@ async function editableExpense(
  * vehicle costs with an active vehicle (or the one it already had), and a description where the
  * category needs one. Only vehicle costs can be paid by Agrosoil; only fuel keeps the odometer.
  */
+/** Administration correcting someone's report leaves its name on the expense (D68, 17 December). */
+function correctorOf(actor: Actor, report: ExpenseReport): string | null {
+  return actor.id === report.technician.id ? null : actor.id;
+}
+
 async function validExpense(
   vehicles: Pick<VehicleRepository, "findById">,
   report: ExpenseReport,
   input: unknown,
   existing?: TravelExpense,
-): Promise<ExpenseRecord> {
+): Promise<Omit<ExpenseRecord, "correctedBy">> {
   const values = validateInput(expenseSchema, input);
   const fieldErrors: Record<string, string[]> = {};
   if (!isInWeek(values.expenseDate, report.weekStart)) {

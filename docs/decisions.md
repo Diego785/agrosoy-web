@@ -943,6 +943,13 @@ warehouse's first count now says it will be the opening stock from the moment it
 inicial" and one line on its page), not only once approved, and the system's column is called
 "Antes del conteo". Approval still decides it: a count cancelled leaves the next one as the first.
 
+**Amended on 17 December 2026 (afternoon):** a mistake in one product of an approved count needed a
+whole new count to correct, since a lot nobody counted counts as none. Administration can now open a
+partial count: when opening it, it picks the products it covers (`stock_count_products`), the keeper
+can only enter those, and finishing keeps the system's figures of those products alone, so the rest
+of the warehouse stays as it is. A warehouse's first count is always complete, because its opening
+stock is the whole warehouse.
+
 ## D54 · A note says where its product comes from, and each line its lot
 
 **Decision:** once inventory runs (D51), a delivery note says where its product comes from ("Sale
@@ -984,6 +991,11 @@ afterwards, and until then it shows "Por confirmar".
 **Why:** D44 left the details for week 4. Moving the stock when it is recorded, not when the keeper
 confirms, keeps the warehouse's figures true while the keeper is away selling, which is the reason
 withdrawals exist; the confirmation is the keeper's check, not the movement.
+
+**Amended on 17 December 2026:** a withdrawal can't be dated before the warehouse's opening count.
+At Santa Rosa one dated 10 December went out of a warehouse whose opening stock was counted on the
+16th, so the kardex showed product leaving before it had come in. While a warehouse has no approved
+count there is nothing to hold it to.
 
 ## D56 · Warehouse transfers are shipped by the origin's keeper and received by the destination's
 
@@ -1329,3 +1341,22 @@ answer.
   loads between them may go without. Reports already sent aren't checked again.
 - Vehicle costs that Agrosoil pays outside any report (bank or cash), entered by administration or
   the keeper, are a new request: the developer and David decide on it apart.
+
+**Amended on 17 December 2026 (afternoon):** administration sent a photo of the spreadsheet the
+technicians know and asked for the report to look like it:
+
+- The report page and the PDF go by category, in the spreadsheet's order: each section lists its
+  expenses with what that category needs (the odometer for fuel, the vehicle and both payers for
+  vehicle costs, the day of the week for food) and closes with its total. The PDF is portrait, like
+  the paper; the settlement and the three signatures follow the sections.
+- An expense that someone other than the report's technician added or changed says "Corregido por"
+  with the name and the time, on the page and in the PDF's observation (`corrected_by`,
+  `corrected_at`). The technician changing it again, in a draft, drops the mark. The change log
+  keeps every step either way.
+- The vehicle costs Agrosoil pays outside any report, left open above, are built as part of these
+  fixes: administration was adding them to technicians' reports only to get them counted. Under
+  Viáticos → Gastos de vehículos, administration (`travel.manage`) records them (date, vehicle,
+  maintenance or accessories, amount, invoice number, observation and the invoice's photo) in
+  `vehicle_costs`, corrects or removes them, and sees them in one list beside the ones in reports
+  already sent, which are still changed in their report. They are always Agrosoil's: report 15
+  adds them to its "Agrosoil" column, and they never touch an allowance or its monthly limit.

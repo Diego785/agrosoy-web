@@ -4,7 +4,7 @@ import { users } from "@/modules/identity/infrastructure/auth.tables";
 import { DomainError } from "@/shared/domain/domain-error";
 import type { DbExecutor } from "@/shared/infrastructure/db/client";
 import type { CountRepository, CountView } from "../application/inventory-ports";
-import { lots, stockCountLines, stockCounts, warehouses } from "./inventory.tables";
+import { lots, stockCountLines, stockCountProducts, stockCounts, warehouses } from "./inventory.tables";
 
 export function drizzleCountRepository(executor: DbExecutor): CountRepository {
   const header = () =>
@@ -27,18 +27,37 @@ export function drizzleCountRepository(executor: DbExecutor): CountRepository {
       .leftJoin(users, sql`${users.id}::text = ${stockCounts.openedBy}`);
 
   return {
-    async insert({ warehouseId, countDate }, openedBy) {
+    async insert({ warehouseId, countDate, presentationIds }, openedBy) {
       const [row] = await executor
         .insert(stockCounts)
         .values({ warehouseId, countDate, openedBy })
         .returning({ id: stockCounts.id });
       if (!row) throw new Error("Insert returned no count");
+      if (presentationIds.length > 0) {
+        await executor
+          .insert(stockCountProducts)
+          .values(presentationIds.map((presentationId) => ({ countId: row.id, presentationId })));
+      }
       return row;
     },
 
     async findById(id) {
       const [row] = await header().where(eq(stockCounts.id, id));
       if (!row) return undefined;
+      const covered = await executor
+        .select({
+          id: presentations.id,
+          code: presentations.code,
+          productName: products.name,
+          content: presentations.content,
+          unit: presentations.unit,
+          saleUnit: presentations.saleUnit,
+        })
+        .from(stockCountProducts)
+        .innerJoin(presentations, eq(presentations.id, stockCountProducts.presentationId))
+        .innerJoin(products, eq(products.id, presentations.productId))
+        .where(eq(stockCountProducts.countId, id))
+        .orderBy(asc(presentations.code));
       const lines = await executor
         .select({
           id: stockCountLines.id,
@@ -59,21 +78,27 @@ export function drizzleCountRepository(executor: DbExecutor): CountRepository {
         .innerJoin(presentations, eq(presentations.id, lots.presentationId))
         .innerJoin(products, eq(products.id, presentations.productId))
         .where(eq(stockCountLines.countId, id))
-        .orderBy(asc(products.comparisonName), asc(presentations.content), asc(lots.code));
-      return { ...row, lines } satisfies CountView;
+        .orderBy(asc(presentations.code), asc(lots.code));
+      return { ...row, products: covered, lines } satisfies CountView;
     },
 
     async list() {
-      const [rows, totals] = await Promise.all([
+      const [rows, totals, partials] = await Promise.all([
         header().orderBy(desc(stockCounts.countDate), desc(stockCounts.createdAt)),
         executor
           .select({ countId: stockCountLines.countId, lines: count() })
           .from(stockCountLines)
           .where(isNotNull(stockCountLines.countedQuantity))
           .groupBy(stockCountLines.countId),
+        executor.selectDistinct({ countId: stockCountProducts.countId }).from(stockCountProducts),
       ]);
       const counted = new Map(totals.map((total) => [total.countId, total.lines]));
-      return rows.map((row) => ({ ...row, lineCount: counted.get(row.id) ?? 0 }));
+      const partial = new Set(partials.map((row) => row.countId));
+      return rows.map((row) => ({
+        ...row,
+        lineCount: counted.get(row.id) ?? 0,
+        partial: partial.has(row.id),
+      }));
     },
 
     async activeIn(warehouseId) {
@@ -92,6 +117,14 @@ export function drizzleCountRepository(executor: DbExecutor): CountRepository {
         and(eq(stockCounts.warehouseId, warehouseId), eq(stockCounts.status, "approved")),
       );
       return total > 0;
+    },
+
+    async warehousesWithOpening() {
+      const rows = await executor
+        .selectDistinct({ warehouseId: stockCounts.warehouseId })
+        .from(stockCounts)
+        .where(eq(stockCounts.status, "approved"));
+      return rows.map((row) => row.warehouseId);
     },
 
     async saveLine(countId, lotId, counted, enteredBy) {

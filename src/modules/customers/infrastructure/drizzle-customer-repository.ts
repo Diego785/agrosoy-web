@@ -213,7 +213,7 @@ export function drizzleCustomerRepository(executor: DbExecutor): CustomerReposit
         })
         .from(customers)
         .where(eq(customers.isActive, true))
-        .orderBy(asc(customers.comparisonName));
+        .orderBy(asc(customers.code));
     },
 
     async search(query) {
@@ -239,7 +239,7 @@ export function drizzleCustomerRepository(executor: DbExecutor): CustomerReposit
           .leftJoin(zones, eq(zones.id, customers.zoneId))
           .leftJoin(users, eq(users.id, customers.technicianId))
           .where(where)
-          .orderBy(...ownFirst, asc(customers.comparisonName))
+          .orderBy(...ownFirst, asc(customers.code))
           .limit(query.limit)
           .offset(query.offset),
         executor.select({ total: count() }).from(customers).where(where),
@@ -260,7 +260,7 @@ export function drizzleCustomerRepository(executor: DbExecutor): CustomerReposit
         .from(customers)
         .leftJoin(users, eq(users.id, customers.technicianId))
         .where(eq(customers.isActive, true))
-        .orderBy(asc(customers.comparisonName));
+        .orderBy(asc(customers.code));
     },
 
     async technicianOf(customerIds) {
@@ -364,7 +364,7 @@ function searchFilter({ text, zoneId, status }: CustomerQuery): SQL | undefined 
       ilike(customers.identityCard, pattern),
       ilike(comparableText(customers.locality), pattern),
     ];
-    // "42" and "0042" both find customer code 42.
+    // "42" and "042" both find customer code 42.
     if (/^\d{1,9}$/.test(text)) matches.push(eq(customers.code, Number(text)));
     conditions.push(or(...matches));
   }

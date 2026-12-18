@@ -59,8 +59,7 @@ export function drizzleStockReader(executor: DbExecutor): StockReader {
         )
         .orderBy(
           asc(warehouses.comparisonName),
-          asc(products.comparisonName),
-          asc(presentations.content),
+          asc(presentations.code),
           // Lots expiring first come first; those without an expiry last.
           sql`${lots.expiresOn} asc nulls last`,
           asc(lots.code),
@@ -81,7 +80,7 @@ export function drizzleStockReader(executor: DbExecutor): StockReader {
         .innerJoin(presentations, eq(presentations.id, lots.presentationId))
         .innerJoin(products, eq(products.id, presentations.productId))
         .where(gt(technicianStock.quantity, "0"))
-        .orderBy(asc(users.name), asc(products.comparisonName), asc(presentations.content), asc(lots.code));
+        .orderBy(asc(users.name), asc(presentations.code), asc(lots.code));
     },
 
     async inTransit() {
@@ -103,7 +102,7 @@ export function drizzleStockReader(executor: DbExecutor): StockReader {
         .innerJoin(presentations, eq(presentations.id, lots.presentationId))
         .innerJoin(products, eq(products.id, presentations.productId))
         .where(eq(warehouseTransfers.status, "in_transit"))
-        .orderBy(asc(warehouseTransfers.shippedOn), asc(products.comparisonName), asc(lots.code));
+        .orderBy(asc(warehouseTransfers.shippedOn), asc(presentations.code), asc(lots.code));
     },
 
     async presentation(id) {

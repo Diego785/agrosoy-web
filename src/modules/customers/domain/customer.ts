@@ -33,9 +33,9 @@ export type CustomerRecord = Omit<CustomerDetails, "name"> & {
   comparisonName: string;
 };
 
-/** Customer codes are numbers shown with four digits, like the paper records: 0042. */
+/** Customer codes are numbers shown with three digits, as administration knows them: 042. */
 export function formatCustomerCode(code: number): string {
-  return String(code).padStart(4, "0");
+  return String(code).padStart(3, "0");
 }
 
 export function customerRecord(details: CustomerDetails): CustomerRecord {

@@ -71,9 +71,10 @@ describe("products", () => {
     expect(first.codes).toEqual(["001"]);
     expect(codes).toEqual(["026", "027"]);
     const products = await listProducts(deps(), actorWithRole("sales_technician"), { text: "" });
-    expect(products.map((product) => product.name)).toEqual(["4-energy", "Fulvin 40-22"]);
-    expect(products[0]).toMatchObject({ id, line: "agrochemicals", isActive: true });
-    expect(products[0]?.presentations.map((p) => `${p.code} ${p.content} ${p.unit}`)).toEqual([
+    // By code: Fulvin's 001 comes before 4-energy's 026.
+    expect(products.map((product) => product.name)).toEqual(["Fulvin 40-22", "4-energy"]);
+    expect(products[1]).toMatchObject({ id, line: "agrochemicals", isActive: true });
+    expect(products[1]?.presentations.map((p) => `${p.code} ${p.content} ${p.unit}`)).toEqual([
       "026 250.000 ml",
       "027 1.000 l",
     ]);

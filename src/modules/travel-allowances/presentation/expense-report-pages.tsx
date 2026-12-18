@@ -65,7 +65,7 @@ import {
   submitExpenseReportAction,
 } from "./travel-actions";
 import { expenseReportDeps, vehicleDeps } from "./travel-deps";
-import { CATEGORY_LABELS, REPORT_STATUS_LOOK, weekLabel } from "./travel-labels";
+import { CATEGORY_LABELS, REPORT_STATUS_LOOK, weekdayName, weekLabel } from "./travel-labels";
 import {
   EXPENSE_REPORTS_PATH,
   expensePath,
@@ -319,8 +319,8 @@ function Trail({ report }: { report: ExpenseReportView }) {
 }
 
 function ExpenseItem({ report, expense }: { report: ExpenseReportView; expense: TravelExpense }) {
+  // The section already names the category, so the date leads (the paper form's sections).
   const details = [
-    formatDate(expense.expenseDate),
     expense.vehicle?.name,
     expense.odometer !== null && `${expense.odometer.toLocaleString("es-BO")} km`,
     expense.controlCode && `N° ${expense.controlCode}`,
@@ -346,9 +346,20 @@ function ExpenseItem({ report, expense }: { report: ExpenseReportView; expense: 
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="font-medium">{CATEGORY_LABELS[expense.category]}</p>
-            <p className="text-xs text-muted-foreground tabular-nums">{details.join(" · ")}</p>
+            <p className="font-medium tabular-nums">
+              {expense.category === "food" && `${weekdayName(expense.expenseDate)} `}
+              {formatDate(expense.expenseDate)}
+            </p>
+            {details.length > 0 && (
+              <p className="text-xs text-muted-foreground tabular-nums">{details.join(" · ")}</p>
+            )}
             {expense.description && <p className="text-sm">{expense.description}</p>}
+            {expense.corrected && (
+              <p className="text-xs text-muted-foreground">
+                Corregido por {expense.corrected.byName ?? "administración"} el{" "}
+                {formatDateTime(expense.corrected.at)}
+              </p>
+            )}
           </div>
           <div className="flex shrink-0 flex-col items-end gap-1">
             <span className="font-medium tabular-nums">{bs(expense.amount)}</span>
@@ -382,6 +393,14 @@ function ExpenseItem({ report, expense }: { report: ExpenseReportView; expense: 
       </div>
     </li>
   );
+}
+
+/** Everything in the section, whoever paid it, as the paper form's section total. */
+function categoryTotal(expenses: readonly TravelExpense[]): string {
+  return Money.sum(
+    expenses.map((expense) => Money.parse(expense.amount, "BOB")),
+    "BOB",
+  ).toDecimalString();
 }
 
 function Summary({ report }: { report: ExpenseReportView }) {
@@ -495,11 +514,23 @@ export async function ExpenseReportDetail({ params }: { params: Promise<{ id: st
             {allowed.edit ? "Anota cada gasto con su factura; la foto se agrega en el gasto." : "Sin gastos."}
           </p>
         ) : (
-          <ul className="divide-y rounded-xl border bg-card shadow-xs">
-            {report.expenses.map((expense) => (
-              <ExpenseItem key={expense.id} report={report} expense={expense} />
-            ))}
-          </ul>
+          EXPENSE_CATEGORIES.map((category) => {
+            const expenses = report.expenses.filter((expense) => expense.category === category);
+            if (expenses.length === 0) return null;
+            return (
+              <section key={category} className="flex flex-col gap-2">
+                <h4 className="flex items-baseline justify-between gap-3 text-sm font-semibold">
+                  {CATEGORY_LABELS[category]}
+                  <span className="font-medium tabular-nums">{bs(categoryTotal(expenses))}</span>
+                </h4>
+                <ul className="divide-y rounded-xl border bg-card shadow-xs">
+                  {expenses.map((expense) => (
+                    <ExpenseItem key={expense.id} report={report} expense={expense} />
+                  ))}
+                </ul>
+              </section>
+            );
+          })
         )}
       </section>
 

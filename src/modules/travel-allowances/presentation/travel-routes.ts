@@ -25,4 +25,16 @@ export function editVehiclePath(vehicleId: string): string {
   return `${VEHICLES_PATH}/${vehicleId}`;
 }
 
+export const VEHICLE_COSTS_PATH = "/travel/vehicle-costs";
+export const NEW_VEHICLE_COST_PATH = "/travel/vehicle-costs/new";
+
+export function vehicleCostPath(costId: string): string {
+  return `${VEHICLE_COSTS_PATH}/${costId}`;
+}
+
+/** The invoice's photo; `?v=` changes with each photo, as for an expense's (D67). */
+export function vehicleCostReceiptPath(costId: string, photoId: string): string {
+  return `${VEHICLE_COSTS_PATH}/receipts/${costId}?v=${photoId}`;
+}
+
 export const MONTHLY_LIMITS_PATH = "/travel/limits";

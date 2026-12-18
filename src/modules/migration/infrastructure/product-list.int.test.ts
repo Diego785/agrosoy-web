@@ -50,18 +50,18 @@ describe("importing Agrosoil's product list", () => {
 
     const products = await listProducts(catalogDeps(testDb), admin, { text: "" });
     expect(products.map((p) => [p.name, p.line, p.presentations.map((x) => x.code)])).toEqual([
-      ["4-Energy", "fertilizers", ["026"]],
       ["Fulvin 40-22", "fertilizers", ["001", "002"]],
-      ["Oberon", "agrochemicals", ["051"]],
       ["Papel Hidrosensible", "fertilizers", ["020"]],
+      ["4-Energy", "fertilizers", ["026"]],
+      ["Oberon", "agrochemicals", ["051"]],
     ]);
     const prices = await priceSheet(catalogDeps(testDb), admin, { campaignId });
     expect(prices.map((row) => [row.presentation.code, row.presentation.saleUnit, row.price])).toEqual([
-      ["026", "container", "70.00"],
       ["001", "measure", "7.80"],
       ["002", "measure", "8.30"],
-      ["051", "container", null],
       ["020", "container", "12.00"],
+      ["026", "container", "70.00"],
+      ["051", "container", null],
     ]);
 
     const again = await importProductList(deps(), admin, {
@@ -69,7 +69,10 @@ describe("importing Agrosoil's product list", () => {
       campaignId,
     });
     expect(again).toMatchObject({ newProducts: 0, newPresentations: 0, existing: 5 });
-    expect((await priceSheet(catalogDeps(testDb), admin, { campaignId }))[1]?.price).toBe("7.50");
+    const fulvin = (await priceSheet(catalogDeps(testDb), admin, { campaignId })).find(
+      (row) => row.presentation.code === "001",
+    );
+    expect(fulvin?.price).toBe("7.50");
   });
 
   it("shows which prices change against the chosen campaign, and applies them", async () => {

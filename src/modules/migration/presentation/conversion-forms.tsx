@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { LINE_LABELS, SALE_UNIT_LABELS, UNIT_LABELS } from "@/modules/catalog/presentation/catalog-labels";
+import { formatCustomerCode } from "@/modules/customers/domain/customer";
 import { errorMessage } from "@/shared/presentation/error-messages";
 import { formatQuantity } from "@/shared/presentation/format";
 import { Badge } from "@/shared/presentation/ui/badge";
@@ -62,7 +63,7 @@ export const CustomerConversion = resetOnLeave(function CustomerConversion({
     });
   }
 
-  const code = (number: number) => String(number).padStart(4, "0");
+  const code = formatCustomerCode;
 
   return (
     <section className="flex flex-col gap-3">

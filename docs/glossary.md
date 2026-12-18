@@ -131,6 +131,7 @@ tables and docs, and the Spanish column in the user interface.
 | Por aprobar / por pagar             | `submitted` / `approved`                                                                               | How the screens name the middle states.                                                                                                            |
 | Devolver                            | `returnExpenseReport`                                                                                  | Management sends a report back to draft with what to correct.                                                                                      |
 | Costo de vehículos                  | report 15 (`vehicle-costs`)                                                                            | Maintenance and accessories per vehicle and month (D68).                                                                                           |
+| Gasto de vehículo                   | `vehicle_cost`                                                                                         | Maintenance or accessories Agrosoil paid outside any report (Viáticos → Gastos de vehículos).                                                      |
 
 ## Still to confirm with Agrosoil
 

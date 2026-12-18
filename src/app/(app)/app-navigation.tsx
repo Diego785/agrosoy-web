@@ -23,6 +23,7 @@ import {
   UsersRoundIcon,
   WalletIcon,
   WarehouseIcon,
+  WrenchIcon,
   type LucideIcon,
 } from "lucide-react";
 import { getCurrentUser, requireActor } from "@/modules/identity/presentation/current-user";
@@ -129,6 +130,12 @@ const NAVIGATION: readonly { title?: string; items: readonly NavigationItem[] }[
         permission: ["travel.report", "travel.manage"],
       },
       { label: "Vehículos", href: "/travel/vehicles", icon: CarIcon, permission: "travel.manage" },
+      {
+        label: "Gastos de vehículos",
+        href: "/travel/vehicle-costs",
+        icon: WrenchIcon,
+        permission: "travel.manage",
+      },
       { label: "Límites mensuales", href: "/travel/limits", icon: GaugeIcon, permission: "travel.manage" },
     ],
   },

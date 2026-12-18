@@ -140,13 +140,67 @@ describe("counts and opening stock (proposal, section 7; D51)", () => {
     const review = await getCount(deps(), admin, second.id);
     expect(review.isOpening).toBe(false);
     expect(review.lines.map((line) => [line.lot.code, line.system, line.counted])).toEqual([
-      ["S/L", "10.000", null],
       ["F-22", "200.000", "195.000"],
+      ["S/L", "10.000", null],
     ]);
     await approveCount(deps(), admin, second.id, { reason: "Conteo semanal" });
     // 200 − 5 short − 20 delivered; the energy nobody counted is gone.
     expect(await held(warehouseId)).toEqual({ "Fulvin 40-22 F-22": "175.000" });
     expect((await getCount(deps(), admin, second.id)).isOpening).toBe(false);
+  });
+
+  it("corrects only the products chosen when it is partial, never on the first count", async () => {
+    const { ids, saul, warehouseId } = await setup();
+    // The opening stock comes from the whole warehouse.
+    await expect(
+      openCount(deps(), admin, { warehouseId, countDate: "2026-11-30", presentationIds: [ids.energy] }),
+    ).rejects.toMatchObject({
+      details: {
+        fieldErrors: {
+          presentationIds: ["El primer conteo de un almacén es completo: de él sale su stock inicial."],
+        },
+      },
+    });
+    const first = await openCount(deps(), admin, { warehouseId, countDate: "2026-11-30" });
+    expect((await getCount(deps(), admin, first.id)).products).toEqual([]);
+    await saveCountLine(deps(), saul, first.id, {
+      presentationId: ids.fulvin,
+      lotCode: "F-22",
+      quantity: "200",
+    });
+    await saveCountLine(deps(), saul, first.id, { presentationId: ids.energy, quantity: "80" });
+    await submitCount(deps(), saul, first.id);
+    await approveCount(deps(), admin, first.id, { reason: "Inicio" });
+
+    // 4-Energy was entered as 80 and there were 40: only it is counted again.
+    const partial = await openCount(deps(), admin, {
+      warehouseId,
+      countDate: "2026-12-02",
+      presentationIds: [ids.energy, ids.energy],
+    });
+    const opened = await getCount(deps(), admin, partial.id);
+    expect(opened.products.map((product) => product.id)).toEqual([ids.energy]);
+    expect(opened.isOpening).toBe(false);
+    expect((await listCounts(deps(), admin)).map((count) => count.partial)).toEqual([true, false]);
+    await expect(
+      saveCountLine(deps(), saul, partial.id, { presentationId: ids.fulvin, lotCode: "F-22", quantity: "1" }),
+    ).rejects.toMatchObject({
+      details: {
+        fieldErrors: { presentationId: ["Este conteo es solo de los productos elegidos al abrirlo."] },
+      },
+    });
+    await saveCountLine(deps(), saul, partial.id, { presentationId: ids.energy, quantity: "40" });
+    await submitCount(deps(), saul, partial.id);
+    // Fulvin, not counted this time, isn't taken for a shortage.
+    expect(
+      (await getCount(deps(), admin, partial.id)).lines.map((line) => [
+        line.lot.code,
+        line.system,
+        line.counted,
+      ]),
+    ).toEqual([["S/L", "80.000", "40.000"]]);
+    await approveCount(deps(), admin, partial.id, { reason: "Se contó mal el 4-Energy" });
+    expect(await held(warehouseId)).toEqual({ "Fulvin 40-22 F-22": "200.000", "4-energy S/L": "40.000" });
   });
 
   it("is blind for the keeper until it is approved, and only the warehouse's keeper enters it", async () => {

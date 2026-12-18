@@ -70,7 +70,7 @@ export function drizzleInventoryReportReader(executor: DbExecutor): InventoryRep
         .orderBy(
           asc(withdrawals.withdrawalDate),
           asc(withdrawals.createdAt),
-          asc(products.comparisonName),
+          asc(presentations.code),
           asc(lots.code),
         );
     },
@@ -182,8 +182,7 @@ export function drizzleInventoryReportReader(executor: DbExecutor): InventoryRep
         .orderBy(
           asc(stockCounts.countDate),
           asc(stockCounts.decidedAt),
-          asc(products.comparisonName),
-          asc(presentations.content),
+          asc(presentations.code),
           asc(lots.code),
         );
     },
@@ -223,8 +222,7 @@ export function drizzleInventoryReportReader(executor: DbExecutor): InventoryRep
         .orderBy(
           asc(purchases.purchaseDate),
           asc(purchases.createdAt),
-          asc(products.comparisonName),
-          asc(presentations.content),
+          asc(presentations.code),
           asc(lots.code),
         );
     },

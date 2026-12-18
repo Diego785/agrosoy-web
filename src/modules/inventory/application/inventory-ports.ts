@@ -34,6 +34,8 @@ export interface WarehouseRepository {
   findById(id: string): Promise<Warehouse | undefined>;
   /** Active ones first, then by name. */
   list(): Promise<Warehouse[]>;
+  /** The date of its approved opening count, or null while it has none (D51). */
+  openingDate(id: string): Promise<string | null>;
 }
 
 export type Lot = { id: string; presentationId: string; code: string; expiresOn: string | null };
@@ -61,7 +63,9 @@ export interface StockLedger {
   quantityAt(location: StockLocation, lotId: string): Promise<Quantity>;
   warehouseHasStock(warehouseId: string): Promise<boolean>;
   /** Every lot the warehouse holds now, leaving out the ones at zero. */
-  warehouseBalances(warehouseId: string): Promise<{ lotId: string; quantity: Quantity }[]>;
+  warehouseBalances(
+    warehouseId: string,
+  ): Promise<{ lotId: string; presentationId: string; quantity: Quantity }[]>;
 }
 
 /** A presentation as stock pages name it: "001 · Fulvin 40-22 · 20 L", counted in its sale unit (D52). */
@@ -161,19 +165,29 @@ export type CountView = {
   openedByName: string | null;
   submittedAt: Date | null;
   approvedAt: Date | null;
+  /** The products a partial count covers; empty when it covers the whole warehouse. */
+  products: StockPresentation[];
   lines: CountLineView[];
 };
 
-export type CountListItem = Omit<CountView, "lines" | "reason"> & { lineCount: number };
+export type CountListItem = Omit<CountView, "lines" | "reason" | "products"> & {
+  lineCount: number;
+  partial: boolean;
+};
 
 export interface CountRepository {
-  insert(count: { warehouseId: string; countDate: string }, openedBy: string): Promise<{ id: string }>;
+  insert(
+    count: { warehouseId: string; countDate: string; presentationIds: readonly string[] },
+    openedBy: string,
+  ): Promise<{ id: string }>;
   findById(id: string): Promise<CountView | undefined>;
   /** Newest first. */
   list(): Promise<CountListItem[]>;
   /** The warehouse's count still open or waiting for approval, if any. */
   activeIn(warehouseId: string): Promise<{ id: string } | undefined>;
   hasApproved(warehouseId: string): Promise<boolean>;
+  /** The warehouses with an approved count: the ones a partial count can be opened in. */
+  warehousesWithOpening(): Promise<string[]>;
   /** Sets what the keeper counted of a lot, adding the lot to the count if it is new. */
   saveLine(countId: string, lotId: string, counted: Quantity, enteredBy: string): Promise<void>;
   /** NOT_FOUND when the line isn't in the count. */
