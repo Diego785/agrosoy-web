@@ -3,6 +3,38 @@
 What has been done, newest first. Each working session adds an entry, so the next one can pick
 up without re-reading the whole history.
 
+## 2026-12-17, evening (branch `fix/december-feedback`, from `main` at `a66a5e6`)
+
+Administration's and David's remarks of the 17th, built as fixes; legal collection comes after.
+
+- **Codes as administration knows them:** customer codes show with three digits (`042`), and
+  customers and products are listed by code in notes, conversions, the portfolio, the catalog and
+  every inventory screen and report.
+- **Travel report like the spreadsheet (D68 amended):** the page and the PDF go by category in the
+  spreadsheet's order, each with its own columns and total (odometer for fuel, day of the week for
+  food, vehicle and both payers for vehicle costs); the PDF is portrait. An expense administration
+  added or changed says "Corregido por" with name and time (`corrected_by`, `corrected_at`,
+  migration 0042); the technician's own change drops it.
+- **Withdrawals (D55 amended):** none dated before the warehouse's opening count (Santa Rosa's was
+  dated the 10th against an opening of the 16th).
+- **Partial counts (D53 amended):** administration picks the products when opening a count; only
+  those are entered and compared, and the rest of the warehouse stays as it is. A warehouse's first
+  count is always complete (`stock_count_products`, migration 0043).
+- **Vehicle costs outside the reports (D68 amended):** Viáticos → Gastos de vehículos, where
+  administration records what Agrosoil pays directly, with the invoice's photo, beside the vehicle
+  costs of reports already sent; report 15 adds them to the Agrosoil column (`vehicle_costs`,
+  migration 0044).
+- Checked on screen against the manual's fictional data: the report page and PDF, the partial count
+  (form, page, list), the vehicle costs (form, list, report 15).
+- `pnpm check` passed for each commit; on this slow machine a few unrelated files timed out once
+  and passed when run again.
+- **Waiting:** two photos per expense (front and back of the invoice), until administration sends
+  the photo; the remark on product descriptions.
+- **Legal collection's branch:** main now has migrations 0042–0044, so its `0042_legal_collection`
+  becomes 0045 when `main` is merged into it.
+- **Next:** merge into `main`, push and update staging (backup first: three migrations); then pin
+  production; then legal collection.
+
 ## 2026-12-17 (branch `fix/administration-feedback`, from `main`)
 
 - **Administration's audios of 16 December** (count of Santa Rosa, first real travel reports):
