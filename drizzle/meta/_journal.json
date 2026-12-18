@@ -295,6 +295,13 @@
       "when": 1796311984796,
       "tag": "0041_travel_allowances",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797557323903,
+      "tag": "0042_expense_corrections",
+      "breakpoints": true
     }
   ]
 }

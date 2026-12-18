@@ -27,6 +27,8 @@ export type TravelExpense = {
   description: string | null;
   /** The receipt's photo, when it has one. */
   receiptId: string | null;
+  /** Administration's last change, when someone other than the technician made it (D68). */
+  corrected: Signature | null;
 };
 
 export type Signature = { byName: string | null; at: Date };
@@ -76,6 +78,8 @@ export type ExpenseRecord = {
   odometer: number | null;
   controlCode: string | null;
   description: string | null;
+  /** Who changed it, when it isn't the report's technician; null clears an earlier mark. */
+  correctedBy: string | null;
 };
 
 export type StatusChange =

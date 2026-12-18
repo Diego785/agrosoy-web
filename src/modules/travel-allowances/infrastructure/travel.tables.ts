@@ -102,6 +102,9 @@ export const travelExpenses = pgTable(
     /** The invoice or receipt number; it held the control code until 16 December (D68). */
     controlCode: text(),
     description: text(),
+    /** Administration's last change to it (D68), shown on the report; the technician's own clears it. */
+    correctedBy: uuid().references(() => users.id),
+    correctedAt: timestamp({ withTimezone: true }),
     ...timestamps,
   },
   (table) => [

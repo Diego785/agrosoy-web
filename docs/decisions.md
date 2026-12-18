@@ -1329,3 +1329,15 @@ answer.
   loads between them may go without. Reports already sent aren't checked again.
 - Vehicle costs that Agrosoil pays outside any report (bank or cash), entered by administration or
   the keeper, are a new request: the developer and David decide on it apart.
+
+**Amended on 17 December 2026 (afternoon):** administration sent a photo of the spreadsheet the
+technicians know and asked for the report to look like it:
+
+- The report page and the PDF go by category, in the spreadsheet's order: each section lists its
+  expenses with what that category needs (the odometer for fuel, the vehicle and both payers for
+  vehicle costs, the day of the week for food) and closes with its total. The PDF is portrait, like
+  the paper; the settlement and the three signatures follow the sections.
+- An expense that someone other than the report's technician added or changed says "Corregido por"
+  with the name and the time, on the page and in the PDF's observation (`corrected_by`,
+  `corrected_at`). The technician changing it again, in a draft, drops the mark. The change log
+  keeps every step either way.

@@ -10,10 +10,10 @@ import { fileSlug, formatDate, formatDateTime, formatMoney } from "@/shared/pres
 import { notFoundAsNull } from "@/shared/presentation/not-found";
 import { PDF_COLORS, PdfFields, PdfPage, PdfTable, pdfResponse, pdfStyles } from "@/shared/presentation/pdf";
 import { getExpenseReport, type ExpenseReportView } from "../application/expense-report-use-cases";
-import type { Signature } from "../application/travel-ports";
-import { EXPENSE_CATEGORIES, weekOf } from "../domain/expense-report";
+import type { Signature, TravelExpense } from "../application/travel-ports";
+import { EXPENSE_CATEGORIES, isVehicleCost, weekOf, type ExpenseCategory } from "../domain/expense-report";
 import { expenseReportDeps } from "./travel-deps";
-import { CATEGORY_LABELS, REPORT_STATUS_LOOK, weekLabel } from "./travel-labels";
+import { CATEGORY_LABELS, REPORT_STATUS_LOOK, weekdayName, weekLabel } from "./travel-labels";
 
 function SignatureLine({
   title,
@@ -47,9 +47,103 @@ function TotalLine({ label, value, strong = false }: { label: string; value: str
   );
 }
 
+function sumOf(expenses: readonly TravelExpense[], payer: TravelExpense["paidBy"]): string {
+  return formatMoney(
+    Money.sum(
+      expenses
+        .filter((expense) => expense.paidBy === payer)
+        .map((expense) => Money.parse(expense.amount, "BOB")),
+      "BOB",
+    ).toDecimalString(),
+  );
+}
+
+/** One section of the paper form: its own columns, every expense of the category and its total. */
+function CategorySection({ category, expenses }: { category: ExpenseCategory; expenses: TravelExpense[] }) {
+  const label = CATEGORY_LABELS[category];
+  const invoice = (expense: TravelExpense) => expense.controlCode ?? "";
+  // A correction by administration shows where the paper form had room for it: the observation.
+  const note = (expense: TravelExpense) =>
+    [
+      expense.description,
+      expense.corrected && `Corregido por ${expense.corrected.byName ?? "administración"}`,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  let table: { columns: Parameters<typeof PdfTable>[0]["columns"]; rows: string[][]; footer: string[] };
+  if (isVehicleCost(category)) {
+    table = {
+      columns: [
+        { header: "Fecha", width: "11%" },
+        { header: "Vehículo", width: "17%" },
+        { header: "Observación", width: "32%" },
+        { header: "N° de factura o recibo", width: "16%" },
+        { header: "Viáticos Bs", width: "12%", align: "right" },
+        { header: "Agrosoil Bs", width: "12%", align: "right" },
+      ],
+      rows: expenses.map((expense) => [
+        formatDate(expense.expenseDate),
+        expense.vehicle?.name ?? "",
+        note(expense),
+        invoice(expense),
+        expense.paidBy === "technician" ? formatMoney(expense.amount) : "",
+        expense.paidBy === "company" ? formatMoney(expense.amount) : "",
+      ]),
+      footer: ["Total", "", "", "", sumOf(expenses, "technician"), sumOf(expenses, "company")],
+    };
+  } else if (category === "fuel") {
+    table = {
+      columns: [
+        { header: "Fecha", width: "11%" },
+        { header: "Observación", width: "35%" },
+        { header: "N° de factura o recibo", width: "18%" },
+        { header: "Kilometraje", width: "18%", align: "right" },
+        { header: "Monto Bs", width: "18%", align: "right" },
+      ],
+      rows: expenses.map((expense) => [
+        formatDate(expense.expenseDate),
+        note(expense),
+        invoice(expense),
+        expense.odometer !== null ? `${expense.odometer.toLocaleString("es-BO")} km` : "",
+        formatMoney(expense.amount),
+      ]),
+      footer: ["Total", "", "", "", sumOf(expenses, "technician")],
+    };
+  } else {
+    // Food goes by day of the week, as the paper lists it.
+    const day = (expense: TravelExpense) =>
+      category === "food"
+        ? `${weekdayName(expense.expenseDate)} ${formatDate(expense.expenseDate)}`
+        : formatDate(expense.expenseDate);
+    table = {
+      columns: [
+        { header: category === "food" ? "Día" : "Fecha", width: category === "food" ? "20%" : "11%" },
+        { header: "Observación", width: category === "food" ? "44%" : "53%" },
+        { header: "N° de factura o recibo", width: "18%" },
+        { header: "Monto Bs", width: "18%", align: "right" },
+      ],
+      rows: expenses.map((expense) => [
+        day(expense),
+        note(expense),
+        invoice(expense),
+        formatMoney(expense.amount),
+      ]),
+      footer: ["Total", "", "", sumOf(expenses, "technician")],
+    };
+  }
+  return (
+    <View style={{ marginBottom: 2 }} wrap={expenses.length > 8}>
+      <Text style={[pdfStyles.bold, { fontSize: 9.5, color: PDF_COLORS.green, marginBottom: 2 }]}>
+        {label}
+      </Text>
+      <PdfTable columns={table.columns} rows={table.rows} footer={table.footer} />
+    </View>
+  );
+}
+
 /**
- * The weekly form to sign (D30, D68): the header, every expense, the totals per category and what is
- * reimbursed or returned, and the three signatures of the paper form.
+ * The weekly form to sign (D30, D68), laid out as administration's spreadsheet: the header, a section
+ * per category with its expenses and total, what is reimbursed or returned, and the three signatures.
  */
 export function ExpenseReportPdf({
   report,
@@ -61,16 +155,17 @@ export function ExpenseReportPdf({
   const week = weekOf(report.weekStart);
   const { totals } = report;
   const balance = Money.parse(totals.balance, "BOB");
-  const categories = EXPENSE_CATEGORIES.filter(
-    (category) => !Money.parse(report.categories[category], "BOB").isZero(),
-  );
+  const sections = EXPENSE_CATEGORIES.map((category) => ({
+    category,
+    expenses: report.expenses.filter((expense) => expense.category === category),
+  })).filter((section) => section.expenses.length > 0);
   return (
     <PdfPage
       title="Informe de viáticos"
       subtitle={weekLabel(week.start, week.saturday)}
       stamp={report.status === "paid" ? null : REPORT_STATUS_LOOK[report.status].label.toUpperCase()}
       company={company}
-      orientation="landscape"
+      orientation="portrait"
     >
       <PdfFields
         items={[
@@ -80,43 +175,13 @@ export function ExpenseReportPdf({
           ["C.I.", report.technician.documentId],
         ]}
       />
-      <PdfTable
-        columns={[
-          { header: "Fecha", width: "9%" },
-          { header: "Categoría", width: "17%" },
-          { header: "Detalle", width: "24%" },
-          { header: "N° de factura o recibo", width: "16%" },
-          { header: "Vehículo / km", width: "14%" },
-          { header: "Viáticos Bs", width: "10%", align: "right" },
-          { header: "Agrosoil Bs", width: "10%", align: "right" },
-        ]}
-        rows={report.expenses.map((expense) => [
-          formatDate(expense.expenseDate),
-          CATEGORY_LABELS[expense.category],
-          expense.description ?? "",
-          expense.controlCode ?? "",
-          [
-            expense.vehicle?.name,
-            expense.odometer !== null && `${expense.odometer.toLocaleString("es-BO")} km`,
-          ]
-            .filter(Boolean)
-            .join(" · "),
-          expense.paidBy === "technician" ? formatMoney(expense.amount) : "",
-          expense.paidBy === "company" ? formatMoney(expense.amount) : "",
-        ])}
-        footer={["", "Total", "", "", "", formatMoney(totals.subtotal), formatMoney(totals.paidByCompany)]}
-      />
+      {sections.length === 0 ? (
+        <Text style={[pdfStyles.muted, { marginBottom: 8 }]}>Sin gastos.</Text>
+      ) : (
+        sections.map((section) => <CategorySection key={section.category} {...section} />)
+      )}
       <View style={{ flexDirection: "row", gap: 24 }} wrap={false}>
-        <View style={{ flex: 1 }}>
-          <Text style={[pdfStyles.label, { marginBottom: 3 }]}>Por categoría (viáticos)</Text>
-          {categories.map((category) => (
-            <TotalLine
-              key={category}
-              label={CATEGORY_LABELS[category]}
-              value={formatMoney(report.categories[category])}
-            />
-          ))}
-        </View>
+        <View style={{ flex: 1 }} />
         <View style={{ flex: 1 }}>
           <Text style={[pdfStyles.label, { marginBottom: 3 }]}>Liquidación</Text>
           <TotalLine label="Subtotal de viáticos" value={`Bs ${formatMoney(totals.subtotal)}`} />
@@ -126,6 +191,12 @@ export function ExpenseReportPdf({
             value={`Bs ${formatMoney(balance.isNegative() ? balance.negate().toDecimalString() : totals.balance)}`}
             strong
           />
+          {!Money.parse(totals.paidByCompany, "BOB").isZero() && (
+            <TotalLine
+              label="Pagado por Agrosoil (no se reembolsa)"
+              value={`Bs ${formatMoney(totals.paidByCompany)}`}
+            />
+          )}
           {report.months.map((month) => (
             <Text key={month.month} style={[pdfStyles.muted, { marginTop: 3, fontSize: 7.5 }]}>
               Límite del mes {month.month.slice(5, 7)}/{month.month.slice(0, 4)}: Bs{" "}

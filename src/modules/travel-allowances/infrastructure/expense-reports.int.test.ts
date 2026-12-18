@@ -355,6 +355,8 @@ describe("weekly expense reports (M10, D30, D68)", () => {
       ["lodging", "180.00", "9B-41"],
       ["vehicle_repairs", "400.00", null],
     ]);
+    // Each expense administration changed or added carries its name (17 December).
+    expect(report.expenses.map((row) => row.corrected?.byName)).toEqual(["Yanine Paz", "Yanine Paz"]);
     expect(await deps().reports.spentInMonth(favio.id, "2026-11-01")).toBe("180.00");
 
     await payExpenseReport(deps(), yanine, id);
@@ -384,6 +386,25 @@ describe("weekly expense reports (M10, D30, D68)", () => {
     ]);
   });
 
+  it("drops the correction mark once the technician changes the expense again", async () => {
+    const { favio, liz } = await people();
+    const yanine = await user("Yanine Paz", "admin");
+    const { id } = await startExpenseReport(deps(), favio, { weekOf: "2026-11-24", cashAdvance: "0" });
+    const { id: lodging } = await addExpense(
+      deps(),
+      favio,
+      id,
+      expense({ expenseDate: "2026-11-25", amount: "200" }),
+    );
+    expect((await getExpenseReport(deps(), favio, id)).expenses[0]?.corrected).toBeNull();
+    await submitExpenseReport(deps(), favio, id);
+    await updateExpense(deps(), yanine, lodging, expense({ expenseDate: "2026-11-25", amount: "180" }));
+    expect((await getExpenseReport(deps(), favio, id)).expenses[0]?.corrected?.byName).toBe("Yanine Paz");
+
+    await returnExpenseReport(deps(), liz, id, { reason: "Revisar el hospedaje" });
+    await updateExpense(deps(), favio, lodging, expense({ expenseDate: "2026-11-25", amount: "190" }));
+    expect((await getExpenseReport(deps(), favio, id)).expenses[0]?.corrected).toBeNull();
+  });
   it("keeps a receipt per expense while the report is a draft, and drops it with the expense", async () => {
     const { favio, saul, liz } = await people();
     const { id } = await startExpenseReport(deps(), favio, { weekOf: TODAY, cashAdvance: "" });
