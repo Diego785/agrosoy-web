@@ -34,7 +34,7 @@ export const customers = pgTable(
   "customers",
   {
     id: id(),
-    /** Automatic customer code, shown with four digits (formatCustomerCode). */
+    /** Automatic customer code, shown with three digits (formatCustomerCode). */
     code: integer().notNull().unique().generatedAlwaysAsIdentity(),
     name: text().notNull(),
     comparisonName: text().notNull(),

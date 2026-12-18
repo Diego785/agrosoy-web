@@ -92,8 +92,8 @@ describe("suppliers and purchases (M9, D57)", () => {
     expect(
       purchase.lines.map((line) => [line.lot.code, line.lot.expiresOn, line.quantity, line.total]),
     ).toEqual([
-      ["S/L", null, "24.000", "72.00"],
       ["F-30", "2028-05-31", "400.000", "3000.00"],
+      ["S/L", null, "24.000", "72.00"],
     ]);
     expect(Object.values(await held(warehouseId)).toSorted()).toEqual(["24.000", "400.000"]);
   });

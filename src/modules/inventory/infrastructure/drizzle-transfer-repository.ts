@@ -94,7 +94,7 @@ export function drizzleTransferRepository(executor: DbExecutor): TransferReposit
         .innerJoin(presentations, eq(presentations.id, lots.presentationId))
         .innerJoin(products, eq(products.id, presentations.productId))
         .where(eq(warehouseTransferLines.transferId, id))
-        .orderBy(asc(products.comparisonName), asc(presentations.content), asc(lots.code));
+        .orderBy(asc(presentations.code), asc(lots.code));
       return { ...view(row), lines };
     },
 

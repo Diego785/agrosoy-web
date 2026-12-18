@@ -31,7 +31,7 @@ export function inventoryLookups(executor: DbExecutor): InventoryLookups {
         .from(presentations)
         .innerJoin(products, eq(products.id, presentations.productId))
         .where(active)
-        .orderBy(asc(products.comparisonName), asc(presentations.content));
+        .orderBy(asc(presentations.code));
     },
 
     async isActivePresentation(id) {

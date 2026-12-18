@@ -130,7 +130,12 @@ async function withPresentations(
     .select()
     .from(products)
     .where(where)
-    .orderBy(asc(products.comparisonName), asc(products.id));
+    // By code, as administration knows them (001, 002…): a product sorts by its first presentation's.
+    .orderBy(
+      sql`(select min(${presentations.code}) from ${presentations} where ${presentations.productId} = ${products.id}) asc nulls last`,
+      asc(products.comparisonName),
+      asc(products.id),
+    );
   const productRows = await (window ? ordered.limit(window.limit).offset(window.offset) : ordered);
   if (productRows.length === 0) return [];
   const presentationRows = await executor

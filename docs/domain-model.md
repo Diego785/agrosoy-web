@@ -50,7 +50,7 @@ inventory (M8) and receivables (M7) inside one transaction.
 
 ## Customers (M2)
 
-- **Customer:** automatic `code` (a number shown as 0042; searching "42" also finds it), name,
+- **Customer:** automatic `code` (a number shown as 042; searching "42" also finds it), name,
   NIT or CI, phone, zone (Agrosoil works with two, Norte and Este), locality (the technician's own
   area within the zone, optional), properties, assigned technician, exchange-rate agreement
   (`fixed` with its rate, or `daily`; a database check keeps the two consistent), active flag.

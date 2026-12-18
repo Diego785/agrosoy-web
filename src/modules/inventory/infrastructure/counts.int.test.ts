@@ -140,8 +140,8 @@ describe("counts and opening stock (proposal, section 7; D51)", () => {
     const review = await getCount(deps(), admin, second.id);
     expect(review.isOpening).toBe(false);
     expect(review.lines.map((line) => [line.lot.code, line.system, line.counted])).toEqual([
-      ["S/L", "10.000", null],
       ["F-22", "200.000", "195.000"],
+      ["S/L", "10.000", null],
     ]);
     await approveCount(deps(), admin, second.id, { reason: "Conteo semanal" });
     // 200 − 5 short − 20 delivered; the energy nobody counted is gone.

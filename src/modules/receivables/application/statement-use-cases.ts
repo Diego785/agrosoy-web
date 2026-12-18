@@ -87,20 +87,21 @@ export async function portfolioStatement(
       const overdue = totalOverdue(
         overdueByCampaign(own.map(asMoney), (campaignId) => dueOf(customer.id, campaignId)?.dueOn, today),
       );
-      return { key: customer.id, name: customer.name, totals, over90, overdue };
+      return { key: customer.id, code: customer.code, name: customer.name, totals, over90, overdue };
     })
     .filter(
       (row) =>
         filter.status === "all" ||
         (filter.status === "owing" ? row.totals.status === "owing" : row.overdue.isPositive()),
     )
-    .toSorted((a, b) => a.name.localeCompare(b.name, "es"));
+    .toSorted((a, b) => a.code - b.code);
   const totals = ledgerTotals(rows.flatMap((row) => (byCustomer.get(row.key) ?? []).map(asMoney)));
 
   return {
     source: LEDGER_SOURCE,
     customers: rows.map((row) => ({
       key: row.key,
+      code: row.code,
       name: row.name,
       totals: totalsView(row.totals),
       over90: row.over90.isPositive() ? row.over90.toDecimalString() : null,

@@ -50,7 +50,7 @@ export async function loadNoteFormOptions(actor: Actor) {
         })
         .from(customers)
         .where(eq(customers.isActive, true))
-        .orderBy(asc(customers.comparisonName)),
+        .orderBy(asc(customers.code)),
       db
         .select({
           id: customerProperties.id,

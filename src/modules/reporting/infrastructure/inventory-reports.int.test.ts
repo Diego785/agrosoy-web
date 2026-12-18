@@ -203,10 +203,10 @@ describe("inventory and purchasing reports (9–13)", () => {
       [
         "Cuatro Cañadas",
         [
-          ["4-energy", "S/L", "21.000"],
           ["Fulvin 40-22", "F-31", "200.000"],
           ["Fulvin 40-22", "F-30", "355.000"],
           ["Fulvin 40-22", "F-29", "10.000"],
+          ["4-energy", "S/L", "21.000"],
         ],
       ],
       ["San Pedro", [["Fulvin 40-22", "F-30", "100.000"]]],
@@ -332,8 +332,8 @@ describe("inventory and purchasing reports (9–13)", () => {
         line.difference,
       ]),
     ).toEqual([
-      ["4-energy", "S/L", "20.000", "21.000", "1.000"],
       ["Fulvin 40-22", "F-30", "360.000", "355.000", "-5.000"],
+      ["4-energy", "S/L", "20.000", "21.000", "1.000"],
     ]);
 
     const energy = await countDifferences(reportDeps(), saul, { product: await productOf(ids.energy) });
@@ -381,8 +381,8 @@ describe("inventory and purchasing reports (9–13)", () => {
       ["Fulvin 40-22", "2026-11-01", "Jisa Agro S.A.", "500.000", "7.4800", "7.40", "7.50", "3740.00"],
     ]);
     expect(report.lines.map((line) => [line.purchaseDate, line.lot.code, line.total])).toEqual([
-      ["2026-11-24", "S/L", "72.00"],
       ["2026-11-24", "F-30", "3000.00"],
+      ["2026-11-24", "S/L", "72.00"],
       ["2026-11-28", "F-31", "1560.00"],
       ["2026-11-29", "F-30", "740.00"],
     ]);

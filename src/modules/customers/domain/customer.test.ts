@@ -37,8 +37,9 @@ describe("customerRecord", () => {
 });
 
 describe("formatCustomerCode", () => {
-  it("pads to four digits and grows beyond them", () => {
-    expect(formatCustomerCode(42)).toBe("0042");
+  it("pads to three digits and grows beyond them", () => {
+    expect(formatCustomerCode(42)).toBe("042");
+    expect(formatCustomerCode(7)).toBe("007");
     expect(formatCustomerCode(12345)).toBe("12345");
   });
 });

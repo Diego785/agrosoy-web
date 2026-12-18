@@ -144,7 +144,10 @@ describe("customers", () => {
     await register({ name: "Cliente Uno" });
     await register({ name: "Cliente Dos", taxId: "4455667" });
 
+    expect((await search({ text: "002" })).items.map((c) => c.name)).toEqual(["Cliente Dos"]);
     expect((await search({ text: "0002" })).items.map((c) => c.name)).toEqual(["Cliente Dos"]);
+    // By code, as administration knows them, not by name (17 December).
+    expect((await search({})).items.map((c) => c.name)).toEqual(["Cliente Uno", "Cliente Dos"]);
     expect((await search({ text: "2" })).items.map((c) => c.name)).toEqual(["Cliente Dos"]);
     expect((await search({ text: "4455" })).items.map((c) => c.name)).toEqual(["Cliente Dos"]);
     expect((await search({ text: "%" })).total).toBe(0);

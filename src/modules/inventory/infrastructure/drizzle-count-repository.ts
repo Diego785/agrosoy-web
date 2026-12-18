@@ -59,7 +59,7 @@ export function drizzleCountRepository(executor: DbExecutor): CountRepository {
         .innerJoin(presentations, eq(presentations.id, lots.presentationId))
         .innerJoin(products, eq(products.id, presentations.productId))
         .where(eq(stockCountLines.countId, id))
-        .orderBy(asc(products.comparisonName), asc(presentations.content), asc(lots.code));
+        .orderBy(asc(presentations.code), asc(lots.code));
       return { ...row, lines } satisfies CountView;
     },
 
