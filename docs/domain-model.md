@@ -353,8 +353,8 @@ SMTP account nothing is sent and nothing fails.
 ## Files and photos
 
 A photo belongs to one document by kind: the signed paper copy of a confirmed delivery note (M5),
-the proof of a payment (M6), and a travel expense's receipt (M10, D68). A document has at most
-one of each kind; a new one replaces the old. Photos are reduced in the browser to a JPEG of at
+the proof of a payment (M6), and the front and the optional back of the invoice of a travel expense
+or a vehicle cost (M10, D68). A document has at most one of each kind; a new one replaces the old. Photos are reduced in the browser to a JPEG of at
 most 1,600 px and kept in the database (`stored_files`), so backups carry them. The document's own
 address serves its photo to whoever may see the document, and the change log records who added or
 removed it (D67). A voided document keeps its photo but takes no new one.

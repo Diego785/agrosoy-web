@@ -16,6 +16,7 @@ export async function vehicleCostReceiptResponse(request: Request, costId: strin
         { costs: drizzleVehicleCostRepository(db), files: drizzleFileStore(db) },
         actor,
         costId,
+        new URL(request.url).searchParams.get("side") ?? undefined,
       ),
     "factura.jpg",
   );

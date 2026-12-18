@@ -1,3 +1,5 @@
+import type { ReceiptSide } from "../domain/expense-report";
+
 export const EXPENSE_REPORTS_PATH = "/travel";
 export const NEW_EXPENSE_REPORT_PATH = "/travel/new";
 
@@ -13,9 +15,12 @@ export function expensePath(reportId: string, expenseId: string): string {
   return `${EXPENSE_REPORTS_PATH}/${reportId}/expenses/${expenseId}`;
 }
 
-/** The receipt's photo; `?v=` changes with each photo, so the browser never shows an old one (D67). */
-export function expenseReceiptPath(expenseId: string, photoId: string): string {
-  return `${EXPENSE_REPORTS_PATH}/receipts/${expenseId}?v=${photoId}`;
+/**
+ * The receipt's photo, front or back; `?v=` changes with each photo, so the browser never shows an
+ * old one (D67).
+ */
+export function expenseReceiptPath(expenseId: string, photoId: string, side: ReceiptSide = "front"): string {
+  return `${EXPENSE_REPORTS_PATH}/receipts/${expenseId}?v=${photoId}${side === "back" ? "&side=back" : ""}`;
 }
 
 export const VEHICLES_PATH = "/travel/vehicles";
@@ -32,9 +37,9 @@ export function vehicleCostPath(costId: string): string {
   return `${VEHICLE_COSTS_PATH}/${costId}`;
 }
 
-/** The invoice's photo; `?v=` changes with each photo, as for an expense's (D67). */
-export function vehicleCostReceiptPath(costId: string, photoId: string): string {
-  return `${VEHICLE_COSTS_PATH}/receipts/${costId}?v=${photoId}`;
+/** The invoice's photo, front or back; `?v=` changes with each photo, as for an expense's (D67). */
+export function vehicleCostReceiptPath(costId: string, photoId: string, side: ReceiptSide = "front"): string {
+  return `${VEHICLE_COSTS_PATH}/receipts/${costId}?v=${photoId}${side === "back" ? "&side=back" : ""}`;
 }
 
 export const MONTHLY_LIMITS_PATH = "/travel/limits";

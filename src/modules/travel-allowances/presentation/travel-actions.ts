@@ -38,6 +38,7 @@ import {
   updateVehicleCost,
 } from "../application/vehicle-cost-use-cases";
 import { createVehicle, setVehicleActive, updateVehicle } from "../application/vehicle-use-cases";
+import type { ReceiptSide } from "../domain/expense-report";
 import {
   expenseReceiptDeps,
   expenseReportDeps,
@@ -122,12 +123,15 @@ export async function removeExpenseAction(reportId: string, expenseId: string): 
 export async function attachExpenseReceiptAction(
   reportId: string,
   expenseId: string,
+  side: ReceiptSide,
   data: FormData,
 ): Promise<ActionResult<null>> {
   return runAction(async () => {
     const actor = await requireActor();
     const photo = await photoFromForm(data);
-    await withTransaction((tx) => attachExpenseReceipt(expenseReceiptDeps(tx), actor, expenseId, photo));
+    await withTransaction((tx) =>
+      attachExpenseReceipt(expenseReceiptDeps(tx), actor, expenseId, photo, side),
+    );
     refresh(reportId);
     return null;
   });
@@ -136,9 +140,10 @@ export async function attachExpenseReceiptAction(
 export async function removeExpenseReceiptAction(
   reportId: string,
   expenseId: string,
+  side: ReceiptSide,
 ): Promise<ActionResult<null>> {
   return reportAction(reportId, (tx, actor) =>
-    removeExpenseReceipt(expenseReceiptDeps(tx), actor, expenseId),
+    removeExpenseReceipt(expenseReceiptDeps(tx), actor, expenseId, side),
   );
 }
 
@@ -237,19 +242,23 @@ export async function removeVehicleCostAction(costId: string): Promise<ActionRes
 
 export async function attachVehicleCostReceiptAction(
   costId: string,
+  side: ReceiptSide,
   data: FormData,
 ): Promise<ActionResult<null>> {
   return runAction(async () => {
     const actor = await requireActor();
     const photo = await photoFromForm(data);
-    await withTransaction((tx) => attachVehicleCostReceipt(vehicleCostDeps(tx), actor, costId, photo));
+    await withTransaction((tx) => attachVehicleCostReceipt(vehicleCostDeps(tx), actor, costId, photo, side));
     refreshVehicleCosts();
     return null;
   });
 }
 
-export async function removeVehicleCostReceiptAction(costId: string): Promise<ActionResult<null>> {
-  return vehicleCostAction((tx, actor) => removeVehicleCostReceipt(vehicleCostDeps(tx), actor, costId));
+export async function removeVehicleCostReceiptAction(
+  costId: string,
+  side: ReceiptSide,
+): Promise<ActionResult<null>> {
+  return vehicleCostAction((tx, actor) => removeVehicleCostReceipt(vehicleCostDeps(tx), actor, costId, side));
 }
 
 export async function setMonthlyLimitAction(

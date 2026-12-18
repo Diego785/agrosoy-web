@@ -29,8 +29,9 @@ export type VehicleCost = {
   vehicle: { id: string; name: string };
   controlCode: string | null;
   description: string | null;
-  /** The invoice's photo, when it has one. */
+  /** The invoice's photo, front and back, when it has them. */
   receiptId: string | null;
+  receiptBackId: string | null;
   recorded: Signature;
 };
 
@@ -78,8 +79,9 @@ export type TravelExpense = {
   odometer: number | null;
   controlCode: string | null;
   description: string | null;
-  /** The receipt's photo, when it has one. */
+  /** The receipt's photo, front and back, when it has them. */
   receiptId: string | null;
+  receiptBackId: string | null;
   /** Administration's last change, when someone other than the technician made it (D68). */
   corrected: Signature | null;
 };

@@ -33,6 +33,13 @@ export type Payer = (typeof PAYERS)[number];
 /** Bs 4,800 a month unless administration sets another limit for the technician. */
 export const DEFAULT_MONTHLY_LIMIT = "4800.00";
 
+/**
+ * A receipt's photo is of its front and, when the invoice carries detail on the back, of its back too
+ * (D68, amended on 18 December 2026).
+ */
+export const RECEIPT_SIDES = ["front", "back"] as const;
+export type ReceiptSide = (typeof RECEIPT_SIDES)[number];
+
 /** Vehicle costs belong to a vehicle and may be paid by Agrosoil; everything else is the technician's. */
 export function isVehicleCost(category: ExpenseCategory): category is VehicleCostCategory {
   return category === "vehicle_repairs" || category === "vehicle_accessories";

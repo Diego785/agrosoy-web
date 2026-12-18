@@ -1361,6 +1361,12 @@ technicians know and asked for the report to look like it:
   already sent, which are still changed in their report. They are always Agrosoil's: report 15
   adds them to its "Agrosoil" column, and they never touch an allowance or its monthly limit.
 
+**Amended on 18 December 2026:** some invoices carry their detail on the back, so a travel expense
+and a vehicle cost take a second, optional photo. The back is its own kind of file
+(`expense_receipt_back`, `vehicle_cost_receipt_back`), which keeps D67's one file per document and
+kind and needs no migration. It is added once the front is there and never stays without it: the
+screen removes the back first, and removing the front takes the back along.
+
 ## D69 · A confirmed delivery is corrected, not voided and typed again
 
 **Decision:** administration (`notes.void`) corrects any confirmed delivery from its page
