@@ -22,6 +22,7 @@ import { Input } from "@/shared/presentation/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/shared/presentation/ui/native-select";
 import { createUserSchema, type CreateUserInput } from "../application/user-schemas";
 import { normalizeUsername } from "../domain/user-account";
+import { SellsField } from "./sells-field";
 import { TemporaryPasswordNotice } from "./temporary-password-notice";
 import type { WorkZoneOption } from "./edit-user";
 import { createUserAction } from "./user-actions";
@@ -36,6 +37,7 @@ const EMPTY: CreateUserInput = {
   position: "",
   documentId: "",
   workZoneId: "",
+  sells: false,
 };
 
 const DUPLICATE_MESSAGES = {
@@ -155,6 +157,7 @@ export const CreateUserForm = resetOnLeave(function CreateUserForm({ zones }: { 
               <FieldError errors={[errors.role]} />
             </Field>
           </div>
+          {!isTechnician && <SellsField registration={form.register("sells")} />}
           {isTechnician && (
             <div className="grid gap-4 sm:grid-cols-2">
               <Field data-invalid={!!errors.workZoneId}>

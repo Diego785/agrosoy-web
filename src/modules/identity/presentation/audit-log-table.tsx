@@ -125,6 +125,7 @@ const ACTION_LABELS: Record<string, string> = {
   "inventory.reopen_count": "Pidió volver a contar",
   "inventory.approve_count": "Aprobó el conteo de",
   "inventory.cancel_count": "Anuló el conteo de",
+  "inventory.correct_lot_expiry": "Corrigió el vencimiento de",
   "inventory.record_withdrawal": "Registró un retiro de",
   "inventory.record_withdrawal_return": "Registró una devolución de retiro de",
   "inventory.confirm_withdrawal": "Confirmó un retiro de",

@@ -3,6 +3,25 @@
 What has been done, newest first. Each working session adds an entry, so the next one can pick
 up without re-reading the whole history.
 
+## 2026-12-22 (branch `fix/december-feedback-3`, from `main` at `fb4aba6`)
+
+What administration raised on 21 and 22 December while counting its warehouses.
+
+- **"Corregir vencimiento" (D71):** Inventario → Stock corrects a lot's expiry, with a reason, in
+  every warehouse at once. The change log shows both dates and the reason.
+- **Partial counts say what they do:** what is entered replaces the stock of the chosen products
+  instead of adding to it, and a lot left out ends at zero.
+- **"También vende" (D72):** a user who isn't a technician can be chosen as one in customers, notes,
+  withdrawals and reports (`users.sells`, migration 0046). Travel allowances stay with technicians.
+- Checked on screen against the manual's fictional data. The 244 unit and 257 integration tests
+  passed, the integration ones on a throwaway Postgres in memory.
+- **Known gap:** a count or a purchase that gives another expiry for a lot that has one still keeps
+  the first without saying so.
+- **Waiting on administration:** correct the two products mixed up in the opening count with a
+  partial count, before typing the notes since the 17th.
+- **Legal collection's branch:** its migration becomes 0047 when `main` is merged into it.
+- **Next:** merge into `main`, push and update the server (backup first: one migration).
+
 ## 2026-12-18 (branch `fix/december-feedback-2`, from `main` at `f10d0a2`)
 
 `fix/december-feedback` merged into `main`, pushed and running on staging. What administration and

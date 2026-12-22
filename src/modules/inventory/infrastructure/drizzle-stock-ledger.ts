@@ -48,6 +48,10 @@ export function drizzleLotRepository(executor: DbExecutor): LotRepository {
       const [row] = await executor.select(columns).from(lots).where(eq(lots.id, id));
       return row;
     },
+
+    async setExpiry(id, expiresOn) {
+      await executor.update(lots).set({ expiresOn }).where(eq(lots.id, id));
+    },
   };
 }
 

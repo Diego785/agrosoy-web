@@ -349,8 +349,14 @@ export async function CountDetail({ params }: { params: Promise<{ id: string }> 
         {count.products.length > 0 && (
           <div className="flex flex-col gap-1.5 text-sm">
             <p className="font-medium">
-              Conteo parcial: solo estos productos se comparan, lo demás queda como está.
+              Conteo parcial: solo cambian estos productos, lo demás queda como está.
             </p>
+            {(count.status === "open" || count.status === "submitted") && (
+              <p className="text-muted-foreground">
+                Lo que anotes reemplaza lo que el sistema tiene de ellos; no se suma. Anota todos sus lotes:
+                el que falte queda en 0.
+              </p>
+            )}
             <ul className="flex flex-wrap gap-1.5">
               {count.products.map((product) => (
                 <li key={product.id}>

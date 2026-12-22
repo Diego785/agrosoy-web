@@ -134,6 +134,7 @@ export function drizzleReportReader(executor: DbExecutor): ReportReader {
         .where(
           or(
             eq(users.role, "sales_technician"),
+            eq(users.sells, true),
             inArray(
               users.id,
               executor

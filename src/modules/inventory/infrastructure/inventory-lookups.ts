@@ -1,13 +1,18 @@
 import { and, asc, eq } from "drizzle-orm";
 import { presentations, products } from "@/modules/catalog/infrastructure/catalog.tables";
 import { drizzleZoneRepository } from "@/modules/customers/infrastructure/drizzle-zone-repository";
+import { isSeller } from "@/modules/identity/domain/user-account";
 import { drizzleUserDirectory } from "@/modules/identity/infrastructure/drizzle-user-directory";
-import type { Role } from "@/shared/domain/role";
 import type { DbExecutor } from "@/shared/infrastructure/db/client";
+import type { UserSummary } from "@/modules/identity/application/ports";
 import type { InventoryLookups } from "../application/inventory-ports";
 
-/** A keeper often also sells, so technicians can keep a warehouse too (meeting of 7 November 2026). */
-const KEEPER_ROLES: readonly Role[] = ["warehouse_keeper", "sales_technician"];
+/**
+ * Who can keep a warehouse or take product out of it: a keeper often also sells (meeting of 7
+ * November 2026), and so may someone of another role (D72).
+ */
+const isCandidate = (user: UserSummary) =>
+  user.active && (user.role === "warehouse_keeper" || isSeller(user));
 
 /**
  * Reads zones and users through their modules' repositories, and the catalog's presentations, which
@@ -48,14 +53,12 @@ export function inventoryLookups(executor: DbExecutor): InventoryLookups {
 
     async keeperCandidates() {
       const all = await users.list();
-      return all
-        .filter((user) => user.active && KEEPER_ROLES.includes(user.role))
-        .map(({ id, name }) => ({ id, name }));
+      return all.filter(isCandidate).map(({ id, name }) => ({ id, name }));
     },
 
     async isKeeperCandidate(userId) {
       const user = await users.findById(userId);
-      return user?.active === true && KEEPER_ROLES.includes(user.role);
+      return user !== undefined && isCandidate(user);
     },
   };
 }
