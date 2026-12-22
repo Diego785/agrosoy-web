@@ -166,8 +166,8 @@ export const OpenCountForm = resetOnLeave(function OpenCountForm({
               }}
             />
             <FieldDescription>
-              Para corregir uno o pocos productos: solo se comparan los elegidos y lo demás queda como está.
-              Sin elegir, se cuenta todo el almacén.
+              Para corregir uno o pocos productos, elígelos: lo que anotes reemplaza lo que el sistema tiene
+              de ellos, no se suma, y lo demás queda como está. Sin elegir, se cuenta todo el almacén.
             </FieldDescription>
             <FieldError errors={[errors.presentationIds]} />
           </Field>

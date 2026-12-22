@@ -47,6 +47,8 @@ export interface LotRepository {
    */
   findOrCreate(lot: LotRecord, createdBy: string): Promise<Lot>;
   findById(id: string): Promise<Lot | undefined>;
+  /** Replaces the expiry, for one typed wrong (D71). */
+  setExpiry(id: string, expiresOn: string | null): Promise<void>;
 }
 
 /** The kardex and the balances it keeps (D6, D7). The database rejects edits to the kardex. */
