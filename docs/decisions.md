@@ -1416,3 +1416,32 @@ ones it no longer uses. Each says whether it is of agrochemicals (`is_agrochemic
 **Why:** on 18 December 2026 Agrosoil said it imports products that are neither (fertilizer
 containers, for one) and will bring more. A third fixed value would have needed a new version for
 each; a flag keeps the one figure that depends on the line out of the line's name.
+
+## D71 · Administration corrects a lot's expiry, with a reason
+
+**Decision:** Inventario → Stock lets whoever has `inventory.manage` correct the expiry of a lot, or
+clear it, with a reason ("Corregir vencimiento"). The date belongs to the lot, so it changes in every
+warehouse, note and report at once; no stock moves. The change log shows both dates and the reason.
+A count or a purchase still never changes the expiry a lot already has (D51).
+
+A partial count (D53) now says on screen that what is entered replaces the stock of its products
+instead of adding to it, and that a lot left out ends at zero.
+
+**Why:** on 21 December 2026 a lot typed as expired in the opening count had no way to be corrected:
+a new count keeps the first date. That week administration also took a partial count for product
+coming in.
+
+## D72 · Someone who isn't a technician can also sell
+
+**Decision:** a user of any other role can be marked "También vende" (`users.sells`). They are then
+offered wherever a technician is chosen: customers, notes, withdrawals (and so as a warehouse's
+keeper) and the reports by technician. Their role and permissions stay the same. Travel allowances
+stay with the technician role.
+
+- Unmarking them stops offering them; their customers and notes keep them, as with a deactivated
+  technician.
+- A keeper marked so still can't write notes unless the keeper role is given `notes.manage`.
+
+**Why:** Agrosoil's general manager has customers too (22 December 2026). A user has one role, fixed
+when created, and as a technician they would lose the manager's permissions. Several roles per user
+would have touched every permission check for one case.

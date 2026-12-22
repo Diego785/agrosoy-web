@@ -32,6 +32,8 @@ export const users = pgTable("users", {
   position: text(),
   documentId: text(),
   workZoneId: uuid().references(() => zones.id),
+  /** Someone of another role who also has customers and sales of their own (D72). */
+  sells: boolean().notNull().default(false),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

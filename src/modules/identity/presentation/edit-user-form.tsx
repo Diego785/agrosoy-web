@@ -24,6 +24,7 @@ import type { UserSummary } from "../application/ports";
 import { updateUserSchema } from "../application/user-schemas";
 import type { WorkZoneOption } from "./edit-user";
 import { USERS_PATH } from "./identity-routes";
+import { SellsField } from "./sells-field";
 import { updateUserAction } from "./user-actions";
 import { resetOnLeave } from "@/shared/presentation/reset-on-leave";
 
@@ -43,6 +44,7 @@ export const EditUserForm = resetOnLeave(function EditUserForm({
       position: user.position ?? "",
       documentId: user.documentId ?? "",
       workZoneId: user.workZoneId ?? "",
+      sells: user.sells,
     },
   });
   const { errors } = form.formState;
@@ -117,6 +119,15 @@ export const EditUserForm = resetOnLeave(function EditUserForm({
               <FieldError errors={[errors.workZoneId]} />
             </Field>
           </div>
+        </FieldSet>
+      )}
+
+      {user.role !== "sales_technician" && (
+        <FieldSet className="gap-4 border-t p-5">
+          <FieldLegend variant="label" className="mb-0 font-semibold">
+            Trabajo
+          </FieldLegend>
+          <SellsField registration={form.register("sells")} />
         </FieldSet>
       )}
 

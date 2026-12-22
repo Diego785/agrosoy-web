@@ -102,5 +102,6 @@ function toSummary(row: typeof users.$inferSelect): UserSummary {
     position: row.position,
     documentId: row.documentId,
     workZoneId: row.workZoneId,
+    sells: row.sells,
   };
 }

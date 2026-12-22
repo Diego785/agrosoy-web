@@ -47,6 +47,8 @@ inventory (M8) and receivables (M7) inside one transaction.
 - One user per person with a role; permissions per role are editable by administration.
 - Optional **position** ("Ejecutivo de ventas") and **CI**, printed on notes, receipts and travel
   reports (D26), and for technicians a **zone of work** (D30).
+- Someone of another role can be marked **"También vende"** (D72): they are chosen as a technician in
+  customers, notes, withdrawals and reports, with their own role's permissions.
 
 ## Customers (M2)
 
@@ -245,7 +247,8 @@ The **ledger** is an append-only table of entries:
   them in Inventario → Almacenes, each with an optional zone and keeper (a keeper or a technician),
   and deactivates them instead of deleting them.
 - **Lots (D51):** a presentation's code and, when known, its expiry; "S/L" holds stock whose lot
-  nobody knows. Codes are compared without case, spaces, hyphens, dots or slashes.
+  nobody knows. Codes are compared without case, spaces, hyphens, dots or slashes. Administration
+  corrects a wrong expiry with a reason, in every warehouse at once (D71).
 - **Stock movements** (the kardex) are append-only: a warehouse or a technician (D44), lot, signed
   quantity, kind (`opening`, `purchase_receipt`, `delivery`, `return`, `transfer_out`,
   `transfer_in`, `withdrawal`, `withdrawal_return`, `count_adjustment`), source document, date,
