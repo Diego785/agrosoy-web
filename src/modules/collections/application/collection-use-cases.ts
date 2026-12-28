@@ -12,9 +12,15 @@ import { DomainError } from "@/shared/domain/domain-error";
 import { ExchangeRate } from "@/shared/domain/exchange-rate";
 import { Money } from "@/shared/domain/money";
 import { normalizeForComparison, optionalText } from "@/shared/domain/text";
-import { allocate, type AllocationTarget, type CampaignBalance } from "../domain/allocation";
+import {
+  allocate,
+  allocateInOrder,
+  type Allocation,
+  type AllocationTarget,
+  type CampaignBalance,
+} from "../domain/allocation";
 import { discountable, discountConcept, percentOf, percentReason } from "../domain/discount";
-import { splitDebt, standingEntries, type InterestEntry } from "../domain/interest";
+import { agreementOn, splitDebt, standingEntries, type InterestEntry } from "../domain/interest";
 import {
   CHARGE_CONCEPTS,
   DISCOUNT_CONCEPTS,
@@ -29,6 +35,8 @@ import type {
   CollectionLookups,
   CurrentRate,
   DailyRateRepository,
+  LegalDebt,
+  LegalPayments,
   OpeningBalanceRepository,
   OfficialRate,
   OfficialRateSource,
@@ -60,12 +68,16 @@ export type CollectionDeps = {
   receipts: DocumentCounter;
   ledger: LedgerRepository;
   lookups: CollectionLookups;
+  legal: LegalPayments;
   audit: AuditTrail;
   /** Today's business date in Bolivia; voids are dated the day they happen. */
   today: () => string;
 };
 
-/** Records a payment, applies it and credits the customer's debt (domain model, M6). */
+/**
+ * Records a payment, applies it and credits the customer's debt (domain model, M6). What goes to a
+ * campaign in legal collection first charges the interest that ran up to its day (D74).
+ */
 export async function recordPayment(
   deps: Omit<CollectionDeps, "charges" | "rates" | "today">,
   actor: Actor,
@@ -82,6 +94,13 @@ export async function recordPayment(
   if (!dateCampaign) fail("paymentDate", "La fecha no cae en ninguna campaña.");
   else if (dateCampaign.status === "closed") fail("paymentDate", "La campaña de esa fecha ya está cerrada.");
 
+  const legal = await deps.legal.debtOf(data.customerId);
+  const isLegal = (campaignId: string) => Boolean(legal?.campaignIds.includes(campaignId));
+  if (data.target === "legal") {
+    if (!legal) fail("target", "El cliente no tiene un caso de cobranza legal abierto.");
+    else if (data.paymentDate < legal.openedOn)
+      fail("paymentDate", `El caso de cobranza legal se abrió después, el ${dmy(legal.openedOn)}.`);
+  }
   let target: AllocationTarget = { kind: "oldest_debt" };
   if (data.target === "campaign" && data.campaignId) {
     if (!(await deps.lookups.campaignStatus(data.campaignId))) fail("campaignId", "Elige una campaña.");
@@ -108,8 +127,29 @@ export async function recordPayment(
     concept: optionalText(data.concept) ?? null,
     settlesNoteId: null,
   });
-  const balances = target.kind === "oldest_debt" ? await deps.lookups.balances(data.customerId) : [];
-  const allocations = allocate(payment.usdAmount, target, balances, dateCampaign.id);
+  let allocations: Allocation[];
+  if (target.kind === "oldest_debt") {
+    // Debt in legal collection has its own rate and order, so it is only paid by name.
+    const others = (await deps.lookups.balances(data.customerId)).filter(
+      (balance) => !isLegal(balance.campaignId),
+    );
+    if (data.target === "legal" && legal) {
+      await deps.legal.chargeInterest(data.customerId, data.paymentDate, legal.campaignIds, actor.id);
+      const debts = await legalOrder(deps.lookups, data.customerId, data.paymentDate, isLegal);
+      allocations = allocateInOrder(payment.usdAmount, debts, dateCampaign.id);
+    } else if (legal && !others.some((balance) => balance.balance.isPositive())) {
+      throw new DomainError("VALIDATION_FAILED", {
+        fieldErrors: { target: ["Lo que debe está en cobranza legal: elige esa opción."] },
+      });
+    } else {
+      allocations = allocate(payment.usdAmount, target, others, dateCampaign.id);
+    }
+  } else {
+    if (legal && isLegal(target.campaignId) && data.paymentDate >= legal.openedOn) {
+      await deps.legal.chargeInterest(data.customerId, data.paymentDate, [target.campaignId], actor.id);
+    }
+    allocations = allocate(payment.usdAmount, target, [], dateCampaign.id);
+  }
   const printedNumber = data.paperReceiptNumber ? Number(data.paperReceiptNumber) : undefined;
   const saved = await savePayment(deps, payment, allocations, actor.id, printedNumber);
   await deps.audit.record({
@@ -125,6 +165,49 @@ export async function recordPayment(
     },
   });
   return saved;
+}
+
+/** What the customer owes in legal collection, for the payment form (D74); null without an open case. */
+export async function customerLegalDebt(
+  deps: Pick<CollectionDeps, "legal">,
+  actor: Actor,
+  customerId: unknown,
+): Promise<LegalDebt | null> {
+  assertCan(actor, "payments.manage");
+  return deps.legal.debtOf(validateInput(z.uuid(), customerId));
+}
+
+const dmy = (isoDate: string) => isoDate.split("-").toReversed().join("/");
+
+/**
+ * The order a payment fills a customer's debt in legal collection in (D74): campaign by campaign,
+ * oldest first, each covering interest before capital (D45); under a payment agreement, the capital of
+ * all of them first and then their interest.
+ */
+async function legalOrder(
+  lookups: CollectionLookups,
+  customerId: string,
+  paymentDate: string,
+  isLegal: (campaignId: string) => boolean,
+): Promise<{ campaignId: string; balance: Money }[]> {
+  const debts = (await lookups.balances(customerId))
+    .filter((balance) => isLegal(balance.campaignId))
+    .toSorted((a, b) => a.startsOn.localeCompare(b.startsOn));
+  const windows = await lookups.agreementWindows(customerId);
+  if (!debts.some((debt) => agreementOn(windows, customerId, debt.campaignId)(paymentDate))) return debts;
+  const entries = standingEntries(await lookups.debtEntries(customerId));
+  const splits = debts.map((debt) => ({
+    campaignId: debt.campaignId,
+    ...splitDebt(
+      entries.filter((entry) => entry.campaignId === debt.campaignId),
+      undefined,
+      agreementOn(windows, customerId, debt.campaignId),
+    ),
+  }));
+  return [
+    ...splits.map((split) => ({ campaignId: split.campaignId, balance: split.capital })),
+    ...splits.map((split) => ({ campaignId: split.campaignId, balance: split.interest })),
+  ];
 }
 
 /** The number the next receipt the system issues will get. */
@@ -235,7 +318,13 @@ export async function recordCharge(
   }
   const status = await deps.lookups.campaignStatus(data.campaignId);
   if (!status) fieldErrors.campaignId = ["Elige una campaña."];
-  else if (status === "closed") fieldErrors.campaignId = ["Esa campaña ya está cerrada."];
+  else if (
+    status === "closed" &&
+    !(data.concept === "legal_fees" && (await deps.lookups.inOpenLegalCase(data.customerId, data.campaignId)))
+  ) {
+    // Legal fees still reach a closed campaign in an open legal case (D74).
+    fieldErrors.campaignId = ["Esa campaña ya está cerrada."];
+  }
   if (Object.keys(fieldErrors).length > 0) throw new DomainError("VALIDATION_FAILED", { fieldErrors });
 
   const charge = chargeRecord({
@@ -334,7 +423,15 @@ export async function recordDiscount(
   if (Object.keys(fieldErrors).length > 0) throw new DomainError("VALIDATION_FAILED", { fieldErrors });
 
   const entries = await deps.lookups.debtEntries(data.customerId, data.campaignId);
-  const owed = discountable(splitDebt(standingEntries(entries), data.discountDate), data.on);
+  const windows = await deps.lookups.agreementWindows(data.customerId);
+  const owed = discountable(
+    splitDebt(
+      standingEntries(entries),
+      data.discountDate,
+      agreementOn(windows, data.customerId, data.campaignId),
+    ),
+    data.on,
+  );
   const what = data.on === "interest" ? "interés" : "capital";
   if (!owed.isPositive()) {
     throw new DomainError("VALIDATION_FAILED", {

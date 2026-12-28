@@ -330,6 +330,13 @@
       "when": 1797952678414,
       "tag": "0046_also_sells",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1798468452587,
+      "tag": "0047_legal_collection",
+      "breakpoints": true
     }
   ]
 }

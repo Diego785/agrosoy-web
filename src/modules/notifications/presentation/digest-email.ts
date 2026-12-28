@@ -10,6 +10,7 @@ import {
   TRANSFERS_PATH,
   transferPath,
 } from "@/modules/inventory/presentation/inventory-routes";
+import { LEGAL_CASES_PATH } from "@/modules/legal-collection/presentation/legal-routes";
 import { STATEMENTS_PATH } from "@/modules/receivables/presentation/statement-routes";
 import { formatCount, formatDate, formatQuantity, formatUsd } from "@/shared/presentation/format";
 import type { DigestRenderer, Recipient } from "../application/notification-ports";
@@ -89,6 +90,13 @@ function sections(digest: Digest): Section[] {
       (customer) => `${customer.name}: ${formatUsd(customer.overdue)}`,
       { label: "Ver los estados de cuenta", path: `${STATEMENTS_PATH}?technician=all&status=overdue` },
     ),
+    ...section(
+      "Cuotas de acuerdos legales",
+      digest.legalInstallments,
+      (installment) =>
+        `${installment.customer.name}: cuota de ${installment.kind === "capital" ? "capital" : "interés"} de ${formatUsd(installment.pendingUsd)}, ${installment.overdue ? "venció" : "vence"} el ${formatDate(installment.dueOn)}`,
+      { label: "Ver la cobranza legal", path: `${LEGAL_CASES_PATH}?status=agreement` },
+    ),
   ];
 }
 
@@ -105,6 +113,8 @@ function summary(digest: Digest): string {
       counted(digest.lateTransfers.length, "traspaso demorado", "traspasos demorados"),
     digest.overdueCustomers.length > 0 &&
       counted(digest.overdueCustomers.length, "cliente con deuda vencida", "clientes con deuda vencida"),
+    digest.legalInstallments.length > 0 &&
+      counted(digest.legalInstallments.length, "cuota de acuerdo legal", "cuotas de acuerdos legales"),
   ].filter((part): part is string => typeof part === "string");
   return parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} y ${parts.at(-1)}`;
 }

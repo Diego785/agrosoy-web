@@ -20,6 +20,7 @@ const authRoles = {
   manager: accessControl.newRole(adminAc.statements),
   sales_technician: accessControl.newRole(userAc.statements),
   warehouse_keeper: accessControl.newRole(userAc.statements),
+  lawyer: accessControl.newRole(userAc.statements),
 };
 
 /**

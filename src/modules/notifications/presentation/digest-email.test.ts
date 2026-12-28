@@ -16,6 +16,7 @@ const empty: Digest = {
   transfersToReceive: [],
   lateTransfers: [],
   overdueCustomers: [],
+  legalInstallments: [],
 };
 const recipient = { actor: actorWithRole("admin", "u1", "Lucía Rojas"), email: "lucia@agrosoil.test" };
 const render = digestRenderer("https://agrosoil.test/");

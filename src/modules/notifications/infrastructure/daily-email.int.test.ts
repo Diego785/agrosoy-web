@@ -33,6 +33,11 @@ import type { EmailMessage, Mailer, NotificationDeps } from "../application/noti
 import { digestRenderer } from "../presentation/digest-email";
 import { drizzleEmailLog } from "./drizzle-email-log";
 import { drizzleRecipientDirectory } from "./drizzle-recipient-directory";
+import {
+  drizzleLegalCaseRepository,
+  drizzleLegalLookups,
+} from "@/modules/legal-collection/infrastructure/drizzle-legal-repository";
+import { drizzleSettingsStore } from "@/shared/infrastructure/db/app-settings";
 
 const admin = actorWithRole("admin");
 const TODAY = "2026-12-02";
@@ -88,6 +93,12 @@ function notificationDeps(
       transfers: inventory.transfers,
     },
     statements: { statements: drizzleStatementReader(testDb), today: () => statementsToday },
+    legal: {
+      cases: drizzleLegalCaseRepository(testDb),
+      lookups: drizzleLegalLookups(testDb),
+      settings: drizzleSettingsStore(testDb),
+      today: () => TODAY,
+    },
     today: () => TODAY,
   };
 }

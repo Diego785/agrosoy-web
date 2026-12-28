@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ExchangeRate } from "@/shared/domain/exchange-rate";
 import { Money } from "@/shared/domain/money";
-import { allocate, allocatedTotal } from "./allocation";
+import { allocate, allocatedTotal, allocateInOrder } from "./allocation";
 import { cashNotePayment, chargeLedgerAmount, chargeRecord, paymentRecord } from "./payment";
 
 const rate = ExchangeRate.parse("6.96");
@@ -108,5 +108,25 @@ describe("charges", () => {
     );
     const legalFees = chargeRecord({ ...charge, concept: "legal_fees", direction: "debit" });
     expect(chargeLedgerAmount(legalFees).toDecimalString()).toBe("50.00");
+  });
+});
+
+describe("allocation in a given order (D74)", () => {
+  it("fills the pieces in order and gives a campaign that comes up twice one credit", () => {
+    const allocations = allocateInOrder(
+      Money.parse("700"),
+      [
+        { campaignId: "winter24", balance: Money.parse("300") },
+        { campaignId: "winter25", balance: Money.parse("200") },
+        { campaignId: "winter24", balance: Money.parse("100") },
+        { campaignId: "summer26", balance: Money.parse("50") },
+      ],
+      "summer26",
+    );
+    expect(allocations.map((item) => [item.campaignId, item.amount.toDecimalString()])).toEqual([
+      ["winter24", "400.00"],
+      ["winter25", "200.00"],
+      ["summer26", "100.00"],
+    ]);
   });
 });

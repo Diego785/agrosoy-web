@@ -8,6 +8,7 @@ import {
   ClipboardListIcon,
   FileSpreadsheetIcon,
   GaugeIcon,
+  GavelIcon,
   HistoryIcon,
   LayoutDashboardIcon,
   MailIcon,
@@ -106,6 +107,7 @@ const NAVIGATION: readonly { title?: string; items: readonly NavigationItem[] }[
     title: "Cobranzas",
     items: [
       { label: "Cobros", href: "/payments", icon: WalletIcon, permission: "payments.manage" },
+      { label: "Cobranza legal", href: "/payments/legal", icon: GavelIcon, permission: "legal.view" },
       {
         label: "Estados de cuenta",
         href: "/statements",

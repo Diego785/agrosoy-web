@@ -37,8 +37,10 @@ export const pdfStyles = StyleSheet.create({
     fontFamily: "Helvetica",
     color: PDF_COLORS.ink,
   },
-  header: { flexDirection: "row", justifyContent: "space-between", marginBottom: 16 },
-  brand: { flexDirection: "row", alignItems: "center", gap: 10 },
+  header: { flexDirection: "row", justifyContent: "space-between", gap: 20, marginBottom: 16 },
+  brand: { flexDirection: "row", alignItems: "center", gap: 10, flexShrink: 0 },
+  /** A long subtitle, such as a report's filters and notes, wraps instead of running off the sheet. */
+  heading: { flex: 1 },
   logo: { width: 66, height: 45 },
   company: { fontSize: 7.5, color: PDF_COLORS.muted, lineHeight: 1.35 },
   companyName: { fontSize: 10, fontFamily: "Helvetica-Bold", color: PDF_COLORS.green, marginBottom: 1 },
@@ -131,7 +133,7 @@ export function PdfPage({
               </Text>
             </View>
           </View>
-          <View>
+          <View style={pdfStyles.heading}>
             <Text style={pdfStyles.title}>{title}</Text>
             {subtitle && <Text style={pdfStyles.subtitle}>{subtitle}</Text>}
             {stamp && <Text style={pdfStyles.stamp}>{stamp}</Text>}

@@ -149,6 +149,7 @@ const AREA_LABELS: Record<PermissionPrefix, string> = {
   customers: "Clientes y cobranzas",
   statements: "Clientes y cobranzas",
   payments: "Clientes y cobranzas",
+  legal: "Clientes y cobranzas",
   imports: "Importación",
   catalog: "Catálogo",
   notes: "Boletas",

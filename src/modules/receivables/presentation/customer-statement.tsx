@@ -39,6 +39,7 @@ import {
   StatusBadge,
 } from "./statement-parts";
 import {
+  bolivianBalanceNote,
   CREDIT_KINDS,
   describeLine,
   documentLabel,
@@ -57,7 +58,7 @@ export function CustomerStatement({
   statement: CustomerStatementView;
   extendFor?: { customerId: string };
 }) {
-  const { totals } = statement;
+  const { totals, bolivian } = statement;
   const rows = withRunningBalance(statement.lines);
   const hasOther = !Money.parse(totals.other).isZero();
   const overdue = statement.overdue && Money.parse(statement.overdue).isPositive() ? statement.overdue : null;
@@ -71,6 +72,13 @@ export function CustomerStatement({
         <Figure label="Devoluciones" value={formatUsd(totals.returned)} />
         {hasOther && <Figure label="Cargos y otros" value={formatUsd(totals.other)} />}
         <Figure label="Deuda" value={formatUsd(totals.balance)} emphasis={totals.status === "owing"} />
+        {bolivian && (
+          <Figure
+            label="Deuda en Bs"
+            value={formatMoney(bolivian.balance)}
+            note={bolivianBalanceNote(bolivian)}
+          />
+        )}
         {overdue && <Figure label="Vencida" value={formatUsd(overdue)} emphasis />}
       </Figures>
 

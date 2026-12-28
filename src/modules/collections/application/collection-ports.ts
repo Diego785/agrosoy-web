@@ -2,7 +2,7 @@ import type { Season } from "@/modules/campaigns/domain/campaign";
 import type { ExchangeRate } from "@/shared/domain/exchange-rate";
 import type { Money } from "@/shared/domain/money";
 import type { Allocation, CampaignBalance } from "../domain/allocation";
-import type { InterestEntry } from "../domain/interest";
+import type { AgreementWindow, InterestEntry } from "../domain/interest";
 import type {
   ChargeConcept,
   ChargeDirection,
@@ -114,6 +114,8 @@ export interface LateInterestRepository {
   extensions(): Promise<{ customerId: string; campaignId: string; dueOn: string }[]>;
   /** The interest already charged or waived, by `proposalKey`. */
   decidedKeys(): Promise<Set<string>>;
+  /** What legal collection has, as "customerId|campaignId": its interest runs in the case (D74). */
+  legalCampaigns(): Promise<Set<string>>;
   customers(ids: readonly string[]): Promise<CustomerRef[]>;
   /** DUPLICATE when one of them was decided meanwhile. */
   record(decisions: readonly InterestDecision[], actorId: string): Promise<void>;
@@ -192,6 +194,34 @@ export interface OfficialRateSource {
   latest(): Promise<OfficialRate | null>;
 }
 
+/** What a customer owes in legal collection, up to today (D74). */
+export type LegalDebt = {
+  caseId: string;
+  openedOn: string;
+  /** Bolivianos per dollar agreed for this debt. */
+  exchangeRate: string;
+  campaignIds: string[];
+  capitalUsd: string;
+  interestUsd: string;
+  totalUsd: string;
+  totalBob: string;
+  /** With an agreement in force, payments cover capital first. */
+  hasAgreement: boolean;
+};
+
+/** Legal collection, as payments see it. */
+export interface LegalPayments {
+  /** The customer's open case, or null. */
+  debtOf(customerId: string): Promise<LegalDebt | null>;
+  /** Charges the interest that ran up to a payment's day in these campaigns, before it is applied. */
+  chargeInterest(
+    customerId: string,
+    day: string,
+    campaignIds: readonly string[],
+    actorId: string,
+  ): Promise<void>;
+}
+
 /** Facts from other modules a payment or charge needs. */
 export interface CollectionLookups {
   customer(id: string): Promise<{ isActive: boolean; fixedExchangeRate: string | null } | undefined>;
@@ -203,4 +233,8 @@ export interface CollectionLookups {
   balances(customerId: string): Promise<CampaignBalance[]>;
   /** The customer's ledger in the order it happened, in one campaign if given, interest flagged (D45, D49). */
   debtEntries(customerId: string, campaignId?: string): Promise<InterestEntry[]>;
+  /** The customer's payment agreements of legal cases (D74). */
+  agreementWindows(customerId: string): Promise<AgreementWindow[]>;
+  /** Whether the campaign is in an open legal case of the customer: it takes legal fees once closed (D74). */
+  inOpenLegalCase(customerId: string, campaignId: string): Promise<boolean>;
 }

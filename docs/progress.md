@@ -3,6 +3,39 @@
 What has been done, newest first. Each working session adds an entry, so the next one can pick
 up without re-reading the whole history.
 
+## 2026-12-28 (branch `feature/legal-collection`, with `fix/statement-exchange-rate` merged in)
+
+Legal collection redone (D74) after administration's four images and eight audios of the 24th
+(`audios-24-dic/`, outside the repo).
+
+- **Interest by the day**, like administration's spreadsheet: 30-day months, simple, on capital only,
+  from the day after each due date. Its three sample accounts come out to the cent (in the tests, as
+  figures without names). It becomes a charge with a payment, when fixed up to a day, or with an
+  agreement, and is never worked out again.
+- **Rate and exchange rate per case**: 6.96 for debts due by 30 June 2026.
+- **Registration in one step**, with debts that aren't in the system typed by campaign and capital.
+- **Payments applied to "Cobranza legal"**, apart from the customer's other debt.
+- **Role "Abogado"** and permissions `legal.view`, `legal.register`, `legal.manage`.
+- **Technicians** lose a debt the day it goes to legal and no longer see it; the reports show it under
+  "Cobranza legal". **Report 17**: capital recovered and interest paid, apart.
+- **Found on screen and fixed:** a payment and the interest charged along with it share their time, and
+  random ids decided which came first, so some payments went to capital before interest. The ledger is
+  now read debits first. Also, long filters and notes ran off the sheet in every report's PDF.
+- Migration `0047_legal_collection` regenerated; it was never released.
+- Checked on screen (PC and phone) and in the PDFs as administrator, lawyer and technician, on a copy
+  of the manual's fictional data.
+- **Tell administration:** its example of 5 December gives US$ 176 by the day, not 180.
+- **Next:** the developer reviews it; then merge into `main`, push and update the server (backup first:
+  one migration), create the lawyer's user, and update the scope document.
+
+## 2026-12-28 (branch `fix/statement-exchange-rate`, from `main` at `4f4670a`)
+
+- **The statement's PDF shows the exchange rate (D73):** a "T/C" column, as on screen, and the debt
+  in bolivianos on both, each note at its own rate. Asked by administration on 24 December.
+- Checked on screen and in the PDF with the manual's fictional data.
+- **Next:** merge into `main`, push and update the server (no migration). Then legal collection,
+  with administration's answers of 24 December (`audios-24-dic/`, outside the repo).
+
 ## 2026-12-22 (branch `fix/december-feedback-3`, from `main` at `fb4aba6`)
 
 What administration raised on 21 and 22 December while counting its warehouses.
@@ -170,6 +203,116 @@ Administration's and David's remarks of the 17th, built as fixes; legal collecti
   same VPS as staging.
 - **Next:** a browser pass as administration; with the developer's OK, this branch and
   `fix/manual-findings` into `main`, then forward into `feature/legal-collection`.
+
+## 2026-12-10 (outside the repo, `manual/tutorial-inventario/`)
+
+- **Administration's inventory questions** (10 December), answered from D51, D53 and D54:
+  - "Inventario desde" already does what they asked: a note dated before it never moves stock, one
+    dated from it takes stock from the warehouse it leaves from.
+  - The initial inventory is each warehouse's first approved count. A later count, blind for the
+    keeper, shows the system's figure, the counted figure and the difference per lot.
+  - Their third point asks for a change to D68: travel reports editable by `travel.manage` (fix or
+    add expenses, vehicle ones included). It waits for the developer's decision.
+- **Inventory tutorial video** (about 73 s, 16:9 with a light 720p copy), built from the manual video's
+  pipeline and the chapter 9 screenshots:
+  - three steps: "Inventario desde", the initial count, then comparing and adjusting;
+  - administration's own example drawn as a timeline (31/12/2026 doesn't move stock, 01/01/2027 is
+    the start, 02/01/2027 takes stock);
+  - boxes and taps now wait for the word that names them (Whisper's word times), labels over the
+    differences columns, and shots of the same screen pan instead of cutting.
+  - `takes.py` accepts Whisper's digits ("1", "9") and "al" for "el"; lines 1 and 2 were taken again
+    because their first takes ended mid-"s".
+- **Solumatic in the app** (e8985bc on `main`, merged forward here): David sells the system under
+  his brand, so Correos and the unexpected-error message name Solumatic instead of the developer.
+  Repo docs keep SolutionTech. Not pushed yet.
+
+## 2026-12-06 (outside the repo, `manual/video/`)
+
+- **Manual video** built from the manual's own screenshots instead of a live recording, so it could
+  ship the same day. `manual/video/film/` holds an HTML film drawn as a function of time:
+  `plan.py` places the 18 narration lines and maps each line to screenshots, close-ups and the
+  manual's numbered marks; `film.js` animates them (camera tours the marked fields, taps, a
+  headline per chapter, subtitles); `render-final.mjs` renders it at 60 fps.
+  - One film, two layouts: 16:9 for computers (`?f=16x9`, the developer expects them to watch it
+    there) and 9:16 for phones. Light 720p copies of both for WhatsApp and email.
+  - Voice: Sulafat (Gemini TTS), one line per request, each checked with Whisper. Music: Mixkit
+    "Motivating Mornings", ducked under the voice, mix at -14 LUFS (`mix.sh`).
+  - Found in the first draft: lines 7 and 12 sounded clipped ("almace…", "envia…"). Whisper's word
+    ends come up to 100 ms early and the voice runs straight on, so `recut.py` now cuts each line at
+    the first real silence of 100 ms or more (measured on the audio), and `takes.py` uses the same
+    rule for new takes.
+- **Scope document "Cambios en el alcance 1 – Cobranza legal", version 1.1** (outside the repo, in
+  `propuesta/`; 1.0 kept in `propuesta/anteriores/`):
+  - It now describes the agreement's interest as built (D74): the interest to date plus the rate
+    charged ahead up to the month of the last capital installment (administration's example:
+    US$ 1.280). Version 1.0 still froze the interest owed on the agreement's day.
+  - The status names match the app's.
+  - The price stays at Bs 2.000, for David to set his own.
+- **David's audios (6 December)** (analysis in `audios-6-dic/`):
+  - a virtual meeting this week, then the in-person closing (training and acceptance act);
+  - production on his VPS with an Agrosoil subdomain he creates;
+  - a possible new request for an accounting module, which the proposal leaves out of scope.
+- **Next:** the developer reviews the final video; then the manual and the video go to Agrosoil.
+  `fix/manual-findings` still waits for approval to merge into `main`.
+
+## 2026-12-05 (branch `feature/legal-collection`, from `feature/week-5`)
+
+- **Scope change 1, legal collection (D74),** asked by administration on 4 December and quoted at
+  Bs 2,000:
+  - New `legal-collection` module (migration 0042): cases and their campaigns, past interest,
+    payment agreements and installments. Permission `legal.manage` ("Cobranza legal", administration
+    and management); menu Cobranzas → Cobranza legal and a button in Cobros.
+  - Agreement windows read by the existing calculations: payment split (`splitDebt` with
+    `capitalFirstOn`), late interest proposals (covered months skipped), oldest-debt allocation
+    (`allocateInOrder`), discounts, statements and the technicians' portfolios (`capitalFirst`).
+    Legal fees allowed on a closed campaign of an open case.
+  - Screens: list by status, open a case (customer → campaigns owed), the case page (what it owes,
+    past interest month by month with another figure and its reason, the agreement with an
+    installment builder, cancel, close, memorial photo), the plan of payments PDF.
+  - The case on the statement (screen and PDF), installments overdue or due this week on Inicio and
+    in the daily email, report 16.
+  - Tests: unit tests for the agreement window, capital-first splits, technician shares, ordered
+    allocation, the case's domain (status, terms, installments, past interest, adjustments, monthly
+    installments), and an integration test of the whole flow. The full check passed with the
+    database (508 tests).
+  - Not checked in the browser yet.
+  - **Interest of the agreement** (administration's second audio, 5 December): the agreement now
+    charges the rate ahead from its month to the month of its last capital installment, on the
+    capital the schedule has pending when each month begins (`agreementInterestMonths`); another
+    figure needs a reason and is spread over the months in proportion. Each month is stored
+    (`agreement_interest_months`), with the month it runs through on the agreement, so late interest
+    runs again after it, and a cancellation gives back the months that hadn't passed with an
+    interest discount. The form shows the interest to date, the interest of the agreement month by
+    month and the total; the case page, the plan of payments, the statement and report 16 show both.
+  - Fixed on the way: the agreement took the interest owed the day before it, so past interest
+    charged the same day was left out of it. It now takes everything charged up to today, without
+    the payments from its day on.
+- **Week 5 merged into `main`** (7bb96b9) and pushed with `feature/week-5`; CI passed and published
+  the image. Deploying it to the server is still the developer's step.
+- **Also this session:** the scope document "Cambios en el alcance 1 – Cobranza legal (Agrosoil)"
+  (outside the repo, in `propuesta/`), without the company's name or a signature section, and on
+  `feature/week-5` the fix naming the travel area in Permisos (5f6f759).
+- **Administration manual** (outside the repo, in `manual/`): a PDF with screenshots from a copy of
+  `main` with fictional data. Chapter 7 (Cobros) was approved as the sample, and the whole manual
+  (13 chapters and an annex, 106 pages) is built and waiting for review. `manual/tools/cap-all.sh`
+  rebuilds the data and every screenshot in one run. Found on the way, all on `main`:
+  - Typing a date in a `DateFilter` (reports, notes list) never applies it: only the calendar
+    does. The hidden field is set by hand, then the re-render puts its `defaultValue` back before
+    the delayed apply reads it.
+  - The return and transfer forms show "Se descuenta US$ 0,00": `follow-up-form.tsx` parses the
+    four-decimal unit price with `Money.parse`, which fails and falls back to zero. The saved
+    entries are right.
+  - The confirmation for charging late interest says "con fecha de hoy", but each charge is dated
+    on the last day of its month (D38). Only the text is wrong.
+- **Fixed on `fix/manual-findings`** (`dc678fe`, from `main`, not pushed or merged): the three bugs
+  above, plus Spanish audit-log labels for `customers.assign_technician`, `link_name` and
+  `unlink_name`. `typedLineTotal` is the shared quantity × price for forms. Checked in the browser
+  against the manual's copy. It reaches this branch by merging forward once the developer approves it.
+- **Manual video:** the scope and script were approved (vertical 9:16, about 2:30, female voice).
+  The script is in `manual/video/guion.txt`. The video starts once the manual is approved.
+- **Next:** a browser pass of the whole legal-collection flow; the developer reviews the manual with
+  the new screenshots. The scope document still describes the earlier interest
+  rule and Bs 2,000; it changes once the developer confirms both.
 
 ## 2026-12-03 (branch `feature/week-5`)
 

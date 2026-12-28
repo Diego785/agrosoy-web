@@ -5,4 +5,5 @@ export const ROLE_LABELS: Record<Role, string> = {
   manager: "Gerencia",
   sales_technician: "Técnico de venta",
   warehouse_keeper: "Encargado de almacén",
+  lawyer: "Abogado",
 };

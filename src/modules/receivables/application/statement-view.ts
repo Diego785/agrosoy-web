@@ -103,6 +103,12 @@ export type CampaignTotalsView = {
   interestOwed: string;
 };
 
+export type BolivianBalanceView = {
+  balance: string;
+  /** The rate in force, when part of the debt has no rate of its own. */
+  rateInForce: string | null;
+};
+
 export type CustomerStatementView = {
   source: StatementSource;
   customerName: string;
@@ -115,6 +121,8 @@ export type CustomerStatementView = {
   aging?: AgingView;
   /** Ledger statements only: what is owed past the due dates (D37). */
   overdue?: string;
+  /** Ledger statements only: the debt in bolivianos (D73); null when nothing is owed or a rate is missing. */
+  bolivian?: BolivianBalanceView | null;
 };
 
 export function totalsView(totals: StatementTotals): StatementTotalsView {

@@ -52,6 +52,7 @@ import {
 import {
   currentRate,
   customerBalances,
+  customerLegalDebt,
   customerDebtEntries,
   getPayment,
   listCharges,
@@ -326,8 +327,9 @@ export async function NewPayment({ searchParams }: { searchParams: SearchParams 
 
   let customer = null;
   if (chosen) {
-    const [balances, notes] = await Promise.all([
+    const [balances, legal, notes] = await Promise.all([
       customerBalances(deps(), actor, chosen.id),
+      customerLegalDebt(deps(), actor, chosen.id),
       // Every note the payment could go to, not just one page of them.
       listNotes(noteDeps(getDb()), actor, { status: "confirmed", customerId: chosen.id, pages: MAX_PAGES }),
     ]);
@@ -335,11 +337,15 @@ export async function NewPayment({ searchParams }: { searchParams: SearchParams 
     customer = {
       id: chosen.id,
       fixedExchangeRate: chosen.fixedExchangeRate,
-      balances: balances.map((row) => ({
-        campaignId: row.campaignId,
-        label: labels.get(row.campaignId) ?? "",
-        balance: row.balance.toDecimalString(),
-      })),
+      // Debt in legal collection is shown apart, with its interest to today.
+      balances: balances
+        .filter((row) => !legal?.campaignIds.includes(row.campaignId))
+        .map((row) => ({
+          campaignId: row.campaignId,
+          label: labels.get(row.campaignId) ?? "",
+          balance: row.balance.toDecimalString(),
+        })),
+      legal,
       notes: notes.items.map((note) => ({
         id: note.id,
         number: note.number,
@@ -359,6 +365,7 @@ export async function NewPayment({ searchParams }: { searchParams: SearchParams 
       today={today}
       currentRate={current?.rate ?? null}
       nextReceiptNumber={nextNumber}
+      payLegal={first(params.target) === "legal"}
     />
   );
 }

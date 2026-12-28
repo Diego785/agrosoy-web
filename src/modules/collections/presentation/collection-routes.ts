@@ -30,3 +30,8 @@ export function newDiscountPath(customerId: string): string {
 export function newPaymentPath(customerId: string): string {
   return `${NEW_PAYMENT_PATH}?customer=${customerId}`;
 }
+
+/** The payment form for a customer in legal collection, set to pay that debt (D74). */
+export function newLegalPaymentPath(customerId: string): string {
+  return `${newPaymentPath(customerId)}&target=legal`;
+}

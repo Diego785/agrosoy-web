@@ -10,6 +10,8 @@ const wholeWords = (word: string) => [word];
 /** Text columns take more room than figures. */
 const flexOf = (column: ReportColumn) => (column.kind === "text" ? 2.2 : 1);
 
+const inPdf = (column: ReportColumn) => !column.notInPdf;
+
 /** A report on the company's letterhead (D62): what it covers under the title, then its tables. */
 export function ReportPdf({
   title,
@@ -38,13 +40,13 @@ export function ReportPdf({
           )}
           <View style={pdfStyles.table}>
             <View style={pdfStyles.headRow} fixed>
-              {section.columns.map((column) => (
+              {section.columns.filter(inPdf).map((column) => (
                 <Text
                   key={column.key}
                   hyphenationCallback={wholeWords}
                   style={[
                     pdfStyles.headCell,
-                    { flex: flexOf(column) },
+                    { flex: flexOf(column), paddingRight: 4 },
                     isNumeric(column.kind) ? pdfStyles.right : {},
                   ]}
                 >
@@ -61,7 +63,7 @@ export function ReportPdf({
               const isTotal = section.totals !== undefined && rowIndex === section.rows.length;
               return (
                 <View key={rowIndex} style={isTotal ? pdfStyles.totalRow : pdfStyles.row} wrap={false}>
-                  {section.columns.map((column) => (
+                  {section.columns.filter(inPdf).map((column) => (
                     <Text
                       key={column.key}
                       style={[

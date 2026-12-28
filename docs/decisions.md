@@ -88,7 +88,7 @@ already exists; a shortage is reported as `INSUFFICIENT_STOCK` and writes nothin
 ## D8 · Authentication with Better Auth, sessions in Postgres
 
 **Decision:** Better Auth 1.7 (username and admin plugins) with sessions in our database and
-four roles (`admin`, `manager`, `sales_technician`, `warehouse_keeper`).
+four roles (`admin`, `manager`, `sales_technician`, `warehouse_keeper`; `lawyer` came with D74).
 
 - No self sign-up. Administration creates accounts; the system generates a temporary password,
   shown once, and the user must replace it at first sign-in (`mustChangePassword`).
@@ -671,7 +671,7 @@ exchange rate: the amount received when it was paid in Bs ("Pago · Transferenci
 and its equivalent (US$ × rate, rounded to the cent) when it was paid in dollars ("Pago · Efectivo ·
 equivale a Bs 4.800,00"). A payment split over two campaigns (D20) shows each campaign's part and
 the whole received ("Bs 6.000,00 de Bs 10.000,00"), so two lines never claim the same bolivianos.
-The PDF and the phone's cards add "· T/C 12,00", which the wide table shows in its own column.
+The phone's cards add "· T/C 12,00", which the wide table and the PDF (D73) show in their own column.
 Balances stay in dollars. A payment received in bolivianos is recorded in Bs, as it can be today, so
 the customer sees exactly what they deposited.
 
@@ -1445,3 +1445,82 @@ stay with the technician role.
 **Why:** Agrosoil's general manager has customers too (22 December 2026). A user has one role, fixed
 when created, and as a technician they would lose the manager's permissions. Several roles per user
 would have touched every permission check for one case.
+
+## D73 · The statement also gives the debt in bolivianos, each note at its own rate
+
+**Decision:** the statement's PDF has the "T/C" column the screen has, and both show the debt in
+bolivianos: what is left of each note at that note's rate. Debts without a rate of their own
+(opening balances, charges, notes whose rate is still to be set) take the rate suggested for the
+customer today (D36), and the statement names it. Without any rate, or with nothing owed, no figure
+is shown.
+
+- What is left of each debt follows the order used elsewhere: a payment covers the note
+  administration chose, then interest (D45), then the oldest debt; a return or a transfer lowers
+  debts at its own rate first; a discount, what it discounts (D49). Money in favor lowers the oldest
+  debt of any campaign, so the debts add up to the balance in dollars.
+- It is worked out on every visit and never stored; the debt itself stays in dollars.
+
+**Why:** administration hands the PDF to the customer, who could claim another rate because the
+notes have different ones and the PDF didn't show them (24 December 2026). Adding each line in
+bolivianos instead would leave a customer who paid in full in dollars owing, or in favor, the
+difference between the rate of the note and the payment's.
+
+## D74 · Legal collection: interest by the day on capital, a rate per case, agreements that cover capital first
+
+**Decision:** scope change 1 (Bs 2,000) adds a `legal-collection` module, "Cobranza legal", for
+customers the legal department takes on. It works the way administration's spreadsheet does.
+
+- **Case.** One open case per customer, with the campaigns it covers (none in another open case), the
+  day it went to legal, its monthly rate, its exchange rate and, all optional, where it stands (a
+  spoken agreement, a lawsuit…), file number, the day the memorial was filed, lawyer, notes and a
+  photo of the memorial or ruling (`legal_memorial`, D67). Its status is worked out, never stored:
+  _en proceso_, _con acuerdo_ while one stands, _acuerdo incumplido_ once it is cancelled, _cerrado_
+  when its installments are paid and nothing is owed, or administration closes it with nothing owed.
+- **Registering.** One form: the customer's overdue campaigns come marked, and a debt that isn't in
+  the system is typed with its campaign and capital, which becomes an opening balance (D29). More
+  accounts can be added while no agreement stands. A case nothing happened in can be withdrawn.
+- **Interest by the day.** Capital × monthly rate × days ÷ 30, with 30-day months (European 30/360),
+  simple, never on interest. Each campaign has its own start: the day after it falls due, or after
+  the last month D38 charged, with no grace days; administration can move it while nothing was
+  charged. It runs on every visit without touching the ledger, and becomes a charge when a payment
+  comes in (up to the payment's day), when administration fixes it up to a day, past or still to
+  come, or when an agreement is signed. What was charged is never worked out again: each charge keeps
+  its days, the figure computed and the one charged (`legal_interest`), and the last one can be
+  undone. Another figure needs a reason; 0 waives the days. Fixing can also close the interest, which
+  stops there until it is resumed. Late interest (D38) skips every campaign in an open case.
+- **Exchange rate.** One per case: 6.96 when every debt fell due by 30 June 2026, and the rate in
+  force for the customer (D36) otherwise. Administration can change it. The case, the payment form and
+  the debt in bolivianos of the statement (D73) use it; the debt itself stays in dollars.
+- **Payments.** Administration records them as always, with "Cobranza legal" as what they apply to:
+  they cover interest first and then capital (D45), and interest goes on over the capital left. A
+  payment to the oldest debt leaves the campaigns in legal collection out, so the two never mix.
+- **Agreement.** The capital owed that day and the interest agreed: the interest up to that day plus
+  the interest by the day, charged ahead, up to the last capital installment, on the capital the
+  schedule still has pending. Another figure, such as one the lawyer negotiated, needs a reason; the
+  difference is posted as an interest charge or a discount on interest (D49). Installments are of
+  capital or of interest and add up to both. Payments from the agreement's day on go to them, **capital
+  first**. Paying early doesn't lower the interest; after the last capital installment it runs again
+  by the day on whatever is owed. Cancelling keeps what was paid, takes off the days still to come,
+  never more than the interest owed, and payments cover interest first again.
+- **Technicians.** From the day a campaign goes to legal its debt leaves the technician who sold it and
+  belongs to "Cobranza legal" in the reports (1, 2 and 6). The technician keeps the sale and what was
+  collected until then. Whoever lacks `legal.view` doesn't see those campaigns in the portfolio, the
+  statement, its PDF or the reports.
+- **Who.** A new role, `lawyer` ("Abogado"), and three permissions: `legal.view` (cases, installments on Inicio and in the daily email and, with `reports.view`, reports 16 and 17), `legal.register` (cases, accounts, file
+  details and the memorial's photo) and `legal.manage` (rates, interest, agreements, closing).
+  Administration and management have the three; the lawyer, the first two. Only administration records
+  payments. A case the lawyer registers takes the default rate and exchange rate.
+- **Reports.** 16 lists the cases by status with what each owes to the day, in dollars and
+  bolivianos, its agreement and the installments overdue. 17 gives what was collected between two
+  dates, capital recovered and interest paid apart, per customer and campaign. The plan of payments
+  prints as a PDF to sign.
+- **Legal fees** (D24) can be charged to a closed campaign of an open case.
+
+**Why:** administration's audios and spreadsheet of 24 December 2026 replaced the version of 5
+December, which charged whole months. Its three sample accounts come out to the cent this way, and its
+example of 5 December gives 176 days, US$ 176, where whole months gave 180. Keeping running interest
+out of the ledger avoids a charge a day; storing each charge's days keeps interest already given to a
+customer from changing when a payment, a rate or a rule does. D45 stays for everyone: the agreement's
+order is a window in time per customer and campaign that the existing calculations read, instead of a
+second set of balances. Entries written together share their time, so the ledger reads debits before
+credits: a payment covers the interest charged along with it.

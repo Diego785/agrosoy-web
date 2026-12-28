@@ -59,6 +59,19 @@ export const PERMISSION_LABELS: Record<Permission, { label: string; description:
     label: "Compras",
     description: "Proveedores y compras que ingresan producto a un almacén.",
   },
+  "legal.view": {
+    label: "Ver cobranza legal",
+    description: "Los casos con su capital, su interés, sus acuerdos y lo cobrado.",
+  },
+  "legal.register": {
+    label: "Registrar cuentas en cobranza legal",
+    description: "Pasar a un cliente a cobranza legal con el capital que debe, y anotar los datos del caso.",
+  },
+  "legal.manage": {
+    label: "Administrar cobranza legal",
+    description:
+      "Fijar el interés, la tasa y el tipo de cambio de cada caso, los acuerdos de pago y el cierre.",
+  },
   "reports.view": {
     label: "Ver reportes",
     description: "Los reportes que su rol permite, con las cifras de sus propias ventas y cobros.",

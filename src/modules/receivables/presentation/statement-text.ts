@@ -7,7 +7,7 @@ import {
 import { ExchangeRate } from "@/shared/domain/exchange-rate";
 import { Money } from "@/shared/domain/money";
 import { formatRate } from "@/shared/presentation/format";
-import type { StatementLineView } from "../application/statement-view";
+import type { BolivianBalanceView, StatementLineView } from "../application/statement-view";
 
 const FREE_LABELS = { bonus: "bonificación", sample: "muestra" } as const;
 
@@ -91,6 +91,12 @@ function paymentInBolivianos(line: StatementLineView): string | null {
   );
   if (receipt.currency === "BOB") return `${partInBolivianos} de ${formatAmount("BOB", receipt.amount)}`;
   return `equivale a ${partInBolivianos}`;
+}
+
+/** How a debt in bolivianos is worked out (D73), under the figure on screen and in the PDF. */
+export function bolivianBalanceNote(bolivian: BolivianBalanceView): string {
+  const others = bolivian.rateInForce ? `; lo demás, al vigente de ${formatRate(bolivian.rateInForce)}` : "";
+  return `Lo pendiente de cada boleta a su tipo de cambio${others}.`;
 }
 
 /** "Fact. 4471" under a delivery's number, when it has a SIN invoice (D40). */

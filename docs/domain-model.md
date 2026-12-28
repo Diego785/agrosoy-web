@@ -230,7 +230,8 @@ The **ledger** is an append-only table of entries:
   documents and their reversals are left out of the detail; they add nothing (D6).
 - In the detail, each payment shows its amount in bolivianos with its rate (D39) and each note its
   invoice number, when it has one (D40). Next to the total, the statement shows what is overdue
-  (D37).
+  (D37) and the debt in bolivianos: what is left of each note at its own rate, and the rest at the
+  rate in force (D73).
 - **Aging** pairs credits with the oldest debits (first in, first out) and reports the age of
   what is still unpaid in buckets of 30, 60, 90 and more than 90 days; voided documents and their
   reversals are left out of the pairing. The portfolio shows each customer's debt older than 90
@@ -238,6 +239,32 @@ The **ledger** is an append-only table of entries:
   to everyone's. One technician's portfolio holds the debt of **their own notes** (D46): payments
   go to the note administration chose, then to interest, then to the oldest note, whoever sold it.
 - Every technician can see any statement; only administration writes payments and charges.
+
+## Legal collection (scope change 1, D74)
+
+- **Legal case:** one open case per customer, with the campaigns the legal department collects, the
+  day it went to legal, its monthly rate and its exchange rate, and optionally where it stands, file
+  number, memorial date, lawyer, notes and a photo of the memorial. Status worked out: in progress,
+  with agreement, defaulted (agreement cancelled), settled.
+- **A debt that isn't in the system** is typed with its campaign and capital when the customer is
+  registered, and becomes an opening balance.
+- **Interest by the day:** capital × monthly rate × days ÷ 30, with 30-day months, simple, on capital
+  only, from the day after each campaign falls due. It runs without touching the ledger and becomes a
+  charge with a payment, when administration fixes it up to a day (even a future one), or with an
+  agreement. Charged days are never worked out again; the last charge can be undone. Late interest
+  (D38) leaves these campaigns alone.
+- **Exchange rate:** 6.96 for debts due by 30 June 2026, the rate in force for the rest; one per case.
+- **Payments:** applied to "Cobranza legal", they charge the interest up to their day and cover it
+  before capital. A payment to the oldest debt leaves these campaigns out.
+- **Payment agreement:** capital owed, interest agreed (up to that day, plus the days until the last
+  capital installment), and installments of capital or of interest. One standing agreement per case.
+  While it stands, payments cover capital first. Installments are pending, partial, paid or overdue.
+- **Cancelling:** what was paid stays, the interest of the days still to come is taken off, and
+  interest runs again by the day.
+- **Technicians:** the day a campaign goes to legal, its debt passes from the technician who sold it to
+  "Cobranza legal". They keep the sale and what was collected until then, and no longer see it.
+- **Lawyer:** sees the cases and registers customers and accounts; doesn't set rates, fix interest,
+  sign agreements or record payments.
 
 ## Inventory (M8)
 

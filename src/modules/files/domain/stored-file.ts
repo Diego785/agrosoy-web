@@ -1,7 +1,7 @@
 /**
  * What a stored file belongs to (D67): the photo of a delivery note's signed paper copy, of a
- * payment's proof, of a travel expense's receipt, or of a vehicle cost's invoice (D68), each receipt
- * with its back too. A document has at most one file of each kind.
+ * payment's proof, of a travel expense's receipt, of a vehicle cost's invoice (D68), each receipt
+ * with its back too, or of a legal case's memorial (D74). A document has at most one file of each kind.
  */
 export const FILE_KINDS = [
   "signed_copy",
@@ -10,6 +10,7 @@ export const FILE_KINDS = [
   "expense_receipt_back",
   "vehicle_cost_receipt",
   "vehicle_cost_receipt_back",
+  "legal_memorial",
 ] as const;
 export type FileKind = (typeof FILE_KINDS)[number];
 

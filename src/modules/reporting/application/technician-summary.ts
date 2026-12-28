@@ -8,6 +8,7 @@ import {
   type StatementTotals,
 } from "@/modules/receivables/domain/statement";
 import { reportFilterFor } from "./report-filter";
+import { compareOwners, ownerNames, ownerOf } from "./report-ledger";
 import type { ReportDeps, SalesTotal } from "./report-ports";
 
 export type TechnicianSummaryFigures = {
@@ -38,7 +39,8 @@ export type TechnicianSummary = { rows: TechnicianSummaryRow[]; totals: Technici
  * Report 1: each technician's sales and collections per campaign, the base of their commission
  * (proposal, M11). It follows each technician's sheet: net sales, sales without agrochemicals,
  * cash and credit, collected and its share, and total debt. Sales and debt are split by whose
- * notes they are (D46), as in the portfolio.
+ * notes they are (D46), as in the portfolio. What went to legal collection has a row of its own: the
+ * technician keeps the sale and what was collected until that day (D74).
  */
 export async function technicianSummary(
   deps: ReportDeps,
@@ -60,32 +62,28 @@ export async function technicianSummary(
     (piece) => technicianId === undefined || piece.technicianId === technicianId,
   );
 
-  const keyOf = (technician: string | null, campaign: string) => `${technician ?? ""}|${campaign}`;
-  const ledgerOf = Map.groupBy(pieces, (piece) => keyOf(piece.technicianId, piece.campaignId));
-  const salesOf = Map.groupBy(sales, (total) => keyOf(total.technicianId, total.campaignId));
-  const names = new Map(technicians.map((technician) => [technician.id, technician.name]));
+  const ledgerOf = Map.groupBy(pieces, (piece) => `${ownerOf(piece)}|${piece.campaignId}`);
+  const salesOf = Map.groupBy(sales, (total) => `${total.technicianId ?? ""}|${total.campaignId}`);
+  const nameOf = ownerNames(technicians);
   const campaignOf = new Map(campaigns.map((campaign) => [campaign.id, campaign]));
   const startOf = (row: TechnicianSummaryRow) => campaignOf.get(row.campaign.id)?.startsOn ?? "";
 
   const rows = [...new Set([...ledgerOf.keys(), ...salesOf.keys()])]
     .map((key) => {
-      const [technician = "", campaign = ""] = key.split("|");
+      const [owner = "", campaign = ""] = key.split("|");
       const details = campaignOf.get(campaign);
       if (!details) return null;
       return {
-        technicianId: technician || null,
-        technicianName: technician ? (names.get(technician) ?? null) : null,
+        technicianId: ledgerOf.get(key)?.[0]?.technicianId ?? salesOf.get(key)?.[0]?.technicianId ?? null,
+        technicianName: nameOf(owner),
         campaign: { id: details.id, season: details.season, year: details.year },
         ...figures(ledgerTotals(ledgerOf.get(key) ?? []), salesOf.get(key) ?? []),
       };
     })
     .filter((row) => row !== null)
-    // Newest campaign first; in each, technicians by name and the customers without one last.
+    // Newest campaign first; in each, technicians by name, then legal collection and what has none.
     .toSorted(
-      (a, b) =>
-        startOf(b).localeCompare(startOf(a)) ||
-        Number(a.technicianName === null) - Number(b.technicianName === null) ||
-        (a.technicianName ?? "").localeCompare(b.technicianName ?? "", "es"),
+      (a, b) => startOf(b).localeCompare(startOf(a)) || compareOwners(a.technicianName, b.technicianName),
     );
 
   return { rows, totals: figures(ledgerTotals(pieces), sales) };

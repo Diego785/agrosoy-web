@@ -5,6 +5,7 @@ import {
   CalendarClockIcon,
   ClipboardCheckIcon,
   ClipboardListIcon,
+  GavelIcon,
   HourglassIcon,
   PackageIcon,
   PackageMinusIcon,
@@ -45,6 +46,13 @@ import {
   withdrawalPath,
 } from "@/modules/inventory/presentation/inventory-routes";
 import { TRANSFER_ALERT_DAYS } from "@/modules/inventory/domain/transfer";
+import {
+  dueInstallments,
+  listLegalCases,
+  type InstallmentAlert,
+} from "@/modules/legal-collection/application/legal-use-cases";
+import { legalDeps } from "@/modules/legal-collection/presentation/legal-deps";
+import { LEGAL_CASES_PATH, NEW_LEGAL_CASE_PATH } from "@/modules/legal-collection/presentation/legal-routes";
 import { portfolioStatement } from "@/modules/receivables/application/statement-use-cases";
 import { statementDeps } from "@/modules/receivables/presentation/statement-deps";
 import { STATEMENTS_PATH } from "@/modules/receivables/presentation/statement-routes";
@@ -66,6 +74,8 @@ const SHORTCUTS: readonly {
   href: string;
   icon: LucideIcon;
   permission: Permission;
+  /** Left out for whoever has this one, who already has enough shortcuts. */
+  unless?: Permission;
 }[] = [
   {
     title: "Nueva boleta",
@@ -95,6 +105,22 @@ const SHORTCUTS: readonly {
     icon: WalletIcon,
     permission: "statements.view",
   },
+  {
+    title: "Cobranza legal",
+    text: "Los casos y lo que deben",
+    href: LEGAL_CASES_PATH,
+    icon: GavelIcon,
+    permission: "legal.view",
+    unless: "payments.manage",
+  },
+  {
+    title: "Registrar cliente en legal",
+    text: "Con el capital que debe",
+    href: NEW_LEGAL_CASE_PATH,
+    icon: PlusIcon,
+    permission: "legal.register",
+    unless: "payments.manage",
+  },
 ];
 
 /** "Buenos días" until noon in Bolivia, "Buenas tardes" until 7 p.m., then "Buenas noches". */
@@ -116,7 +142,9 @@ function longToday() {
 
 export async function HomeDashboard() {
   const actor = await requireActor();
-  const shortcuts = SHORTCUTS.filter((shortcut) => can(actor, shortcut.permission));
+  const shortcuts = SHORTCUTS.filter(
+    (shortcut) => can(actor, shortcut.permission) && !(shortcut.unless && can(actor, shortcut.unless)),
+  );
   const figures = await homeFigures(actor);
 
   return (
@@ -333,12 +361,52 @@ function inventoryPending(tasks: InventoryTasks): Pending[] {
   return pending;
 }
 
+/** The legal department's installments: those overdue first, then those due within 7 days (D74). */
+function installmentPending(alerts: InstallmentAlert[]): Pending[] {
+  const overdue = alerts.filter((alert) => alert.overdue);
+  const soon = alerts.filter((alert) => !alert.overdue);
+  const total = (list: InstallmentAlert[]) =>
+    formatUsd(Money.sum(list.map((alert) => Money.parse(alert.pendingUsd))).toDecimalString());
+  const href = `${LEGAL_CASES_PATH}?status=agreement`;
+  return [
+    ...(overdue.length > 0
+      ? [
+          {
+            text: counted(
+              overdue.length,
+              "cuota de acuerdo legal vencida",
+              "cuotas de acuerdos legales vencidas",
+            ),
+            note: total(overdue),
+            href,
+            icon: GavelIcon,
+            urgent: true,
+          },
+        ]
+      : []),
+    ...(soon.length > 0
+      ? [
+          {
+            text: counted(
+              soon.length,
+              "cuota de acuerdo legal vence esta semana",
+              "cuotas de acuerdos legales vencen esta semana",
+            ),
+            note: total(soon),
+            href,
+            icon: GavelIcon,
+          },
+        ]
+      : []),
+  ];
+}
+
 /** The counts the home page shows, each only to who may see that list. */
 async function homeFigures(
   actor: Actor,
 ): Promise<{ campaign?: string; items: Figure[]; pending: Pending[] }> {
   const db = getDb();
-  const [portfolio, drafts, customers, products, campaigns, interest, inventory] = await Promise.all([
+  const [portfolio, drafts, customers, products, campaigns, interest, inventory, legal] = await Promise.all([
     // A technician sees their own portfolio; everyone else, the whole company's.
     can(actor, "statements.view") ? portfolioStatement(statementDeps(), actor, {}) : undefined,
     can(actor, "notes.view")
@@ -353,6 +421,8 @@ async function homeFigures(
     can(actor, "payments.manage") ? pendingInterest(lateInterestDeps(db), actor) : undefined,
     // Transfers, withdrawals and counts waiting for this keeper or administration; lots and minimums.
     inventoryTasks(inventoryTaskDeps(db), actor),
+    // The legal department's cases and the installments of their agreements (D74).
+    can(actor, "legal.view") ? listLegalCases(legalDeps(db), actor, { status: "open" }) : undefined,
   ]);
   const current = campaigns && (campaignOn(campaigns, todayInBolivia()) ?? campaigns[0]);
   const items: Figure[] = [];
@@ -398,6 +468,16 @@ async function homeFigures(
       },
     );
   }
+  if (legal && legal.cases.length > 0)
+    items.push({
+      label: "En cobranza legal",
+      value: formatUsd(
+        Money.sum(legal.cases.map((summary) => Money.parse(summary.totalUsd))).toDecimalString(),
+      ),
+      note: counted(legal.cases.length, "cliente, con su interés a hoy", "clientes, con su interés a hoy"),
+      href: LEGAL_CASES_PATH,
+      icon: GavelIcon,
+    });
   if (drafts)
     items.push({
       label: "Boletas en borrador",
@@ -448,6 +528,7 @@ async function homeFigures(
           ]
         : []),
       ...pending,
+      ...(legal ? installmentPending(dueInstallments(legal.cases, todayInBolivia())) : []),
       ...(inventory ? inventoryPending(inventory) : []),
     ],
   };

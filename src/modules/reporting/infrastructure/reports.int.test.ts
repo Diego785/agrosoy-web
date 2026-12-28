@@ -4,6 +4,7 @@ import { actorWithRole } from "@test/actors";
 import {
   collectionDeps,
   draftInput,
+  legalDeps,
   noteDeps,
   seedNoteFixtures,
   type NoteFixtures,
@@ -18,11 +19,14 @@ import { recordPayment } from "@/modules/collections/application/collection-use-
 import { customers, zones } from "@/modules/customers/infrastructure/customers.tables";
 import { newUserAccount } from "@/modules/identity/domain/user-account";
 import { drizzleUserDirectory } from "@/modules/identity/infrastructure/drizzle-user-directory";
+import { openLegalCase } from "@/modules/legal-collection/application/legal-use-cases";
+import { customerStatement, portfolioStatement } from "@/modules/receivables/application/statement-use-cases";
 import { drizzleStatementReader } from "@/modules/receivables/infrastructure/drizzle-statement-reader";
 import { registerReturn, registerTransfer } from "@/modules/sales/application/note-follow-ups";
 import { confirmNote } from "@/modules/sales/application/note-lifecycle";
 import { createDraftNote, getNote } from "@/modules/sales/application/note-use-cases";
 import { income } from "../application/income-report";
+import { legalCollectedReport, legalCollectionReport } from "../application/legal-collection-report";
 import { customerStatus, receivables, zonesAndTechnicians } from "../application/receivables-reports";
 import { bonusesAndSamples, returnsAndTransfers, salesByProduct } from "../application/sales-line-reports";
 import { technicianSummary } from "../application/technician-summary";
@@ -414,3 +418,74 @@ async function zoneFor(customerId: string, name: string) {
   await testDb.update(customers).set({ zoneId: zone!.id }).where(eq(customers.id, customerId));
   return zone!.id;
 }
+
+describe("debt in the hands of the legal department (D74)", () => {
+  /** What Roberto still owes of Saúl's sale, US$ 850, went to legal on 3 November; he paid 100 there. */
+  async function seedLegal() {
+    const seeded = await seedSales();
+    const [campaign] = await drizzleCampaignRepository(testDb).list();
+    await openLegalCase(legalDeps("2026-11-03"), admin, {
+      customerId: seeded.ids.customerId,
+      openedOn: "2026-11-03",
+      campaigns: [{ campaignId: campaign!.id, interestFrom: "2026-11-03" }],
+      newDebts: [],
+      ratePercent: "3",
+      exchangeRate: "6.96",
+    });
+    // Two days on US$ 850: 1,70 of interest, and the rest is capital.
+    await recordPayment(collectionDeps("2026-11-05"), admin, {
+      customerId: seeded.ids.customerId,
+      paymentDate: "2026-11-05",
+      amount: "100",
+      exchangeRate: "6.96",
+      currency: "USD",
+      method: "transfer",
+      target: "legal",
+    });
+    return seeded;
+  }
+
+  it("leaves the technician their sales and what was collected, and moves the debt to its own row", async () => {
+    await seedLegal();
+    const summary = await technicianSummary(deps, admin, {});
+    expect(summary.rows).toMatchObject([
+      { technicianName: "Favio", netSales: "1900.00", collected: "1900.00", debt: "0.00" },
+      { technicianName: "Saul", netSales: "2200.00", collected: "1350.00", debt: "0.00" },
+      { technicianName: "Cobranza legal", netSales: "0.00", collected: "100.00", debt: "751.70" },
+    ]);
+    expect((await receivables(deps, admin, {})).rows).toMatchObject([
+      { customerName: "Roberto Mamani", technicianName: "Cobranza legal", balance: "751.70" },
+    ]);
+    const { technicians } = await zonesAndTechnicians(deps, admin, {});
+    expect(technicians.map((row) => row.name)).toEqual(["Favio", "Saul", "Cobranza legal"]);
+  });
+
+  it("disappears from the technician's portfolio, statements and reports", async () => {
+    const { ids, saul } = await seedLegal();
+    expect((await receivables(deps, saul, {})).rows).toEqual([]);
+    const status = await customerStatus(deps, saul, {});
+    expect([status.owing.rows, status.settled.rows]).toEqual([[], []]);
+    expect((await portfolioStatement(deps, saul, {})).customers).toEqual([]);
+    const own = await customerStatement(deps, saul, ids.customerId, {});
+    expect([own.totals.balance, own.bolivian]).toEqual(["0.00", null]);
+
+    // Administration still sees all of it, at the rate agreed for the case.
+    const whole = await customerStatement(deps, admin, ids.customerId, {});
+    expect([whole.totals.balance, whole.bolivian?.balance]).toEqual(["751.70", "5231.83"]);
+    expect((await portfolioStatement(deps, admin, {})).customers).toHaveLength(2);
+  });
+
+  it("reports what is owed to the day and what was collected, capital and interest apart", async () => {
+    await seedLegal();
+    expect(await legalCollectionReport(legalDeps("2026-11-15"), admin, {})).toMatchObject([
+      { capitalUsd: "751.70", interestUsd: "7.52", totalUsd: "759.22", totalBob: "5284.17" },
+    ]);
+    expect(await legalCollectedReport(legalDeps("2026-11-15"), admin, {})).toMatchObject([
+      { capitalUsd: "98.30", interestUsd: "1.70", totalUsd: "100.00", payments: 1 },
+    ]);
+    expect(await legalCollectedReport(legalDeps("2026-11-15"), admin, { from: "2026-11-06" })).toEqual([]);
+    await expect(
+      legalCollectedReport(legalDeps("2026-11-15"), actorWithRole("sales_technician"), {}),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+});

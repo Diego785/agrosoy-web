@@ -1,14 +1,16 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, lte, sql } from "drizzle-orm";
 import { campaigns, dueDateExtensions } from "@/modules/campaigns/infrastructure/campaigns.table";
 import { presentations, products } from "@/modules/catalog/infrastructure/catalog.tables";
 import {
   charges,
+  dailyExchangeRates,
   openingBalances,
   paymentAllocations,
   payments,
 } from "@/modules/collections/infrastructure/collections.tables";
 import { customers } from "@/modules/customers/infrastructure/customers.tables";
 import { INTEREST_CONCEPTS } from "@/modules/collections/domain/payment";
+import { agreementWindows, legalCampaigns } from "@/modules/legal-collection/infrastructure/case-queries";
 import { deliveryNoteLines, deliveryNotes } from "@/modules/sales/infrastructure/notes.tables";
 import type { DbExecutor } from "@/shared/infrastructure/db/client";
 import type { NoteDetail, StatementReader } from "../application/statement-ports";
@@ -190,6 +192,22 @@ export function drizzleStatementReader(executor: DbExecutor): StatementReader {
       return new Map(rows.map(({ id, ...payment }) => [id, payment]));
     },
 
+    async rateInForce(customerId, isoDate) {
+      const [[customer], [daily]] = await Promise.all([
+        executor
+          .select({ rate: customers.fixedExchangeRate })
+          .from(customers)
+          .where(eq(customers.id, customerId)),
+        executor
+          .select({ rate: dailyExchangeRates.rate })
+          .from(dailyExchangeRates)
+          .where(lte(dailyExchangeRates.rateDate, isoDate))
+          .orderBy(desc(dailyExchangeRates.rateDate))
+          .limit(1),
+      ]);
+      return customer?.rate ?? daily?.rate ?? null;
+    },
+
     async openingBalances(ids) {
       if (ids.length === 0) return new Map();
       const rows = await executor
@@ -206,6 +224,14 @@ export function drizzleStatementReader(executor: DbExecutor): StatementReader {
         .from(charges)
         .where(inArray(charges.id, [...ids]));
       return new Map(rows.map(({ id, reason, concept }) => [id, { reason, concept }]));
+    },
+
+    agreementWindows(customerIds) {
+      return agreementWindows(executor, customerIds);
+    },
+
+    legalCampaigns(customerIds) {
+      return legalCampaigns(executor, customerIds);
     },
   };
 }
