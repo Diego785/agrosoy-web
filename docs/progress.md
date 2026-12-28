@@ -25,8 +25,10 @@ Legal collection redone (D74) after administration's four images and eight audio
 - Checked on screen (PC and phone) and in the PDFs as administrator, lawyer and technician, on a copy
   of the manual's fictional data.
 - **Tell administration:** its example of 5 December gives US$ 176 by the day, not 180.
-- **Next:** the developer reviews it; then merge into `main`, push and update the server (backup first:
-  one migration), create the lawyer's user, and update the scope document.
+- Merged into `main` (`bf6efa4`) and running on the server since the same day, after a backup. The
+  migration was rehearsed on the backup of the 17th. The scope document has a version 1.2.
+- **Next:** the lawyer's user, once administration gives the name; then its first one or two legal
+  accounts, reviewed together before it types the rest.
 
 ## 2026-12-28 (branch `fix/statement-exchange-rate`, from `main` at `4f4670a`)
 
