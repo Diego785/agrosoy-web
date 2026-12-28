@@ -28,7 +28,13 @@ export type ReportColumnKind =
   /** A share as tenths of a percent: 672 is 67.2 %. */
   | "perMille";
 
-export type ReportColumn = { key: string; label: string; kind: ReportColumnKind };
+export type ReportColumn = {
+  key: string;
+  label: string;
+  kind: ReportColumnKind;
+  /** Left out of the PDF, whose sheet only holds about a dozen columns. */
+  notInPdf?: boolean;
+};
 
 export type ReportValue = string | number | null;
 
