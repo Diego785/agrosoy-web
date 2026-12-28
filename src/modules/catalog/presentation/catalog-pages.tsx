@@ -50,9 +50,9 @@ import {
   TableRow,
 } from "@/shared/presentation/ui/table";
 import { getProduct, nextPresentationCode, priceSheet, productsPage } from "../application/catalog-use-cases";
-import { PRODUCT_LINES } from "../domain/product";
+import { listProductLines, productLineOptions } from "../application/product-line-use-cases";
 import { catalogDeps } from "./catalog-deps";
-import { LINE_LABELS, contentLabel, priceUnitLabel } from "./catalog-labels";
+import { contentLabel, priceUnitLabel } from "./catalog-labels";
 import { PRICES_PATH, PRODUCTS_PATH, productPath } from "./catalog-routes";
 import { PriceSheetForm } from "./price-sheet-form";
 import { LineMark, PresentationTags, presentationCount } from "./product-list-parts";
@@ -77,7 +77,7 @@ export async function ProductsTable({ searchParams }: { searchParams: SearchPara
   const line = first(params.line) ?? "";
   const status = first(params.status) === "inactive" ? "inactive" : "active";
   const db = getDb();
-  const [list, prices] = await Promise.all([
+  const [list, prices, lines] = await Promise.all([
     productsPage(catalogDeps(db), actor, {
       text,
       line: line || undefined,
@@ -86,6 +86,7 @@ export async function ProductsTable({ searchParams }: { searchParams: SearchPara
       pages: first(params.pages),
     }),
     currentGeneralPrices(actor),
+    listProductLines(catalogDeps(db), actor),
   ]);
   const products = list.items;
   const filters = { q: text, line, status: status === "inactive" ? status : undefined };
@@ -102,9 +103,9 @@ export async function ProductsTable({ searchParams }: { searchParams: SearchPara
           />
           <NativeSelect name="line" defaultValue={line} aria-label="Línea">
             <NativeSelectOption value="">Todas las líneas</NativeSelectOption>
-            {PRODUCT_LINES.map((option) => (
-              <NativeSelectOption key={option} value={option}>
-                {LINE_LABELS[option]}
+            {lines.map((option) => (
+              <NativeSelectOption key={option.id} value={option.id}>
+                {option.isActive ? option.name : `${option.name} (desactivada)`}
               </NativeSelectOption>
             ))}
           </NativeSelect>
@@ -165,7 +166,7 @@ export async function ProductsTable({ searchParams }: { searchParams: SearchPara
                             {product.name}
                           </Link>
                           <p className="truncate text-xs text-muted-foreground">
-                            {LINE_LABELS[product.line]} · {presentationCount(product.presentations)}
+                            {product.line.name} · {presentationCount(product.presentations)}
                           </p>
                         </div>
                       </div>
@@ -201,7 +202,7 @@ export async function ProductsTable({ searchParams }: { searchParams: SearchPara
                       {product.name}
                     </Link>
                     <p className="truncate text-xs text-muted-foreground">
-                      {LINE_LABELS[product.line]} · {presentationCount(product.presentations)}
+                      {product.line.name} · {presentationCount(product.presentations)}
                     </p>
                   </div>
                   <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden />
@@ -265,7 +266,12 @@ async function currentGeneralPrices(actor: Actor) {
 /** The new product form, proposing the first free code. */
 export async function NewProduct() {
   const actor = await requireActor();
-  return <NewProductForm nextCode={await nextPresentationCode(catalogDeps(getDb()), actor)} />;
+  const deps = catalogDeps(getDb());
+  const [nextCode, lines] = await Promise.all([
+    nextPresentationCode(deps, actor),
+    productLineOptions(deps, actor),
+  ]);
+  return <NewProductForm nextCode={nextCode} lines={lines} />;
 }
 
 /** The new product form while it loads, laid out like `NewProductForm` with one presentation. */
@@ -322,13 +328,16 @@ function PresentationFieldsSkeleton({ children }: { children?: ReactNode }) {
 export async function ProductDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const actor = await requireActor();
-  const product = await getProduct(catalogDeps(getDb()), actor, id).catch((error: unknown) => {
+  const deps = catalogDeps(getDb());
+  const product = await getProduct(deps, actor, id).catch((error: unknown) => {
     if (isDomainError(error) && (error.code === "NOT_FOUND" || error.code === "VALIDATION_FAILED"))
       notFound();
     throw error;
   });
   const canEdit = can(actor, "catalog.manage");
-  const nextCode = canEdit ? await nextPresentationCode(catalogDeps(getDb()), actor) : "";
+  const [nextCode, lines] = canEdit
+    ? await Promise.all([nextPresentationCode(deps, actor), productLineOptions(deps, actor, product.line.id)])
+    : ["", []];
 
   return (
     <div className="flex max-w-4xl flex-col gap-6">
@@ -346,7 +355,7 @@ export async function ProductDetail({ params }: { params: Promise<{ id: string }
                 )}
               </div>
               <p className="mt-0.5 text-sm text-muted-foreground">
-                {LINE_LABELS[product.line]} · {presentationCount(product.presentations)}
+                {product.line.name} · {presentationCount(product.presentations)}
               </p>
             </div>
           </div>
@@ -361,7 +370,7 @@ export async function ProductDetail({ params }: { params: Promise<{ id: string }
         {canEdit && (
           <div className="border-t p-5">
             {/* Keyed by what it shows, so a change made elsewhere (an import) replaces stale values. */}
-            <EditProductForm key={`${product.name}|${product.line}`} product={product} />
+            <EditProductForm key={`${product.name}|${product.line.id}`} product={product} lines={lines} />
           </div>
         )}
       </section>
@@ -589,7 +598,7 @@ export async function PriceSheet({ searchParams }: { searchParams: SearchParams 
             presentationId: row.presentation.id,
             code: row.presentation.code,
             productName: row.product.name,
-            line: row.product.line,
+            lineName: row.product.line.name,
             content: row.presentation.content,
             unit: row.presentation.unit,
             saleUnit: row.presentation.saleUnit,

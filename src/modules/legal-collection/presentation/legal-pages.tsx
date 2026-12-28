@@ -106,7 +106,7 @@ function InstallmentsCell({ summary }: { summary: LegalCaseSummary }) {
 const campaignsText = (summary: LegalCaseSummary) =>
   summary.campaigns.map((campaign) => campaignLabel(campaign)).join(", ");
 
-/** The legal department's cases (D69), overdue installments first. */
+/** The legal department's cases (D74), overdue installments first. */
 export async function LegalCasesTable({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
   const actor = await requireActor();
@@ -395,7 +395,7 @@ function AgreementFigures({ agreement }: { agreement: AgreementView }) {
   );
 }
 
-/** A legal case: its campaigns, the past interest, the agreement and its installments (D69). */
+/** A legal case: its campaigns, the past interest, the agreement and its installments (D74). */
 export async function LegalCaseView({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const actor = await requireActor();

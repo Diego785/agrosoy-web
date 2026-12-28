@@ -52,7 +52,7 @@ export async function getUser(
   return findExisting(deps.users, userId);
 }
 
-/** Name, position, CI and zone of work; the username and role stay as created. */
+/** Name, position, CI, zone of work and whether they also sell; the username and role stay as created. */
 export async function updateUser(
   deps: Pick<UserAdminDeps, "users" | "audit" | "zones">,
   actor: Actor,

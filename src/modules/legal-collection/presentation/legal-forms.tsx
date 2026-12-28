@@ -119,7 +119,7 @@ function CampaignChecklist({
 }
 
 /**
- * Opens a case for a customer the legal department takes on (D69): the customer first, which loads
+ * Opens a case for a customer the legal department takes on (D74): the customer first, which loads
  * the campaigns they owe in, then the campaigns and the file's details.
  */
 export const OpenCaseForm = resetOnLeave(function OpenCaseForm({
@@ -419,7 +419,7 @@ function monthsText(months: PastInterestPreview["months"]): string {
 
 /**
  * The interest each campaign of the case earned before it, month by month at the monthly rate:
- * charged at once with today's date (D69). Administration can charge another figure, set by a
+ * charged at once with today's date (D74). Administration can charge another figure, set by a
  * ruling or an agreement, with its reason; 0 waives those months.
  */
 export const PastInterestForm = resetOnLeave(function PastInterestForm({
@@ -596,7 +596,7 @@ function projectionOf(start: AgreementStart, rows: readonly InstallmentRow[]) {
 }
 
 /**
- * The payment agreement (D69): the capital owed, the interest agreed and the installments of each.
+ * The payment agreement (D74): the capital owed, the interest agreed and the installments of each.
  * The interest agreed is the interest owed plus 3 % a month charged ahead up to the month of the
  * last capital installment; another figure needs its reason. From its day payments cover capital
  * first.

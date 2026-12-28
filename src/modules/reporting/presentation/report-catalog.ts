@@ -47,7 +47,7 @@ export const REPORT_AREAS: Record<ReportArea, string> = {
 
 export type ReportEntry = {
   slug: string;
-  /** Its number in the proposal's list (M11); 15 came with travel allowances (D68), 16 with legal collection (D69). */
+  /** Its number in the proposal's list (M11); 15 came with travel allowances (D68), 16 with legal collection (D74). */
   number: number;
   title: string;
   summary: string;
@@ -309,7 +309,7 @@ export const REPORTS: readonly ReportEntry[] = [
     filters: ["from", "to"],
     requires: ["travel.manage"],
     landscape: false,
-    notes: ["Montos en Bs, de los informes ya enviados"],
+    notes: ["Montos en Bs, de los informes ya enviados y de Gastos de vehículos"],
     load: async (actor, input) => [vehicleCostsSection(await vehicleCosts(travelReportDeps(), actor, input))],
   },
 ];

@@ -42,6 +42,7 @@ import { listWarehouses } from "../application/warehouse-use-cases";
 import { daysBetween, expiryStatus } from "../domain/stock";
 import { inventorySettingsDeps, stockQueryDeps, warehouseDeps } from "./inventory-deps";
 import { InventoryStartForm } from "./inventory-start-form";
+import { LotExpiryButton } from "./lot-expiry-button";
 import {
   STOCK_PATH,
   countPath,
@@ -119,6 +120,7 @@ export async function StockTable({ searchParams }: { searchParams: SearchParams 
     listWarehouseStock(stockQueryDeps(getDb()), actor, { warehouseId, text, expiring }),
   ]);
   const filtered = Boolean(warehouseId || text || expiring);
+  const canManage = can(actor, "inventory.manage");
 
   return (
     <div className="flex flex-col gap-4">
@@ -178,7 +180,12 @@ export async function StockTable({ searchParams }: { searchParams: SearchParams 
                       </span>
                     </TableCell>
                     <TableCell>
-                      <LotCell lot={row.lot} today={today} />
+                      <div className="flex flex-wrap items-center gap-x-2">
+                        <LotCell lot={row.lot} today={today} />
+                        {canManage && (
+                          <LotExpiryButton lot={row.lot} product={stockPresentationLabel(row.presentation)} />
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell className="text-muted-foreground">{row.warehouse.name}</TableCell>
                     <TableCell className="text-right font-medium tabular-nums">
@@ -213,6 +220,11 @@ export async function StockTable({ searchParams }: { searchParams: SearchParams 
                   <LotCell lot={row.lot} today={today} />
                 </CardField>
                 <CardField label="Almacén">{row.warehouse.name}</CardField>
+                {canManage && (
+                  <div className="flex justify-end">
+                    <LotExpiryButton lot={row.lot} product={stockPresentationLabel(row.presentation)} />
+                  </div>
+                )}
               </CardListItem>
             ))}
           </CardList>
@@ -380,11 +392,12 @@ function MovementDocument({
   movement,
   number,
 }: {
-  movement: Pick<KardexMovement, "kind" | "isReversal" | "source">;
+  movement: Pick<KardexMovement, "kind" | "isReversal" | "isCorrection" | "source">;
   /** A note's number, shown after its kind. */
   number?: number | null;
 }) {
-  const label = `${MOVEMENT_KIND_LABELS[movement.kind]}${number ? ` Nº ${formatDocumentNumber(number)}` : ""}${movement.isReversal ? " (anulación)" : ""}`;
+  const reversal = movement.isCorrection ? " (corrección)" : movement.isReversal ? " (anulación)" : "";
+  const label = `${MOVEMENT_KIND_LABELS[movement.kind]}${number ? ` Nº ${formatDocumentNumber(number)}` : ""}${reversal}`;
   const href =
     movement.source.type === "delivery_note"
       ? notePath(movement.source.id)

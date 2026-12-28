@@ -52,7 +52,7 @@ export function drizzleStockMinimumRepository(executor: DbExecutor): StockMinimu
         .innerJoin(presentations, eq(presentations.id, stockMinimums.presentationId))
         .innerJoin(products, eq(products.id, presentations.productId))
         .where(warehouseId ? eq(stockMinimums.warehouseId, warehouseId) : undefined)
-        .orderBy(asc(warehouses.comparisonName), asc(products.comparisonName), asc(presentations.content));
+        .orderBy(asc(warehouses.comparisonName), asc(presentations.code));
     },
   };
 }

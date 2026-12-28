@@ -6,6 +6,7 @@ import { todayInBolivia } from "@/shared/presentation/business-date";
 import type { CountDeps } from "../application/count-use-cases";
 import type { InventorySettingsDeps } from "../application/inventory-settings";
 import type { InventoryTaskDeps } from "../application/inventory-tasks";
+import type { LotDeps } from "../application/lot-use-cases";
 import type { MinimumDeps } from "../application/minimum-use-cases";
 import type { StockQueryDeps } from "../application/stock-queries";
 import type { PurchaseDeps } from "../application/purchase-use-cases";
@@ -40,6 +41,14 @@ export function stockQueryDeps(executor: DbExecutor): StockQueryDeps {
     reader: drizzleStockReader(executor),
     warehouses: drizzleWarehouseRepository(executor),
     today: todayInBolivia,
+  };
+}
+
+export function lotDeps(executor: DbExecutor): LotDeps {
+  return {
+    lots: drizzleLotRepository(executor),
+    reader: drizzleStockReader(executor),
+    audit: drizzleAuditTrail(executor),
   };
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { newUserAccount, USERNAME_PATTERN, userProfile, visibleEmail } from "./user-account";
+import { isSeller, newUserAccount, USERNAME_PATTERN, userProfile, visibleEmail } from "./user-account";
 
 const ZONE_ID = "0b6f4c3e-8a1d-4f2b-9c5e-7d3a2b1c0f9e";
 
@@ -23,6 +23,7 @@ describe("newUserAccount", () => {
       position: "Ejecutivo de ventas",
       documentId: "4567891 SC",
       workZoneId: ZONE_ID,
+      sells: false,
     });
   });
 
@@ -46,6 +47,7 @@ describe("userProfile", () => {
       position: null,
       documentId: null,
       workZoneId: null,
+      sells: false,
     });
   });
 
@@ -53,6 +55,17 @@ describe("userProfile", () => {
     expect(userProfile({ name: "Liz", workZoneId: ZONE_ID }, "admin").workZoneId).toBeNull();
     expect(userProfile({ name: "Favio", workZoneId: ZONE_ID }, "sales_technician").workZoneId).toBe(ZONE_ID);
     expect(userProfile({ name: "Favio", workZoneId: "" }, "sales_technician").workZoneId).toBeNull();
+  });
+});
+
+describe("isSeller", () => {
+  it("is every technician, and the others when marked", () => {
+    expect(userProfile({ name: "Favio", sells: true }, "sales_technician").sells).toBe(false);
+    expect(isSeller({ role: "sales_technician", sells: false })).toBe(true);
+    expect(
+      isSeller({ role: "manager", sells: userProfile({ name: "Ana", sells: true }, "manager").sells }),
+    ).toBe(true);
+    expect(isSeller({ role: "manager", sells: false })).toBe(false);
   });
 });
 

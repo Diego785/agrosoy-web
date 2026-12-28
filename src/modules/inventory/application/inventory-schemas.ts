@@ -31,6 +31,8 @@ const quantityText = (message: string) =>
 export const openCountSchema = z.object({
   warehouseId: z.uuid({ error: "Elige el almacén." }),
   countDate: isoDate,
+  /** Only these products, for a partial count; none counts the whole warehouse. */
+  presentationIds: z.array(z.uuid()).max(500).optional(),
 });
 
 export type OpenCountInput = z.input<typeof openCountSchema>;
@@ -54,6 +56,14 @@ export const countReasonSchema = z.object({
 });
 
 export type CountReasonInput = z.input<typeof countReasonSchema>;
+
+/** The expiry a lot should have had, empty for none, and why it changes (D71). */
+export const lotExpirySchema = countReasonSchema.extend({
+  lotId: z.uuid(),
+  expiresOn: z.union([z.literal(""), isoDate]),
+});
+
+export type LotExpiryInput = z.input<typeof lotExpirySchema>;
 
 /** Product a technician takes out, or brings back, lot by lot (D44). */
 export const withdrawalSchema = z.object({

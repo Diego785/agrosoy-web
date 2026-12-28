@@ -17,7 +17,7 @@ import { customers } from "@/modules/customers/infrastructure/customers.tables";
 import { createdAt, id, timestamps } from "@/shared/infrastructure/db/columns";
 import { INSTALLMENT_KINDS } from "../domain/legal-case";
 
-/** A customer's overdue debt in the hands of Agrosoil's legal department (D69). */
+/** A customer's overdue debt in the hands of Agrosoil's legal department (D74). */
 export const legalCases = pgTable(
   "legal_cases",
   {
@@ -56,7 +56,7 @@ export const legalCaseCampaigns = pgTable(
 );
 
 /**
- * The interest a campaign earned before its case, charged at once (D69). Its months are also in
+ * The interest a campaign earned before its case, charged at once (D74). Its months are also in
  * `late_interest_decisions` with the same charge, so late interest never proposes them again.
  */
 export const legalPastInterest = pgTable(
@@ -86,7 +86,7 @@ export const legalPastInterest = pgTable(
 );
 
 /**
- * A payment agreement of a case (D69): the capital and the interest agreed, paid in installments.
+ * A payment agreement of a case (D74): the capital and the interest agreed, paid in installments.
  * The interest agreed is the interest owed that day plus the monthly interest charged ahead up to
  * the month of the last capital installment. While it stands, payments cover capital first and no
  * monthly interest runs. A case has at most one standing agreement; a cancelled one stays, with its
@@ -160,7 +160,7 @@ export const agreementInstallments = pgTable(
   ],
 );
 
-/** Each month of interest an agreement charged ahead, on the capital its schedule had pending (D69). */
+/** Each month of interest an agreement charged ahead, on the capital its schedule had pending (D74). */
 export const agreementInterestMonths = pgTable(
   "agreement_interest_months",
   {

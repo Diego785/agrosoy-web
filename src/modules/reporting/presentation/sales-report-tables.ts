@@ -1,5 +1,5 @@
 import { campaignLabel } from "@/modules/campaigns/presentation/campaign-labels";
-import { contentLabel, LINE_LABELS, quantityUnitLabel } from "@/modules/catalog/presentation/catalog-labels";
+import { contentLabel, quantityUnitLabel } from "@/modules/catalog/presentation/catalog-labels";
 import { METHOD_LABELS } from "@/modules/collections/presentation/collection-labels";
 import { PAYMENT_METHODS } from "@/modules/collections/domain/payment";
 import type { Income, IncomeFigures } from "../application/income-report";
@@ -63,7 +63,7 @@ export function productSalesSection(report: ProductSales): ReportSection {
   return {
     columns,
     rows: report.rows.map((row) => ({
-      line: LINE_LABELS[row.line],
+      line: row.line,
       code: row.presentationCode,
       product: row.productName,
       content: contentLabel(row),

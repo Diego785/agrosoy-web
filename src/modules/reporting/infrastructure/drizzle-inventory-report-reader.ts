@@ -70,7 +70,7 @@ export function drizzleInventoryReportReader(executor: DbExecutor): InventoryRep
         .orderBy(
           asc(withdrawals.withdrawalDate),
           asc(withdrawals.createdAt),
-          asc(products.comparisonName),
+          asc(presentations.code),
           asc(lots.code),
         );
     },
@@ -94,6 +94,7 @@ export function drizzleInventoryReportReader(executor: DbExecutor): InventoryRep
           reversesMovementId: stockMovements.reversesMovementId,
           createdByName: creator.name,
           noteNumber: deliveryNotes.number,
+          noteStatus: deliveryNotes.status,
           sheetNumber: deliveryNotes.sheetNumber,
           customerName: customers.name,
           supplierName: suppliers.name,
@@ -135,6 +136,7 @@ export function drizzleInventoryReportReader(executor: DbExecutor): InventoryRep
         quantity: row.quantity,
         source: { type: row.sourceType, id: row.sourceId },
         isReversal: row.reversesMovementId !== null,
+        isCorrection: row.reversesMovementId !== null && row.noteStatus === "confirmed",
         createdByName: row.createdByName,
         document: {
           noteNumber: row.noteNumber,
@@ -182,8 +184,7 @@ export function drizzleInventoryReportReader(executor: DbExecutor): InventoryRep
         .orderBy(
           asc(stockCounts.countDate),
           asc(stockCounts.decidedAt),
-          asc(products.comparisonName),
-          asc(presentations.content),
+          asc(presentations.code),
           asc(lots.code),
         );
     },
@@ -223,8 +224,7 @@ export function drizzleInventoryReportReader(executor: DbExecutor): InventoryRep
         .orderBy(
           asc(purchases.purchaseDate),
           asc(purchases.createdAt),
-          asc(products.comparisonName),
-          asc(presentations.content),
+          asc(presentations.code),
           asc(lots.code),
         );
     },

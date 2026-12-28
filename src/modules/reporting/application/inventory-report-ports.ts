@@ -30,6 +30,8 @@ export type ReportMovement = {
   quantity: string;
   source: StockSource;
   isReversal: boolean;
+  /** A reversal whose note still stands: a correction wrote it (D69). */
+  isCorrection: boolean;
   createdByName: string | null;
   /** Filled for the document the movement comes from; the rest stay null. */
   document: {

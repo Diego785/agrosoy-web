@@ -27,6 +27,7 @@ import { registerReturnAction, registerTransferAction } from "./note-actions";
 import { NOTES_PATH, notePath } from "./note-routes";
 import { DateInput } from "@/shared/presentation/date-input";
 import { resetOnLeave } from "@/shared/presentation/reset-on-leave";
+import { typedLineTotal } from "@/shared/presentation/typed-line-total";
 
 export type FollowUpFormLine = {
   id: string;
@@ -111,10 +112,12 @@ export const FollowUpForm = resetOnLeave(function FollowUpForm({
   // A return dated from the day inventory starts brings its product back into a warehouse (D29, D54).
   const intoStock = !isTransfer && stock.startsOn !== null && noteDate >= stock.startsOn;
   const credit = Money.sum(
-    lines.map((line, index) => valueOf(watched?.[index]?.quantity, line.isFree ? "0" : line.unitPrice)),
+    lines.map((line, index) =>
+      typedLineTotal(watched?.[index]?.quantity, line.isFree ? "0" : line.unitPrice),
+    ),
   );
   const charge = Money.sum(
-    lines.map((line, index) => valueOf(watched?.[index]?.quantity, watched?.[index]?.unitPrice)),
+    lines.map((line, index) => typedLineTotal(watched?.[index]?.quantity, watched?.[index]?.unitPrice)),
   );
 
   const submit = form.handleSubmit((values) =>
@@ -368,14 +371,3 @@ export const FollowUpForm = resetOnLeave(function FollowUpForm({
     </form>
   );
 });
-
-/** Quantity × price while typing; zero until both are readable. */
-function valueOf(quantity: string | undefined, price: string | undefined): Money {
-  try {
-    return Quantity.parse((quantity || "0").replace(",", ".")).times(
-      Money.parse((price || "0").replace(",", ".")),
-    );
-  } catch {
-    return Money.zero();
-  }
-}

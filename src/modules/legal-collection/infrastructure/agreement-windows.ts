@@ -4,7 +4,7 @@ import type { DbExecutor } from "@/shared/infrastructure/db/client";
 import { legalCaseCampaigns, legalCases, paymentAgreements } from "./legal.tables";
 
 /**
- * The days each payment agreement was in force, per customer and campaign of its case (D69): what
+ * The days each payment agreement was in force, per customer and campaign of its case (D74): what
  * the split of payments, late interest and the technicians' portfolios read. A cancelled agreement
  * keeps its window, so the months it covered stay free of interest.
  */

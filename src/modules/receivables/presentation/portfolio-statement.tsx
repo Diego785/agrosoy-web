@@ -1,5 +1,6 @@
 import { ChevronRightIcon } from "lucide-react";
 import Link from "next/link";
+import { formatCustomerCode } from "@/modules/customers/domain/customer";
 import { Money } from "@/shared/domain/money";
 import { formatMoney, formatPerMille, formatUsd } from "@/shared/presentation/format";
 import { CardField, CardList, CardListItem, WideOnly } from "@/shared/presentation/responsive-list";
@@ -79,7 +80,7 @@ export function PortfolioStatement({
                     href={customerHref(customer.key)}
                     className="group-hover:text-primary after:absolute after:inset-0"
                   >
-                    {customer.name}
+                    <CustomerName customer={customer} />
                   </Link>
                 </TableCell>
                 <Amount value={customer.totals.delivered} />
@@ -130,7 +131,7 @@ export function PortfolioStatement({
           <CardListItem key={customer.key} className="relative">
             <div className="flex items-baseline justify-between gap-3">
               <Link href={customerHref(customer.key)} className="font-medium after:absolute after:inset-0">
-                {customer.name}
+                <CustomerName customer={customer} />
               </Link>
               <StatusBadge status={customer.totals.status} />
             </div>
@@ -190,5 +191,18 @@ function Amount({ value, strong = false }: { value: string; strong?: boolean }) 
     <TableCell className={`text-right tabular-nums ${strong ? "font-semibold" : ""}`}>
       {Money.parse(value).isZero() ? <span className="text-muted-foreground">—</span> : formatMoney(value)}
     </TableCell>
+  );
+}
+
+function CustomerName({ customer }: { customer: { code: number | null; name: string } }) {
+  return (
+    <>
+      {customer.code !== null && (
+        <span className="font-mono font-normal text-muted-foreground">
+          {formatCustomerCode(customer.code)} ·{" "}
+        </span>
+      )}
+      {customer.name}
+    </>
   );
 }

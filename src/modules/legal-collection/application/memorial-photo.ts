@@ -21,7 +21,7 @@ async function caseOf(cases: MemorialPhotoDeps["cases"], caseId: unknown) {
   return record;
 }
 
-/** The photo of the case's memorial or ruling (D69); null without one. */
+/** The photo of the case's memorial or ruling (D74); null without one. */
 export async function memorialPhotoOf(
   deps: Pick<MemorialPhotoDeps, "files">,
   actor: Actor,

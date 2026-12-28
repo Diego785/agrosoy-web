@@ -17,7 +17,7 @@ import { agreementInterestText } from "./agreement-interest-text";
 import { legalDeps } from "./legal-deps";
 import { INSTALLMENT_KIND_LABELS, INSTALLMENT_STATUS_LABELS } from "./legal-labels";
 
-/** The agreement's payment plan, to print and sign with the customer or attach to the file (D69). */
+/** The agreement's payment plan, to print and sign with the customer or attach to the file (D74). */
 export function PaymentPlanPdf({ detail, company }: { detail: LegalCaseDetail; company: CompanyProfile }) {
   const agreement = detail.agreement!;
   const total = Money.parse(agreement.capitalUsd).add(Money.parse(agreement.interestUsd));

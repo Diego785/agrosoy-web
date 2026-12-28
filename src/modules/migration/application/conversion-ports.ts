@@ -43,6 +43,8 @@ export type ExistingProduct = {
 };
 
 export interface ProductRegistry {
+  /** The lines a new product can take. */
+  activeLines(): Promise<{ id: string; name: string }[]>;
   findByKeys(keys: string[]): Promise<Map<string, ExistingProduct>>;
   /** Presentations by code, with the product they belong to. */
   findByCodes(
@@ -52,7 +54,8 @@ export interface ProductRegistry {
   >;
   create(input: {
     name: string;
-    line: "agrochemicals" | "fertilizers";
+    /** A line's id. */
+    line: string;
     presentations: PresentationSpec[];
   }): Promise<{ id: string }>;
   addPresentation(productId: string, presentation: PresentationSpec): Promise<void>;

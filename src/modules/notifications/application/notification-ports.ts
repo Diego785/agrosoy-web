@@ -74,7 +74,7 @@ export type NotificationDeps = {
     transfers: TransferRepository;
   };
   statements: StatementDeps;
-  /** The legal department's cases, for the installments of their agreements (D69). */
+  /** The legal department's cases, for the installments of their agreements (D74). */
   legal: Pick<LegalDeps, "cases" | "lookups" | "settings" | "today">;
   /** Today's business date in Bolivia. */
   today: () => string;

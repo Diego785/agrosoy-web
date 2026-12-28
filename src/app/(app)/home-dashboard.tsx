@@ -340,7 +340,7 @@ function inventoryPending(tasks: InventoryTasks): Pending[] {
   return pending;
 }
 
-/** The legal department's installments: those overdue first, then those due within 7 days (D69). */
+/** The legal department's installments: those overdue first, then those due within 7 days (D74). */
 function installmentPending(alerts: InstallmentAlert[]): Pending[] {
   const overdue = alerts.filter((alert) => alert.overdue);
   const soon = alerts.filter((alert) => !alert.overdue);
@@ -401,7 +401,7 @@ async function homeFigures(
       can(actor, "payments.manage") ? pendingInterest(lateInterestDeps(db), actor) : undefined,
       // Transfers, withdrawals and counts waiting for this keeper or administration; lots and minimums.
       inventoryTasks(inventoryTaskDeps(db), actor),
-      // Installments of the legal department's payment agreements, overdue or due this week (D69).
+      // Installments of the legal department's payment agreements, overdue or due this week (D74).
       can(actor, "legal.manage") ? installmentAlerts(legalDeps(db), actor) : undefined,
     ]);
   const current = campaigns && (campaignOn(campaigns, todayInBolivia()) ?? campaigns[0]);

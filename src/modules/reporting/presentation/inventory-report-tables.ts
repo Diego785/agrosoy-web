@@ -154,7 +154,7 @@ export function kardexSections(report: KardexReport): ReportSection[] {
         const positive = !movement.quantity.startsWith("-");
         return {
           date: movement.date,
-          movement: `${MOVEMENT_KIND_LABELS[movement.kind]}${movement.isReversal ? " (anulación)" : ""}`,
+          movement: `${MOVEMENT_KIND_LABELS[movement.kind]}${movement.isCorrection ? " (corrección)" : movement.isReversal ? " (anulación)" : ""}`,
           document: documentText(movement),
           lot: movement.lot.code,
           entered: positive ? movement.quantity : null,
@@ -262,7 +262,7 @@ export function countDifferencesSections(report: CountDifferences, filter: Repor
       [
         ...header,
         ...LOT_COLUMNS,
-        { key: "system", label: "Sistema", kind: "quantity" },
+        { key: "system", label: "Antes del conteo", kind: "quantity" },
         { key: "counted", label: "Contado", kind: "quantity" },
         { key: "difference", label: "Diferencia", kind: "quantity" },
         { key: "unit", label: "Unidad", kind: "text" },

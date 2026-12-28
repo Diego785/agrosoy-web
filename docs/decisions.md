@@ -164,6 +164,27 @@ network and nginx proxies to it by container name, with one `.conf` file of ours
 second proxy on ports 80/443 isn't possible on that server, and following its conventions keeps our
 changes inside our own folder and file.
 
+**Amended (15 December 2026), production from staging's data:** administration has been working on
+staging as if it were the real system, so production starts as a copy of staging's database instead
+of an empty one. On the switch day production takes staging's address, `agrosoil.marketia.store`, so
+nobody changes how they open the system, and staging moves to `staging.agrosoil.marketia.store` with
+the same data, for trying things. Both stay on the same server for now; Agrosoil's own subdomain can
+come later. From then on:
+
+- staging shows a banner on every page, "Sistema de pruebas", read from `ENVIRONMENT` at run time, so
+  the one image serves both;
+- data only flows from production to staging (to refresh it), never back;
+- staging follows `main`, and production pins the commit staging tested (`IMAGE_TAG`);
+- only production gets an SMTP account, since staging has the real users too.
+
+Why: two environments with identical data look identical, and one sale typed in the wrong one is
+only noticed when a balance doesn't match. Pinning production keeps an untested `main` off it.
+
+**Amended on 17 December 2026, no banner:** the developer dropped staging's banner. For Agrosoil
+there is one system, the one they use; staging's address is only for the developer's and David's
+trials, so nobody at Agrosoil types into the wrong one. It also let staging, still the system
+administration works on until the switch, take each version before production opens.
+
 ## D15 · Language and time
 
 **Decision:** code, identifiers, comments, docs and commits in English; user-facing text in
@@ -650,7 +671,7 @@ exchange rate: the amount received when it was paid in Bs ("Pago · Transferenci
 and its equivalent (US$ × rate, rounded to the cent) when it was paid in dollars ("Pago · Efectivo ·
 equivale a Bs 4.800,00"). A payment split over two campaigns (D20) shows each campaign's part and
 the whole received ("Bs 6.000,00 de Bs 10.000,00"), so two lines never claim the same bolivianos.
-The PDF and the phone's cards add "· T/C 12,00", which the wide table shows in its own column.
+The phone's cards add "· T/C 12,00", which the wide table and the PDF (D73) show in their own column.
 Balances stay in dollars. A payment received in bolivianos is recorded in Bs, as it can be today, so
 the customer sees exactly what they deposited.
 
@@ -916,6 +937,19 @@ reason, sends the count back to be counted again, or cancels it with a reason.
 and the base of each warehouse's opening stock. Administration rarely approves on the day of the
 count, and the warehouse keeps selling meanwhile.
 
+**Amended on 17 December 2026:** counting Santa Rosa on her own, administration expected the stock
+to appear when she opened the count and read the column of zeros as nothing recorded. A
+warehouse's first count now says it will be the opening stock from the moment it is opened ("Stock
+inicial" and one line on its page), not only once approved, and the system's column is called
+"Antes del conteo". Approval still decides it: a count cancelled leaves the next one as the first.
+
+**Amended on 17 December 2026 (afternoon):** a mistake in one product of an approved count needed a
+whole new count to correct, since a lot nobody counted counts as none. Administration can now open a
+partial count: when opening it, it picks the products it covers (`stock_count_products`), the keeper
+can only enter those, and finishing keeps the system's figures of those products alone, so the rest
+of the warehouse stays as it is. A warehouse's first count is always complete, because its opening
+stock is the whole warehouse.
+
 ## D54 · A note says where its product comes from, and each line its lot
 
 **Decision:** once inventory runs (D51), a delivery note says where its product comes from ("Sale
@@ -957,6 +991,11 @@ afterwards, and until then it shows "Por confirmar".
 **Why:** D44 left the details for week 4. Moving the stock when it is recorded, not when the keeper
 confirms, keeps the warehouse's figures true while the keeper is away selling, which is the reason
 withdrawals exist; the confirmation is the keeper's check, not the movement.
+
+**Amended on 17 December 2026:** a withdrawal can't be dated before the warehouse's opening count.
+At Santa Rosa one dated 10 December went out of a warehouse whose opening stock was counted on the
+16th, so the kardex showed product leaving before it had come in. While a warehouse has no approved
+count there is nothing to hold it to.
 
 ## D56 · Warehouse transfers are shipped by the origin's keeper and received by the destination's
 
@@ -1044,7 +1083,7 @@ hotfix of 26 November 2026.
   planilla": each one is reversed and posted again with the new amount, the same date and kind; zero
   leaves it out. The conciliation marks customers corrected since the sheet was last passed.
 - Notes with a system number keep their rule: printed and handed over, they are voided and done
-  again.
+  again. (Superseded by D69 on 18 December 2026: administration corrects any confirmed delivery.)
 
 **Why:** on 26 November administration found that nothing a sheet brought in could be changed: a
 technician had sold at 36 what the sheet had at 37, and the import rounded Excel's prices to 2
@@ -1245,9 +1284,9 @@ see it any more and it would only grow the backups; the change log keeps who cha
 
 - **Who.** `travel.report` ("Rendir viáticos", technicians by default) fills in one's own reports;
   `travel.manage` ("Viáticos de todos", administration and management) sees every report,
-  approves, returns and marks them paid, and keeps vehicles and monthly limits. Only the
-  technician changes their report, and only while it is a draft; a draft can be deleted with its
-  receipts.
+  approves, returns and marks them paid, and keeps vehicles and monthly limits. The technician
+  changes their report only while it is a draft, and only they send it or delete it with its
+  receipts. `travel.manage` also corrects any report that isn't paid (amended on 14 December, below).
 - **The week.** A report starts from any day of a week that has begun and covers Monday to
   Saturday as the form prints it; a Sunday's expense goes on the week ending that day. One report
   per technician and week. Position and zone of work are copied from the user when the report is
@@ -1256,7 +1295,7 @@ see it any more and it would only grow the backups; the change log keeps who cha
   for entertainment, "what it was for", and for "other"), the odometer for fuel only, and a vehicle
   for maintenance and accessories. Only those two can be paid by Agrosoil; everything else is the
   technician's. Each expense takes one receipt photo (`expense_receipt`, D67), added on the expense
-  once saved, while the report is a draft.
+  once saved, while the report can be changed.
 - **States.** Draft → submitted (the technician) → approved → paid (`travel.manage`), each with who
   and when. A submitted or approved report can be returned to draft with a reason, which the
   technician sees until sending it again; a paid one is closed.
@@ -1283,7 +1322,150 @@ Keeping company-paid costs out of the allowance follows the spreadsheet's two co
 viáticos" and "Agrosoil". Returning instead of rejecting keeps one report per week, as the paper
 has. Vehicles are deactivated, never deleted, so their history stays in the reports.
 
-## D69 · Legal collection: a case per customer, past interest at once, agreements that cover capital first
+**Amended on 14 December 2026:** administration asked (10 December) to fix a report itself instead
+of returning it to the technician. Whoever has `travel.manage` now corrects, removes and adds
+expenses (vehicle ones included), their receipt photos, the cash advanced and the observations on
+any report until it is paid, whatever its state, and the report keeps its state: a correction
+before paying doesn't ask for a new approval. Position and zone are still read from the
+technician. Each change is in the change log under who made it, as the technician's own are; a
+paid report stays closed. Returning a report is still there for what only the technician can
+answer.
+
+**Amended on 17 December 2026:** administration's review of the first real reports (16 December):
+
+- The control code isn't printed on invoices any more, so the field is "N° de factura o recibo",
+  on the form, the report and the PDF. The column keeps its name, `control_code`, and what was typed
+  in it.
+- The kilometres driven come from the week's first and last fuel loads, and some technicians leave
+  the odometer out. A report isn't sent while either lacks it (one load alone counts as both); the
+  loads between them may go without. Reports already sent aren't checked again.
+- Vehicle costs that Agrosoil pays outside any report (bank or cash), entered by administration or
+  the keeper, are a new request: the developer and David decide on it apart.
+
+**Amended on 17 December 2026 (afternoon):** administration sent a photo of the spreadsheet the
+technicians know and asked for the report to look like it:
+
+- The report page and the PDF go by category, in the spreadsheet's order: each section lists its
+  expenses with what that category needs (the odometer for fuel, the vehicle and both payers for
+  vehicle costs, the day of the week for food) and closes with its total. The PDF is portrait, like
+  the paper; the settlement and the three signatures follow the sections.
+- An expense that someone other than the report's technician added or changed says "Corregido por"
+  with the name and the time, on the page and in the PDF's observation (`corrected_by`,
+  `corrected_at`). The technician changing it again, in a draft, drops the mark. The change log
+  keeps every step either way.
+- The vehicle costs Agrosoil pays outside any report, left open above, are built as part of these
+  fixes: administration was adding them to technicians' reports only to get them counted. Under
+  Viáticos → Gastos de vehículos, administration (`travel.manage`) records them (date, vehicle,
+  maintenance or accessories, amount, invoice number, observation and the invoice's photo) in
+  `vehicle_costs`, corrects or removes them, and sees them in one list beside the ones in reports
+  already sent, which are still changed in their report. They are always Agrosoil's: report 15
+  adds them to its "Agrosoil" column, and they never touch an allowance or its monthly limit.
+
+**Amended on 18 December 2026:** some invoices carry their detail on the back, so a travel expense
+and a vehicle cost take a second, optional photo. The back is its own kind of file
+(`expense_receipt_back`, `vehicle_cost_receipt_back`), which keeps D67's one file per document and
+kind and needs no migration. It is added once the front is there and never stays without it: the
+screen removes the back first, and removing the front takes the back along.
+
+## D69 · A confirmed delivery is corrected, not voided and typed again
+
+**Decision:** administration (`notes.void`) corrects any confirmed delivery from its page
+("Corregir"): each line's quantity and unit price, and its campaign, with a reason. A note from a
+sheet is still corrected by whoever imports (D60) and stays in its sheet's campaign. The note keeps
+its number, date, customer, products and lots; changing those still means voiding it and typing it
+again.
+
+- **Debt:** as in D60, the delivery entry is reversed and the new total posted, both on the note's
+  own date and in the chosen campaign, so balances, aging and interest read as if it had been right
+  from the start. The statement leaves the reversed pair out.
+- **Campaign:** the one it has, or another its date can take (the date's own, or the open one right
+  before or after it, D37). Lines still at the old campaign's reference price take the new one's,
+  as on the note form. Refused while payments are applied to the note (a cash note's payment, or
+  one applied to it): they were credited in that campaign (D20).
+- **Stock:** a note that took stock (D54) gives back what it took of each lot whose quantity
+  changes and takes the corrected quantity, from the same warehouse or technician, on the note's
+  date. Taking more needs the lot to hold the difference there; the message names the product, the
+  lot and the figures. The kardex marks what the correction gave back "(corrección)"; a later void
+  still gives back everything.
+- Refused while the note has confirmed returns or campaign transfers, as voiding is. The note shows
+  "Corregida el … por …: motivo"; the change log keeps the old and new figures and campaign.
+
+**Why:** administration, 18 December 2026: a note confirmed after checking only the litres had 100 L
+where the technician delivered 200, and another went to winter because of its date when it was a
+summer sale. Voiding and typing a whole note again to fix one line was time lost, and the void,
+dated the day it happens, left the debt doubled between the note's date and the void. D60 had kept
+system notes out because they are printed and handed over; the printed copy now simply shows the
+corrected figures, and the change log keeps what it said before.
+
+## D70 · Product lines are a list administration keeps
+
+**Decision:** the line of a product comes from `product_lines`, which administration
+(`catalog.manage`) keeps under Productos → Líneas: it adds lines, renames them and deactivates the
+ones it no longer uses. Each says whether it is of agrochemicals (`is_agrochemical`): report 1's
+"Sin agroquímicos" leaves those lines out, whatever they are called.
+
+- The two lines there were, Agroquímicos and Fertilizantes, come with the migration and keep their
+  values, `agrochemicals` and `fertilizers`, as ids. `products.line` stays as it was and only gains a
+  foreign key, so no product is rewritten and the version before this one still runs on the same
+  database. Lines added later get a generated id.
+- A deactivated line isn't offered for new products; the ones that have it keep it. None is deleted.
+- Reading Agrosoil's product list still goes by its two sections, into those two lines.
+- Changing a line's mark changes report 1 for past campaigns too, as changing a product's line
+  always has. Both are in the change log.
+
+**Why:** on 18 December 2026 Agrosoil said it imports products that are neither (fertilizer
+containers, for one) and will bring more. A third fixed value would have needed a new version for
+each; a flag keeps the one figure that depends on the line out of the line's name.
+
+## D71 · Administration corrects a lot's expiry, with a reason
+
+**Decision:** Inventario → Stock lets whoever has `inventory.manage` correct the expiry of a lot, or
+clear it, with a reason ("Corregir vencimiento"). The date belongs to the lot, so it changes in every
+warehouse, note and report at once; no stock moves. The change log shows both dates and the reason.
+A count or a purchase still never changes the expiry a lot already has (D51).
+
+A partial count (D53) now says on screen that what is entered replaces the stock of its products
+instead of adding to it, and that a lot left out ends at zero.
+
+**Why:** on 21 December 2026 a lot typed as expired in the opening count had no way to be corrected:
+a new count keeps the first date. That week administration also took a partial count for product
+coming in.
+
+## D72 · Someone who isn't a technician can also sell
+
+**Decision:** a user of any other role can be marked "También vende" (`users.sells`). They are then
+offered wherever a technician is chosen: customers, notes, withdrawals (and so as a warehouse's
+keeper) and the reports by technician. Their role and permissions stay the same. Travel allowances
+stay with the technician role.
+
+- Unmarking them stops offering them; their customers and notes keep them, as with a deactivated
+  technician.
+- A keeper marked so still can't write notes unless the keeper role is given `notes.manage`.
+
+**Why:** Agrosoil's general manager has customers too (22 December 2026). A user has one role, fixed
+when created, and as a technician they would lose the manager's permissions. Several roles per user
+would have touched every permission check for one case.
+
+## D73 · The statement also gives the debt in bolivianos, each note at its own rate
+
+**Decision:** the statement's PDF has the "T/C" column the screen has, and both show the debt in
+bolivianos: what is left of each note at that note's rate. Debts without a rate of their own
+(opening balances, charges, notes whose rate is still to be set) take the rate suggested for the
+customer today (D36), and the statement names it. Without any rate, or with nothing owed, no figure
+is shown.
+
+- What is left of each debt follows the order used elsewhere: a payment covers the note
+  administration chose, then interest (D45), then the oldest debt; a return or a transfer lowers
+  debts at its own rate first; a discount, what it discounts (D49). Money in favor lowers the oldest
+  debt of any campaign, so the debts add up to the balance in dollars.
+- It is worked out on every visit and never stored; the debt itself stays in dollars.
+
+**Why:** administration hands the PDF to the customer, who could claim another rate because the
+notes have different ones and the PDF didn't show them (24 December 2026). Adding each line in
+bolivianos instead would leave a customer who paid in full in dollars owing, or in favor, the
+difference between the rate of the note and the payment's.
+
+## D74 · Legal collection: a case per customer, past interest at once, agreements that cover capital first
 
 **Decision:** scope change 1 (Bs 2,000, weeks 7–8) adds a `legal-collection` module, "Cobranza
 legal", for customers the legal department takes on, usually for campaigns long overdue:

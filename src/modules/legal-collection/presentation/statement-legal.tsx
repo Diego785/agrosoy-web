@@ -9,7 +9,7 @@ import { agreementInterestText } from "./agreement-interest-text";
 import { CASE_STATUS_LABELS, INSTALLMENT_KIND_LABELS } from "./legal-labels";
 import { legalCasePath } from "./legal-routes";
 
-/** The customer's legal case for their statement, or null without one (D69). */
+/** The customer's legal case for their statement, or null without one (D74). */
 export function legalCaseForStatement(actor: Actor, customerId: string) {
   return statementLegalCase(legalDeps(getDb()), actor, customerId);
 }

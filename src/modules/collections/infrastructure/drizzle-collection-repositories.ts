@@ -345,7 +345,7 @@ export function drizzleOpeningBalanceRepository(executor: DbExecutor): OpeningBa
       const [rows, counted] = await Promise.all([
         select()
           .where(where)
-          .orderBy(asc(customers.comparisonName), asc(campaigns.startsOn), desc(openingBalances.createdAt))
+          .orderBy(asc(customers.code), asc(campaigns.startsOn), desc(openingBalances.createdAt))
           .limit(limit)
           .offset(offset),
         executor

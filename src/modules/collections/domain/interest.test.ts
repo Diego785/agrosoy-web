@@ -218,7 +218,7 @@ describe("payments cover interest first (D45)", () => {
   });
 });
 
-describe("payment agreements of legal cases (D69)", () => {
+describe("payment agreements of legal cases (D74)", () => {
   const agreement = {
     customerId: "roberto",
     campaignId: "w26",

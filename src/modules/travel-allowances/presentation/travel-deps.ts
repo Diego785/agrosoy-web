@@ -6,9 +6,11 @@ import { todayInBolivia } from "@/shared/presentation/business-date";
 import type { ExpenseReceiptDeps } from "../application/expense-receipt";
 import type { ExpenseReportDeps } from "../application/expense-report-use-cases";
 import type { MonthlyLimitDeps } from "../application/monthly-limits";
+import type { VehicleCostDeps } from "../application/vehicle-cost-use-cases";
 import type { VehicleDeps } from "../application/vehicle-use-cases";
 import { drizzleExpenseReportRepository } from "../infrastructure/drizzle-expense-report-repository";
 import { drizzleMonthlyLimitStore, drizzleTravelLookups } from "../infrastructure/drizzle-travel-lookups";
+import { drizzleVehicleCostRepository } from "../infrastructure/drizzle-vehicle-cost-repository";
 import { drizzleVehicleRepository } from "../infrastructure/drizzle-vehicle-repository";
 
 /** Composition roots for travel allowances (D68), on a transaction or the shared connection. */
@@ -37,6 +39,16 @@ export function vehicleDeps(executor: DbExecutor): VehicleDeps {
     vehicles: drizzleVehicleRepository(executor),
     lookups: drizzleTravelLookups(executor),
     audit: drizzleAuditTrail(executor),
+  };
+}
+
+export function vehicleCostDeps(executor: DbExecutor): VehicleCostDeps {
+  return {
+    costs: drizzleVehicleCostRepository(executor),
+    vehicles: drizzleVehicleRepository(executor),
+    files: drizzleFileStore(executor),
+    audit: drizzleAuditTrail(executor),
+    today: () => todayInBolivia(),
   };
 }
 

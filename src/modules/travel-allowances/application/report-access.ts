@@ -26,7 +26,7 @@ export async function visibleReport(
   return report;
 }
 
-/** Only the technician changes their report, and only while it is a draft (D30). */
+/** Only the technician sends or deletes their report, and only while it is a draft (D30). */
 export async function ownDraft(
   reports: Pick<ExpenseReportRepository, "findById">,
   actor: Actor,
@@ -43,6 +43,25 @@ export async function ownDraft(
 
 export function isOwnDraft(actor: Actor, report: Pick<ExpenseReport, "technician" | "status">): boolean {
   return report.status === "draft" && report.technician.id === actor.id && can(actor, "travel.report");
+}
+
+/**
+ * The technician changes their draft; whoever manages travel allowances also corrects, removes or
+ * adds expenses on any report until it is paid, without returning it (D68).
+ */
+export async function editableReport(
+  reports: Pick<ExpenseReportRepository, "findById">,
+  actor: Actor,
+  reportId: unknown,
+): Promise<ExpenseReport> {
+  if (!managesTravel(actor)) return ownDraft(reports, actor, reportId);
+  const report = await visibleReport(reports, actor, reportId);
+  if (report.status === "paid") throw new DomainError("INVALID_STATE", { status: report.status });
+  return report;
+}
+
+export function canEditReport(actor: Actor, report: Pick<ExpenseReport, "technician" | "status">): boolean {
+  return isOwnDraft(actor, report) || (managesTravel(actor) && report.status !== "paid");
 }
 
 /** "Favio Añez, semana del 30/11/2026": how the change log names a report. */

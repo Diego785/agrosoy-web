@@ -16,6 +16,7 @@ export async function expenseReceiptResponse(request: Request, expenseId: string
         { reports: drizzleExpenseReportRepository(db), files: drizzleFileStore(db) },
         actor,
         expenseId,
+        new URL(request.url).searchParams.get("side") ?? undefined,
       ),
     "factura.jpg",
   );

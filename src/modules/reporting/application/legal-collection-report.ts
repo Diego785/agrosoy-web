@@ -5,7 +5,7 @@ import { allLegalCases, type LegalDeps } from "@/modules/legal-collection/applic
 import { reportFilterFor } from "./report-filter";
 
 /**
- * Report 16: the legal department's cases (D69), with what each customer owes, the agreement and its
+ * Report 16: the legal department's cases (D74), with what each customer owes, the agreement and its
  * installments, narrowed by campaign, technician or customer. Whoever sees only their own figures
  * sees their own customers' cases (D62).
  */

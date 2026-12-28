@@ -48,6 +48,10 @@ export function drizzleLotRepository(executor: DbExecutor): LotRepository {
       const [row] = await executor.select(columns).from(lots).where(eq(lots.id, id));
       return row;
     },
+
+    async setExpiry(id, expiresOn) {
+      await executor.update(lots).set({ expiresOn }).where(eq(lots.id, id));
+    },
   };
 }
 
@@ -170,10 +174,15 @@ export function drizzleStockLedger(executor: DbExecutor): StockLedger {
 
     async warehouseBalances(warehouseId) {
       const rows = await executor
-        .select({ lotId: warehouseStock.lotId, quantity: warehouseStock.quantity })
+        .select({
+          lotId: warehouseStock.lotId,
+          presentationId: lots.presentationId,
+          quantity: warehouseStock.quantity,
+        })
         .from(warehouseStock)
+        .innerJoin(lots, eq(lots.id, warehouseStock.lotId))
         .where(and(eq(warehouseStock.warehouseId, warehouseId), sql`${warehouseStock.quantity} <> 0`));
-      return rows.map((row) => ({ lotId: row.lotId, quantity: Quantity.parse(row.quantity) }));
+      return rows.map((row) => ({ ...row, quantity: Quantity.parse(row.quantity) }));
     },
 
     async warehouseHasStock(warehouseId) {

@@ -59,8 +59,7 @@ export function drizzleStockReader(executor: DbExecutor): StockReader {
         )
         .orderBy(
           asc(warehouses.comparisonName),
-          asc(products.comparisonName),
-          asc(presentations.content),
+          asc(presentations.code),
           // Lots expiring first come first; those without an expiry last.
           sql`${lots.expiresOn} asc nulls last`,
           asc(lots.code),
@@ -81,7 +80,7 @@ export function drizzleStockReader(executor: DbExecutor): StockReader {
         .innerJoin(presentations, eq(presentations.id, lots.presentationId))
         .innerJoin(products, eq(products.id, presentations.productId))
         .where(gt(technicianStock.quantity, "0"))
-        .orderBy(asc(users.name), asc(products.comparisonName), asc(presentations.content), asc(lots.code));
+        .orderBy(asc(users.name), asc(presentations.code), asc(lots.code));
     },
 
     async inTransit() {
@@ -103,7 +102,7 @@ export function drizzleStockReader(executor: DbExecutor): StockReader {
         .innerJoin(presentations, eq(presentations.id, lots.presentationId))
         .innerJoin(products, eq(products.id, presentations.productId))
         .where(eq(warehouseTransfers.status, "in_transit"))
-        .orderBy(asc(warehouseTransfers.shippedOn), asc(products.comparisonName), asc(lots.code));
+        .orderBy(asc(warehouseTransfers.shippedOn), asc(presentations.code), asc(lots.code));
     },
 
     async presentation(id) {
@@ -127,16 +126,22 @@ export function drizzleStockReader(executor: DbExecutor): StockReader {
           sourceId: stockMovements.sourceId,
           reversesMovementId: stockMovements.reversesMovementId,
           createdByName: users.name,
+          noteStatus: deliveryNotes.status,
         })
         .from(stockMovements)
         .innerJoin(lots, eq(lots.id, stockMovements.lotId))
         .leftJoin(users, sql`${users.id}::text = ${stockMovements.createdBy}`)
+        .leftJoin(
+          deliveryNotes,
+          and(eq(stockMovements.sourceType, "delivery_note"), eq(deliveryNotes.id, stockMovements.sourceId)),
+        )
         .where(and(eq(stockMovements.warehouseId, warehouseId), eq(lots.presentationId, presentationId)))
         .orderBy(asc(stockMovements.movementDate), asc(stockMovements.seq));
-      return rows.map(({ sourceType, sourceId, reversesMovementId, ...row }) => ({
+      return rows.map(({ sourceType, sourceId, reversesMovementId, noteStatus, ...row }) => ({
         ...row,
         source: { type: sourceType, id: sourceId },
         isReversal: reversesMovementId !== null,
+        isCorrection: reversesMovementId !== null && noteStatus === "confirmed",
       }));
     },
 
@@ -154,6 +159,7 @@ export function drizzleStockReader(executor: DbExecutor): StockReader {
           reversesMovementId: stockMovements.reversesMovementId,
           createdByName: users.name,
           noteNumber: deliveryNotes.number,
+          noteStatus: deliveryNotes.status,
           customerName: customers.name,
         })
         .from(stockMovements)
@@ -168,12 +174,15 @@ export function drizzleStockReader(executor: DbExecutor): StockReader {
         .leftJoin(customers, eq(customers.id, deliveryNotes.customerId))
         .where(eq(stockMovements.technicianId, technicianId))
         .orderBy(asc(stockMovements.movementDate), asc(stockMovements.seq));
-      return rows.map(({ sourceType, sourceId, reversesMovementId, noteNumber, customerName, ...row }) => ({
-        ...row,
-        source: { type: sourceType, id: sourceId },
-        isReversal: reversesMovementId !== null,
-        note: customerName === null ? null : { number: noteNumber, customerName },
-      }));
+      return rows.map(
+        ({ sourceType, sourceId, reversesMovementId, noteNumber, noteStatus, customerName, ...row }) => ({
+          ...row,
+          source: { type: sourceType, id: sourceId },
+          isReversal: reversesMovementId !== null,
+          isCorrection: reversesMovementId !== null && noteStatus === "confirmed",
+          note: customerName === null ? null : { number: noteNumber, customerName },
+        }),
+      );
     },
 
     async technician(id) {

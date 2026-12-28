@@ -9,6 +9,7 @@ import type {
   NewProductInput,
   PresentationInput,
   ProductInput,
+  ProductLineInput,
   SavePricesInput,
 } from "../application/catalog-schemas";
 import {
@@ -19,6 +20,11 @@ import {
   setProductActive,
   updateProduct,
 } from "../application/catalog-use-cases";
+import {
+  createProductLine,
+  setProductLineActive,
+  updateProductLine,
+} from "../application/product-line-use-cases";
 import { catalogDeps } from "./catalog-deps";
 import { PRICES_PATH, PRODUCTS_PATH } from "./catalog-routes";
 
@@ -79,6 +85,42 @@ export async function setPresentationActiveAction(
     await withTransaction((tx) =>
       setPresentationActive(catalogDeps(tx), actor, productId, presentationId, isActive),
     );
+    revalidatePath(PRODUCTS_PATH, "layout");
+    return null;
+  });
+}
+
+export async function createProductLineAction(
+  input: ProductLineInput,
+): Promise<ActionResult<{ id: string }>> {
+  return runAction(async () => {
+    const actor = await requireActor();
+    const created = await withTransaction((tx) => createProductLine(catalogDeps(tx), actor, input));
+    revalidatePath(PRODUCTS_PATH, "layout");
+    return created;
+  });
+}
+
+export async function updateProductLineAction(
+  lineId: string,
+  input: ProductLineInput,
+): Promise<ActionResult<null>> {
+  return runAction(async () => {
+    const actor = await requireActor();
+    await withTransaction((tx) => updateProductLine(catalogDeps(tx), actor, lineId, input));
+    // Prices and reports name the line too.
+    revalidatePath("/", "layout");
+    return null;
+  });
+}
+
+export async function setProductLineActiveAction(
+  lineId: string,
+  isActive: boolean,
+): Promise<ActionResult<null>> {
+  return runAction(async () => {
+    const actor = await requireActor();
+    await withTransaction((tx) => setProductLineActive(catalogDeps(tx), actor, lineId, isActive));
     revalidatePath(PRODUCTS_PATH, "layout");
     return null;
   });

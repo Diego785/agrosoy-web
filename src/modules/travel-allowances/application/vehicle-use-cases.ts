@@ -43,19 +43,22 @@ export async function vehicleFormOptions(
 }
 
 /**
- * The vehicles an expense can name: the active ones, and the one it already has. The technician's
- * own vehicle comes first, as the one they usually mean.
+ * The vehicles an expense can name: the active ones, and the one it already has. The report's
+ * technician's own vehicle comes first, as the one they usually mean, also when administration is
+ * the one adding the expense.
  */
 export async function expenseVehicleOptions(
   deps: Pick<VehicleDeps, "vehicles">,
   actor: Actor,
   keepId: string | null = null,
+  technicianId: string = actor.id,
 ): Promise<{ id: string; name: string }[]> {
   if (!can(actor, "travel.manage")) assertCan(actor, "travel.report");
   const all = await deps.vehicles.list();
+  const ownFirst = (vehicle: (typeof all)[number]) => Number(vehicle.personInCharge?.id === technicianId);
   return all
     .filter((vehicle) => vehicle.isActive || vehicle.id === keepId)
-    .toSorted((a, b) => Number(b.personInCharge?.id === actor.id) - Number(a.personInCharge?.id === actor.id))
+    .toSorted((a, b) => ownFirst(b) - ownFirst(a))
     .map((vehicle) => ({
       id: vehicle.id,
       name: vehicle.personInCharge ? `${vehicle.name} (${vehicle.personInCharge.name})` : vehicle.name,

@@ -63,7 +63,7 @@ export async function loadDigestSources(
  * Administration (`inventory.manage`) gets the same for warehouses nobody keeps, and transfers in
  * transit more than 3 days anywhere; whoever collects (`payments.manage`), the customers with
  * overdue debt (D37); whoever manages legal collection, the agreements' installments overdue or due
- * within 7 days (D69).
+ * within 7 days (D74).
  */
 export async function digestFor(sources: DigestSources, actor: Actor, today: string): Promise<Digest> {
   const sees = can(actor, "inventory.view");

@@ -33,7 +33,7 @@ export function followUpPath(
   return target ? `${path}?customer=${target.customerId}&campaign=${target.campaignId}` : path;
 }
 
-/** Correcting an imported note's prices or quantities (D60). */
+/** Correcting a confirmed delivery's quantities, prices or campaign (D60, D69). */
 export function correctNotePath(noteId: string): string {
   return `${notePath(noteId)}/correct`;
 }

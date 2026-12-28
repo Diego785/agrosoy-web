@@ -17,7 +17,7 @@ export default function EditExpensePage({ params }: PageProps<"/travel/[id]/expe
       <PageHeader back={{ href: EXPENSE_REPORTS_PATH, label: "Viáticos" }} title="Editar gasto" />
       <FreshForm>
         <Suspense fallback={<EditExpenseSkeleton />}>
-          <RequirePermission permission="travel.report">
+          <RequirePermission permission={["travel.report", "travel.manage"]}>
             <EditExpense params={params} />
           </RequirePermission>
         </Suspense>

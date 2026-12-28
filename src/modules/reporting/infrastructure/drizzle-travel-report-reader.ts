@@ -5,6 +5,7 @@ import {
   expenseReports,
   travelExpenses,
   travelMonthlyLimits,
+  vehicleCosts,
   vehicles,
 } from "@/modules/travel-allowances/infrastructure/travel.tables";
 import type { DbExecutor } from "@/shared/infrastructure/db/client";
@@ -54,6 +55,34 @@ export function drizzleTravelReportReader(executor: DbExecutor): TravelReportRea
         vehicle: row.vehicleId
           ? { id: row.vehicleId, name: row.vehicleName ?? "", personInCharge: row.personName }
           : null,
+      }));
+    },
+
+    async vehicleCosts(filter) {
+      const rows = await executor
+        .select({
+          costDate: vehicleCosts.costDate,
+          category: vehicleCosts.category,
+          amount: vehicleCosts.amount,
+          vehicleId: vehicles.id,
+          vehicleName: vehicles.name,
+          personName: person.name,
+        })
+        .from(vehicleCosts)
+        .innerJoin(vehicles, eq(vehicles.id, vehicleCosts.vehicleId))
+        .leftJoin(person, eq(person.id, vehicles.personInChargeId))
+        .where(
+          and(
+            filter.from ? gte(vehicleCosts.costDate, filter.from) : undefined,
+            filter.to ? lte(vehicleCosts.costDate, filter.to) : undefined,
+          ),
+        )
+        .orderBy(asc(vehicleCosts.costDate));
+      return rows.map((row) => ({
+        costDate: row.costDate,
+        category: row.category,
+        amount: row.amount,
+        vehicle: { id: row.vehicleId, name: row.vehicleName, personInCharge: row.personName },
       }));
     },
 

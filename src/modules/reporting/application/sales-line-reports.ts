@@ -7,7 +7,6 @@ import {
   measureDelivered,
   measureOf,
   type ContentUnit,
-  type ProductLine,
   type SaleUnit,
 } from "@/modules/catalog/domain/product";
 import { commercialValue, type FreeReason } from "@/modules/sales/domain/delivery-note";
@@ -20,7 +19,7 @@ type CampaignRef = { id: string; season: Season; year: number };
 export type LinePresentation = {
   presentationCode: string;
   productName: string;
-  line: ProductLine;
+  line: string;
   content: string;
   unit: ContentUnit;
   saleUnit: SaleUnit;
@@ -69,7 +68,7 @@ export async function salesByProduct(deps: ReportDeps, actor: Actor, input: unkn
     .filter((row) => !row.quantity.isZero() || !row.amount.isZero())
     .toSorted(
       (a, b) =>
-        a.line.localeCompare(b.line) ||
+        a.line.localeCompare(b.line, "es") ||
         a.productName.localeCompare(b.productName, "es") ||
         a.presentationCode.localeCompare(b.presentationCode),
     );

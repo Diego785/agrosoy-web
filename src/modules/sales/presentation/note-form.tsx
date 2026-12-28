@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { noteCampaigns } from "@/modules/campaigns/domain/campaign";
 import { campaignLabel } from "@/modules/campaigns/presentation/campaign-labels";
 import { measureDelivered, measureOf } from "@/modules/catalog/domain/product";
+import { formatCustomerCode } from "@/modules/customers/domain/customer";
 import { presentationLabel, quantityUnitLabel } from "@/modules/catalog/presentation/catalog-labels";
 import { ExchangeRate } from "@/shared/domain/exchange-rate";
 import { Money } from "@/shared/domain/money";
@@ -289,7 +290,7 @@ export const NoteForm = resetOnLeave(function NoteForm({ options, today, draft }
                 <NativeSelectOption value="">Elegir cliente…</NativeSelectOption>
                 {options.customers.map((option) => (
                   <NativeSelectOption key={option.id} value={option.id}>
-                    {String(option.code).padStart(4, "0")} · {option.name}
+                    {formatCustomerCode(option.code)} · {option.name}
                   </NativeSelectOption>
                 ))}
               </NativeSelect>

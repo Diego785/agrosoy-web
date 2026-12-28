@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { EXPENSE_CATEGORIES, EXPENSE_REPORT_STATUSES, PAYERS } from "../domain/expense-report";
+import {
+  EXPENSE_CATEGORIES,
+  EXPENSE_REPORT_STATUSES,
+  PAYERS,
+  VEHICLE_COST_CATEGORIES,
+} from "../domain/expense-report";
 
 // Shared by the travel-allowance forms and the use cases; the messages are shown next to the fields.
 
@@ -82,6 +87,20 @@ export const vehicleSchema = z.object({
 });
 
 export type VehicleInput = z.input<typeof vehicleSchema>;
+
+/** A vehicle cost Agrosoil paid outside any report: always the company's, never reimbursed. */
+export const vehicleCostSchema = z.object({
+  costDate: isoDate,
+  category: z.enum(VEHICLE_COST_CATEGORIES, { error: "Elige el tipo de gasto." }),
+  vehicleId: z.uuid({ error: "Elige el vehículo." }),
+  amount: bolivianos("Escribe el monto, por ejemplo 150 o 150.50.").refine((value) => Number(value) > 0, {
+    error: "El monto tiene que ser mayor a cero.",
+  }),
+  controlCode: optionalText(100),
+  description: optionalText(300),
+});
+
+export type VehicleCostInput = z.input<typeof vehicleCostSchema>;
 
 export const monthlyLimitSchema = z.object({
   amount: bolivianos("Escribe el límite, por ejemplo 4800."),

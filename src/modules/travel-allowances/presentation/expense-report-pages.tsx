@@ -1,8 +1,6 @@
 import { ChevronRightIcon, ReceiptIcon } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { PhotoButtons } from "@/modules/files/presentation/photo-buttons";
 import { requireActor } from "@/modules/identity/presentation/current-user";
 import { can } from "@/shared/application/permissions";
 import { isDomainError } from "@/shared/domain/domain-error";
@@ -56,6 +54,7 @@ import {
   ReturnReportButton,
   StartExpenseReportForm,
 } from "./expense-report-forms";
+import { ReceiptPhotoButtons, ReceiptThumbnails } from "./receipt-photos";
 import {
   approveExpenseReportAction,
   attachExpenseReceiptAction,
@@ -65,7 +64,7 @@ import {
   submitExpenseReportAction,
 } from "./travel-actions";
 import { expenseReportDeps, vehicleDeps } from "./travel-deps";
-import { CATEGORY_LABELS, REPORT_STATUS_LOOK, weekLabel } from "./travel-labels";
+import { CATEGORY_LABELS, REPORT_STATUS_LOOK, weekdayName, weekLabel } from "./travel-labels";
 import {
   EXPENSE_REPORTS_PATH,
   expensePath,
@@ -319,36 +318,35 @@ function Trail({ report }: { report: ExpenseReportView }) {
 }
 
 function ExpenseItem({ report, expense }: { report: ExpenseReportView; expense: TravelExpense }) {
+  // The section already names the category, so the date leads (the paper form's sections).
   const details = [
-    formatDate(expense.expenseDate),
     expense.vehicle?.name,
     expense.odometer !== null && `${expense.odometer.toLocaleString("es-BO")} km`,
-    expense.controlCode && `Cód. ${expense.controlCode}`,
+    expense.controlCode && `N° ${expense.controlCode}`,
   ].filter(Boolean);
-  const receipt = expense.receiptId ? expenseReceiptPath(expense.id, expense.receiptId) : null;
   return (
     <li className="flex gap-3 p-4">
-      {receipt ? (
-        <a
-          href={receipt}
-          target="_blank"
-          rel="noopener"
-          className="relative size-16 shrink-0 overflow-hidden rounded-md border bg-muted"
-        >
-          {/* Not optimized: the photo is behind the session, and it is already reduced (D67). */}
-          <Image src={receipt} alt="Factura" fill unoptimized sizes="4rem" className="object-cover" />
-        </a>
-      ) : (
-        <span className="flex size-16 shrink-0 items-center justify-center rounded-md border border-dashed text-muted-foreground">
-          <ReceiptIcon className="size-5" aria-label="Sin foto" />
-        </span>
-      )}
+      <ReceiptThumbnails
+        front={expense.receiptId && expenseReceiptPath(expense.id, expense.receiptId)}
+        back={expense.receiptBackId && expenseReceiptPath(expense.id, expense.receiptBackId, "back")}
+      />
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="font-medium">{CATEGORY_LABELS[expense.category]}</p>
-            <p className="text-xs text-muted-foreground tabular-nums">{details.join(" · ")}</p>
+            <p className="font-medium tabular-nums">
+              {expense.category === "food" && `${weekdayName(expense.expenseDate)} `}
+              {formatDate(expense.expenseDate)}
+            </p>
+            {details.length > 0 && (
+              <p className="text-xs text-muted-foreground tabular-nums">{details.join(" · ")}</p>
+            )}
             {expense.description && <p className="text-sm">{expense.description}</p>}
+            {expense.corrected && (
+              <p className="text-xs text-muted-foreground">
+                Corregido por {expense.corrected.byName ?? "administración"} el{" "}
+                {formatDateTime(expense.corrected.at)}
+              </p>
+            )}
           </div>
           <div className="flex shrink-0 flex-col items-end gap-1">
             <span className="font-medium tabular-nums">{bs(expense.amount)}</span>
@@ -357,11 +355,17 @@ function ExpenseItem({ report, expense }: { report: ExpenseReportView; expense: 
         </div>
         {report.allowed.edit && (
           <div className="flex flex-wrap items-center gap-2">
-            <PhotoButtons
-              hasPhoto={expense.receiptId !== null}
-              upload={attachExpenseReceiptAction.bind(null, report.id, expense.id)}
-              remove={removeExpenseReceiptAction.bind(null, report.id, expense.id)}
-              removeLabel="Quitar foto"
+            <ReceiptPhotoButtons
+              hasFront={expense.receiptId !== null}
+              hasBack={expense.receiptBackId !== null}
+              upload={{
+                front: attachExpenseReceiptAction.bind(null, report.id, expense.id, "front"),
+                back: attachExpenseReceiptAction.bind(null, report.id, expense.id, "back"),
+              }}
+              remove={{
+                front: removeExpenseReceiptAction.bind(null, report.id, expense.id, "front"),
+                back: removeExpenseReceiptAction.bind(null, report.id, expense.id, "back"),
+              }}
             />
             <Link
               href={expensePath(report.id, expense.id)}
@@ -372,7 +376,7 @@ function ExpenseItem({ report, expense }: { report: ExpenseReportView; expense: 
             <ConfirmButton
               label="Quitar"
               title="¿Quitar este gasto?"
-              description="Se borra del informe junto con la foto de su factura."
+              description="Se borra del informe junto con las fotos de su factura."
               confirm="Quitar"
               variant="destructive"
               run={removeExpenseAction.bind(null, report.id, expense.id)}
@@ -382,6 +386,14 @@ function ExpenseItem({ report, expense }: { report: ExpenseReportView; expense: 
       </div>
     </li>
   );
+}
+
+/** Everything in the section, whoever paid it, as the paper form's section total. */
+function categoryTotal(expenses: readonly TravelExpense[]): string {
+  return Money.sum(
+    expenses.map((expense) => Money.parse(expense.amount, "BOB")),
+    "BOB",
+  ).toDecimalString();
 }
 
 function Summary({ report }: { report: ExpenseReportView }) {
@@ -446,7 +458,9 @@ export async function ExpenseReportDetail({ params }: { params: Promise<{ id: st
   const report = await loadReport(actor, id);
   const week = weekOf(report.weekStart);
   const { allowed } = report;
-  const vehicles = allowed.edit ? await expenseVehicleOptions(vehicleDeps(getDb()), actor) : [];
+  const vehicles = allowed.edit
+    ? await expenseVehicleOptions(vehicleDeps(getDb()), actor, null, report.technician.id)
+    : [];
   const today = todayInBolivia();
   const defaultDate = today >= week.start && today <= week.end ? today : week.start;
   const fileName = `viaticos-${fileSlug(report.technician.name)}-${report.weekStart}.pdf`;
@@ -482,16 +496,34 @@ export async function ExpenseReportDetail({ params }: { params: Promise<{ id: st
 
       <section className="flex flex-col gap-3">
         <h3 className="text-sm font-semibold">Gastos</h3>
+        {allowed.edit && !allowed.submit && (
+          <p className="text-sm text-muted-foreground">
+            Puedes corregir, quitar o agregar gastos mientras el informe no esté pagado, sin devolverlo al
+            técnico. Cada cambio queda en el registro de cambios con tu nombre.
+          </p>
+        )}
         {report.expenses.length === 0 ? (
           <p className="rounded-xl border border-dashed bg-card/60 px-5 py-6 text-center text-sm text-muted-foreground">
             {allowed.edit ? "Anota cada gasto con su factura; la foto se agrega en el gasto." : "Sin gastos."}
           </p>
         ) : (
-          <ul className="divide-y rounded-xl border bg-card shadow-xs">
-            {report.expenses.map((expense) => (
-              <ExpenseItem key={expense.id} report={report} expense={expense} />
-            ))}
-          </ul>
+          EXPENSE_CATEGORIES.map((category) => {
+            const expenses = report.expenses.filter((expense) => expense.category === category);
+            if (expenses.length === 0) return null;
+            return (
+              <section key={category} className="flex flex-col gap-2">
+                <h4 className="flex items-baseline justify-between gap-3 text-sm font-semibold">
+                  {CATEGORY_LABELS[category]}
+                  <span className="font-medium tabular-nums">{bs(categoryTotal(expenses))}</span>
+                </h4>
+                <ul className="divide-y rounded-xl border bg-card shadow-xs">
+                  {expenses.map((expense) => (
+                    <ExpenseItem key={expense.id} report={report} expense={expense} />
+                  ))}
+                </ul>
+              </section>
+            );
+          })
         )}
       </section>
 
@@ -504,19 +536,19 @@ export async function ExpenseReportDetail({ params }: { params: Promise<{ id: st
 
       <Summary report={report} />
 
-      {(allowed.edit || allowed.approve || allowed.returnIt || allowed.pay) && (
+      {(allowed.submit || allowed.approve || allowed.returnIt || allowed.pay) && (
         <section className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-5 shadow-xs">
           <p className="w-full text-sm text-muted-foreground sm:w-auto sm:flex-1">
-            {allowed.edit &&
+            {allowed.submit &&
               "Cuando esté completo, envíalo: ya no se podrá cambiar salvo que te lo devuelvan."}
             {allowed.approve &&
               "Revisa los gastos y sus facturas; si algo no está bien, devuélvelo al técnico."}
             {allowed.pay &&
               `${settlementText(report.totals.balance)}; al marcarlo pagado, el informe queda cerrado.`}
           </p>
-          {allowed.edit && <DeleteReportButton reportId={report.id} />}
+          {allowed.submit && <DeleteReportButton reportId={report.id} />}
           {allowed.returnIt && <ReturnReportButton reportId={report.id} />}
-          {allowed.edit && (
+          {allowed.submit && (
             <ConfirmButton
               label="Enviar"
               variant="outline"
@@ -548,7 +580,7 @@ export async function ExpenseReportDetail({ params }: { params: Promise<{ id: st
           )}
         </section>
       )}
-      {!allowed.edit &&
+      {!allowed.submit &&
         can(actor, "travel.report") &&
         report.technician.id === actor.id &&
         report.status !== "paid" && (
@@ -579,7 +611,12 @@ export async function EditExpense({ params }: { params: Promise<{ id: string; ex
   const report = await loadReport(actor, id);
   const expense = report.expenses.find((candidate) => candidate.id === expenseId);
   if (!expense || !report.allowed.edit) notFound();
-  const vehicles = await expenseVehicleOptions(vehicleDeps(getDb()), actor, expense.vehicle?.id ?? null);
+  const vehicles = await expenseVehicleOptions(
+    vehicleDeps(getDb()),
+    actor,
+    expense.vehicle?.id ?? null,
+    report.technician.id,
+  );
   return (
     <section className="flex max-w-4xl flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
       <p className="text-sm text-muted-foreground">{reportWeek(report.weekStart)}</p>

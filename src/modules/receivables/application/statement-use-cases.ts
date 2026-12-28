@@ -3,6 +3,7 @@ import type { Actor } from "@/shared/application/actor";
 import { assertCan } from "@/shared/application/permissions";
 import { validateInput } from "@/shared/application/validate-input";
 import { DomainError } from "@/shared/domain/domain-error";
+import { ExchangeRate } from "@/shared/domain/exchange-rate";
 import { Money } from "@/shared/domain/money";
 import { effectiveDueOn } from "@/modules/campaigns/domain/campaign";
 import {
@@ -14,6 +15,7 @@ import {
 import { customerIdentification } from "@/modules/customers/domain/customer";
 import { isInterestConcept } from "@/modules/collections/domain/payment";
 import { aging, withoutReversedPairs } from "../domain/aging";
+import { bolivianBalance } from "../domain/bolivian-balance";
 import { overdueByCampaign, totalOverdue } from "../domain/overdue";
 import { collectedPerMille, ledgerTotals } from "../domain/statement";
 import { shareByTechnician, type ShareEntry, type SharedEntry } from "../domain/technician-share";
@@ -92,20 +94,21 @@ export async function portfolioStatement(
       const overdue = totalOverdue(
         overdueByCampaign(own.map(asMoney), (campaignId) => dueOf(customer.id, campaignId)?.dueOn, today),
       );
-      return { key: customer.id, name: customer.name, totals, over90, overdue };
+      return { key: customer.id, code: customer.code, name: customer.name, totals, over90, overdue };
     })
     .filter(
       (row) =>
         filter.status === "all" ||
         (filter.status === "owing" ? row.totals.status === "owing" : row.overdue.isPositive()),
     )
-    .toSorted((a, b) => a.name.localeCompare(b.name, "es"));
+    .toSorted((a, b) => a.code - b.code);
   const totals = ledgerTotals(rows.flatMap((row) => (byCustomer.get(row.key) ?? []).map(asMoney)));
 
   return {
     source: LEDGER_SOURCE,
     customers: rows.map((row) => ({
       key: row.key,
+      code: row.code,
       name: row.name,
       totals: totalsView(row.totals),
       over90: row.over90.isPositive() ? row.over90.toDecimalString() : null,
@@ -140,14 +143,17 @@ export async function customerStatement(
   const idsOf = (type: LedgerRow["source"]["type"]) => [
     ...new Set(entries.filter((entry) => entry.source.type === type).map((entry) => entry.source.id)),
   ];
-  const [notes, payments, charges, openings] = await Promise.all([
+  const today = deps.today();
+  const [notes, payments, charges, openings, { paidNotes }, rateInForce] = await Promise.all([
     deps.statements.notes(idsOf("delivery_note")),
     deps.statements.payments(idsOf("payment")),
     deps.statements.charges(idsOf("charge")),
     deps.statements.openingBalances(idsOf("opening_balance")),
+    deps.statements.shareDetails({ noteIds: [], paymentIds: idsOf("payment"), chargeIds: [] }),
+    deps.statements.rateInForce(id, today),
   ]);
 
-  // Payments cover interest before capital (D45), or capital first under a payment agreement (D69):
+  // Payments cover interest before capital (D45), or capital first under a payment agreement (D74):
   // each campaign's split, from its standing entries.
   const splits = new Map<string, DebtSplit>();
   const standing = standingEntries(
@@ -265,7 +271,19 @@ export async function customerStatement(
     return [{ ...base, kind: kindOf(entry), amount: signed(entry) }];
   });
 
-  const today = deps.today();
+  const parseRate = (rate: string | null | undefined) => (rate ? ExchangeRate.parse(rate) : null);
+  const bolivian = bolivianBalance(
+    standing.map((entry) => {
+      const noteId = entry.source.type === "delivery_note" ? entry.source.id : null;
+      return {
+        ...entry,
+        noteId,
+        paidNoteId: paidNotes.get(`${entry.source.id}|${entry.campaignId}`) ?? null,
+        rate: noteId ? parseRate(notes.get(noteId)?.exchangeRate) : null,
+      };
+    }),
+    parseRate(rateInForce),
+  );
   const dueOf = dueDates(campaigns, extensions);
   const overdue = overdueByCampaign(
     entries.map(asMoney),
@@ -301,6 +319,10 @@ export async function customerStatement(
     byCampaign,
     aging: agingView(aging(withoutReversedPairs(entries).map(asMoney), today)),
     overdue: totalOverdue(overdue).toDecimalString(),
+    bolivian: bolivian && {
+      balance: bolivian.balance.toDecimalString(),
+      rateInForce: bolivian.usesRateInForce ? rateInForce : null,
+    },
     campaigns,
   };
 }

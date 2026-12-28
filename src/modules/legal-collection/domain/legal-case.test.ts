@@ -35,7 +35,7 @@ const installment = (dueOn: string, kind: Installment["kind"], amount: string): 
   amount: usd(amount),
 });
 
-describe("past interest of an overdue campaign (D69)", () => {
+describe("past interest of an overdue campaign (D74)", () => {
   const settings = { ratePercent: "3", graceDays: 30 };
   const months = (
     entries: InterestEntry[],
@@ -95,7 +95,7 @@ describe("past interest of an overdue campaign (D69)", () => {
   });
 });
 
-describe("payment agreements (D69)", () => {
+describe("payment agreements (D74)", () => {
   const terms = (installments: Installment[], interest = "3000") =>
     agreementTerms({ agreedOn: "2027-01-10", capital: usd("20000"), interest: usd(interest), installments });
 
@@ -215,7 +215,7 @@ describe("monthly installments", () => {
   });
 });
 
-describe("interest an agreement charges ahead (D69)", () => {
+describe("interest an agreement charges ahead (D74)", () => {
   const rows = (months: ReturnType<typeof agreementInterestMonths>) =>
     months.map((row) => [row.month, row.base.toDecimalString(), row.amount.toDecimalString()]);
 

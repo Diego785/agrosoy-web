@@ -111,7 +111,7 @@ describe("charges", () => {
   });
 });
 
-describe("allocation in a given order (D69)", () => {
+describe("allocation in a given order (D74)", () => {
   it("fills the pieces in order and gives a campaign that comes up twice one credit", () => {
     const allocations = allocateInOrder(
       Money.parse("700"),

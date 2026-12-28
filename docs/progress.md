@@ -3,6 +3,182 @@
 What has been done, newest first. Each working session adds an entry, so the next one can pick
 up without re-reading the whole history.
 
+## 2026-12-28 (branch `fix/statement-exchange-rate`, from `main` at `4f4670a`)
+
+- **The statement's PDF shows the exchange rate (D73):** a "T/C" column, as on screen, and the debt
+  in bolivianos on both, each note at its own rate. Asked by administration on 24 December.
+- Checked on screen and in the PDF with the manual's fictional data.
+- **Next:** merge into `main`, push and update the server (no migration). Then legal collection,
+  with administration's answers of 24 December (`audios-24-dic/`, outside the repo).
+
+## 2026-12-22 (branch `fix/december-feedback-3`, from `main` at `fb4aba6`)
+
+What administration raised on 21 and 22 December while counting its warehouses.
+
+- **"Corregir vencimiento" (D71):** Inventario → Stock corrects a lot's expiry, with a reason, in
+  every warehouse at once. The change log shows both dates and the reason.
+- **Partial counts say what they do:** what is entered replaces the stock of the chosen products
+  instead of adding to it, and a lot left out ends at zero.
+- **"También vende" (D72):** a user who isn't a technician can be chosen as one in customers, notes,
+  withdrawals and reports (`users.sells`, migration 0046). Travel allowances stay with technicians.
+- Checked on screen against the manual's fictional data. The 244 unit and 257 integration tests
+  passed, the integration ones on a throwaway Postgres in memory.
+- **Known gap:** a count or a purchase that gives another expiry for a lot that has one still keeps
+  the first without saying so.
+- **Waiting on administration:** correct the two products mixed up in the opening count with a
+  partial count, before typing the notes since the 17th.
+- **Legal collection's branch:** its migration becomes 0047 when `main` is merged into it.
+- **Next:** merge into `main`, push and update the server (backup first: one migration).
+
+## 2026-12-18 (branch `fix/december-feedback-2`, from `main` at `f10d0a2`)
+
+`fix/december-feedback` merged into `main`, pushed and running on staging. What administration and
+David raised that day, built as fixes; legal collection still comes after.
+
+- **"Corregir" on any confirmed delivery (D69):** administration fixes each line's quantity and
+  price, and the campaign, with a reason. The debt is reversed and posted again on the note's date,
+  and a note that took stock gives back and takes again only what changed, which the kardex marks
+  "(corrección)". Customer, date and products still mean voiding the note.
+- **The back of an invoice (D68 amended):** a travel expense and a vehicle cost take a second,
+  optional photo. Built our way; administration hasn't said how it wants it.
+- **Product lines (D70):** Productos → Líneas, where administration adds, renames and deactivates
+  them, with a mark for the ones report 1 leaves out of "Sin agroquímicos" (`product_lines`,
+  migration 0045). Rehearsed on staging's copy of the 17th: every product row and the sales of each
+  line came out the same.
+- Each was checked on screen against the manual's fictional data. With the machine short of memory,
+  the integration tests for D70 timed out emptying the tables between tests; all 252 passed on a
+  throwaway Postgres with its data in memory (`--tmpfs`, through `TEST_DATABASE_URL`).
+- **Waiting on administration, not on us:** the remark on product descriptions, and the opening count
+  of Almacén Central whose reason reads "PRUEBA".
+- **Email (D66):** nothing is sent yet. Production needs a mail account of Agrosoil's (a Gmail with
+  an app password is enough) in its `.env`, and real addresses in the users' profiles.
+- **Legal collection's branch:** its `0042_legal_collection` becomes 0046 when `main` is merged into
+  it.
+- **Next:** merge into `main`, push and update staging (backup first: one migration); the certificate
+  for `staging.agrosoil.marketia.store`, whose DNS record exists; then the switch to production.
+
+## 2026-12-17, evening (branch `fix/december-feedback`, from `main` at `a66a5e6`)
+
+Administration's and David's remarks of the 17th, built as fixes; legal collection comes after.
+
+- **Codes as administration knows them:** customer codes show with three digits (`042`), and
+  customers and products are listed by code in notes, conversions, the portfolio, the catalog and
+  every inventory screen and report.
+- **Travel report like the spreadsheet (D68 amended):** the page and the PDF go by category in the
+  spreadsheet's order, each with its own columns and total (odometer for fuel, day of the week for
+  food, vehicle and both payers for vehicle costs); the PDF is portrait. An expense administration
+  added or changed says "Corregido por" with name and time (`corrected_by`, `corrected_at`,
+  migration 0042); the technician's own change drops it.
+- **Withdrawals (D55 amended):** none dated before the warehouse's opening count (Santa Rosa's was
+  dated the 10th against an opening of the 16th).
+- **Partial counts (D53 amended):** administration picks the products when opening a count; only
+  those are entered and compared, and the rest of the warehouse stays as it is. A warehouse's first
+  count is always complete (`stock_count_products`, migration 0043).
+- **Vehicle costs outside the reports (D68 amended):** Viáticos → Gastos de vehículos, where
+  administration records what Agrosoil pays directly, with the invoice's photo, beside the vehicle
+  costs of reports already sent; report 15 adds them to the Agrosoil column (`vehicle_costs`,
+  migration 0044).
+- Checked on screen against the manual's fictional data: the report page and PDF, the partial count
+  (form, page, list), the vehicle costs (form, list, report 15).
+- `pnpm check` passed for each commit; on this slow machine a few unrelated files timed out once
+  and passed when run again.
+- **Waiting:** two photos per expense (front and back of the invoice), until administration sends
+  the photo; the remark on product descriptions.
+- **Legal collection's branch:** main now has migrations 0042–0044, so its `0042_legal_collection`
+  becomes 0045 when `main` is merged into it.
+- **Next:** merge into `main`, push and update staging (backup first: three migrations); then pin
+  production; then legal collection.
+
+## 2026-12-17 (branch `fix/administration-feedback`, from `main`)
+
+- **Administration's audios of 16 December** (count of Santa Rosa, first real travel reports):
+  - **Counts (D53 amended):** a warehouse's first count shows "Stock inicial" and says it will be
+    the opening stock from the moment it is opened, not only once approved; the repository works it
+    out (`isOpening`) while no count of the warehouse is approved. The system's column is "Antes del
+    conteo", and the review line no longer says the keeper finished, since administration may count.
+  - **Travel allowances (D68 amended):** "Código de control" is "N° de factura o recibo" on the form,
+    the report and the PDF (same column). A report isn't sent while the week's first or last fuel
+    load lacks the odometer (`fuelLoadsMissingOdometer`); the form says so under the field.
+  - Tests: the opening flag before approval and after a cancellation, the odometer rule (domain and
+    the whole flow); a report-14 test now gives its fuel load an odometer.
+- **Data in staging:** the zones Chiquitos and Cuatro Cañadas, created by us at the start, renamed
+  Norte and Este in the app (administration asked for those two on 7 November).
+- **New request, outside the scope:** vehicle costs Agrosoil pays outside any report, entered by
+  administration or the keeper. Waits for David's decision.
+- **Production rehearsal on the server** (P2, P4, P5): production's folder and `.env`, staging's
+  backup of 15 December restored, the app healthy on `69fe72e`. Nobody reaches it yet.
+- **Clean-up before production opens** (`deploy/cleanup-demo-data.sql`, README step S3b): removes the
+  276 notes voided by undone conversions, the developer's and David's test notes, receipts, charges
+  and the count cancelled on 11 December, with their ledger entries and reversals, allocations,
+  photos, change-log rows and every session. It stops if a real balance or the stock would move; only
+  the customer of test notes 1000 and 2000 changes (US$ 850). Receipt 6, a real payment allocated to
+  a note an undone conversion voided, keeps its campaign and amount without that note. Rehearsed on
+  staging's backup of 15 December: a dry run, the real run, and a second run refused.
+- **Switch without staging's name:** if David's DNS record isn't there yet, production goes live and
+  staging waits, stopped (README, S4).
+- **Afternoon (branch `fix/no-staging-banner`):** `main` pushed and production pinned on `2324a5c`
+  (healthy, migrations applied). Santa Rosa's opening count had 80 units of 4-Energy lot 20230901
+  from a report of 8 December; 40 had been sold on 10 December with notes older than the opening,
+  and administration had recorded and then voided a withdrawal to bring them down.
+  `deploy/fix-santa-rosa-opening.sql` set the opening to 40 and removed the voided withdrawal on
+  staging (rehearsed on that day's backup; only those rows changed). The banner is gone (D14
+  amended): for Agrosoil there is one system, so staging takes each version too.
+- **Ideas from the afternoon, not built:** a partial count (administration picks the products; the
+  rest of the warehouse isn't touched), to correct one product without recounting the warehouse;
+  rejecting a withdrawal dated before the warehouse's opening stock. Administration has another
+  remark on product descriptions, to be asked about.
+- **Next:** staging on the new version, and the switch.
+
+## 2026-12-15 (branch `feature/production`, from `main`)
+
+- **Production from staging's data (D14 amended):** administration has worked on staging as the real
+  system, and will do this week's warehouse count there, so production starts as a copy of staging's
+  database, on the same server. Production takes `agrosoil.marketia.store` and staging moves to
+  `staging.agrosoil.marketia.store`, with the same data, for trying things.
+  - Staging's banner: "Sistema de pruebas: lo que registres aquí no es real." on every page, the sign-in
+    included, read from `ENVIRONMENT` at run time after `connection()`, so the one image serves
+    both environments. Hidden when printing.
+  - `deploy/`: `agrosoy-production.https.conf` (the current name and certificate),
+    `agrosoy-staging.https.conf` on the new name, `agrosoy-staging.http.conf` as a challenge-only
+    file to get staging's certificate before the day without touching the live site,
+    `row-counts.sql` to compare both databases, and `.env.example` values for each.
+  - `deploy/README.md`, "Production and staging": preparation (DNS, production's folder and `.env`,
+    staging's certificate, production's version, a rehearsal) and the switch day (close staging,
+    back it up, restore in production, compare rows, one nginx reload, staging on its new name and
+    version, production's backups). Staging gets the banner only that day: before it, administration
+    still works on staging and would read that their entries aren't real. Also how to release a version (staging follows `main`,
+    production pins the SHA) and how to refresh staging from production.
+  - Rehearsed locally on staging's copy (`agrosoy_s5_rehearsal`): restoring its dump into an empty
+    Postgres 16 and over an older copy with data (`agrosoy_s4_rehearsal2`) gave no errors and the
+    same rows in all 55 tables.
+- **Outside the repo this week (14 December):** the website template for Agrosoil on Netlify
+  (noindex), and the customer messaging document for another of David's prospects.
+- **Merged into `main`** with `feature/travel-admin-edits` and `fix/manual-findings`, and pushed.
+- **Next:** David creates the DNS record for `staging.agrosoil`; meanwhile production's folder and
+  a rehearsal (P2, P4, P5) and the clean-up of the demo data before production opens. Then a switch
+  date with administration, after this week's count.
+
+## 2026-12-14 (branch `feature/travel-admin-edits`, from `main`)
+
+- **Administration corrects travel reports (D68 amended),** as promised in the reply to
+  administration's questions of 10 December:
+  - `travel.manage` corrects, removes and adds expenses (vehicle ones too), receipt photos, the cash
+    advanced and the observations on any report until it is paid, without returning it; the report
+    keeps its state. Only the technician still sends or deletes their draft. `editableReport` is the
+    rule; `allowed` gains `submit` for sending and deleting.
+  - The report page shows administration the expense buttons, the "Agregar gasto" form and the
+    header form, with a line saying each change goes to the change log under their name. The vehicle
+    list puts the report's technician's vehicle first. The edit page accepts `travel.manage`.
+  - Saving the header reads position and zone from the report's technician, not from whoever saves.
+  - Tests: administration corrects a submitted and an approved report (expenses, receipt, cash
+    advanced), the totals and the month's limit follow, everything is refused once paid, and the
+    change log names who did each correction; other technicians are still refused.
+- **Outside the repo:** the hosting and maintenance service document for David's brand
+  (`propuesta/`, with its generator), after his questions about the server: production goes on the
+  same VPS as staging.
+- **Next:** a browser pass as administration; with the developer's OK, this branch and
+  `fix/manual-findings` into `main`, then forward into `feature/legal-collection`.
+
 ## 2026-12-10 (outside the repo, `manual/tutorial-inventario/`)
 
 - **Administration's inventory questions** (10 December), answered from D51, D53 and D54:
@@ -42,7 +218,7 @@ up without re-reading the whole history.
     rule for new takes.
 - **Scope document "Cambios en el alcance 1 – Cobranza legal", version 1.1** (outside the repo, in
   `propuesta/`; 1.0 kept in `propuesta/anteriores/`):
-  - It now describes the agreement's interest as built (D69): the interest to date plus the rate
+  - It now describes the agreement's interest as built (D74): the interest to date plus the rate
     charged ahead up to the month of the last capital installment (administration's example:
     US$ 1.280). Version 1.0 still froze the interest owed on the agreement's day.
   - The status names match the app's.
@@ -56,7 +232,7 @@ up without re-reading the whole history.
 
 ## 2026-12-05 (branch `feature/legal-collection`, from `feature/week-5`)
 
-- **Scope change 1, legal collection (D69),** asked by administration on 4 December and quoted at
+- **Scope change 1, legal collection (D74),** asked by administration on 4 December and quoted at
   Bs 2,000:
   - New `legal-collection` module (migration 0042): cases and their campaigns, past interest,
     payment agreements and installments. Permission `legal.manage` ("Cobranza legal", administration

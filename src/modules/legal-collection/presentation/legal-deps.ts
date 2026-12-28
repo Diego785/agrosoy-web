@@ -11,7 +11,7 @@ import type { LegalDeps } from "../application/legal-use-cases";
 import type { MemorialPhotoDeps } from "../application/memorial-photo";
 import { drizzleLegalCaseRepository, drizzleLegalLookups } from "../infrastructure/drizzle-legal-repository";
 
-/** Composition root of legal collection (D69): its ports bound to Postgres. */
+/** Composition root of legal collection (D74): its ports bound to Postgres. */
 export function legalDeps(executor: DbExecutor): LegalDeps {
   return {
     cases: drizzleLegalCaseRepository(executor),

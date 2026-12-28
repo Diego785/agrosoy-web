@@ -299,8 +299,43 @@
     {
       "idx": 42,
       "version": "7",
-      "when": 1796503176106,
-      "tag": "0042_legal_collection",
+      "when": 1797557323903,
+      "tag": "0042_expense_corrections",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1797560491705,
+      "tag": "0043_partial_counts",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1797563516887,
+      "tag": "0044_vehicle_costs",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1797624635352,
+      "tag": "0045_product_lines",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1797952678414,
+      "tag": "0046_also_sells",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1798467237290,
+      "tag": "0047_legal_collection",
       "breakpoints": true
     }
   ]

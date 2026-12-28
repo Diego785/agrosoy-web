@@ -216,7 +216,7 @@ charge of each. Its current travel-allowance spreadsheet is migrated in week 6 w
 
 Requested by administration on 4 December 2026 for customers the legal department collects from;
 quoted at Bs 2,000 (half on approval, half on delivery). Built on `feature/legal-collection`, from
-`feature/week-5`, and merged once Agrosoil approves it. D69 records the rules.
+`feature/week-5`, and merged once Agrosoil approves it. D74 records the rules.
 
 - **Week 7:** the case and its campaigns; the past months' interest charged at once; the payment
   agreement with its installments; payments covering capital first while it stands, with no interest.

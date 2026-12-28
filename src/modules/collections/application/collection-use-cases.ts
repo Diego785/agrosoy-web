@@ -135,7 +135,7 @@ export async function recordPayment(
 
 /**
  * The order an "oldest debt" payment fills a customer's debt in when a payment agreement stands on
- * its day (D69): the capital of the agreement's campaigns, oldest first, then their interest, then
+ * its day (D74): the capital of the agreement's campaigns, oldest first, then their interest, then
  * the other campaigns as D20 says. Null without an agreement in force.
  */
 async function agreementOrder(
@@ -281,7 +281,7 @@ export async function recordCharge(
     status === "closed" &&
     !(data.concept === "legal_fees" && (await deps.lookups.inOpenLegalCase(data.customerId, data.campaignId)))
   ) {
-    // Legal fees still reach a closed campaign in an open legal case (D69).
+    // Legal fees still reach a closed campaign in an open legal case (D74).
     fieldErrors.campaignId = ["Esa campaña ya está cerrada."];
   }
   if (Object.keys(fieldErrors).length > 0) throw new DomainError("VALIDATION_FAILED", { fieldErrors });

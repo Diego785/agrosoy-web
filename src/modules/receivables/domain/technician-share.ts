@@ -18,7 +18,7 @@ export type ShareEntry = {
   noteTechnicianId: string | null;
   /** A payment applied by administration to one note (D20). */
   paidNoteId: string | null;
-  /** A payment made under a payment agreement covers capital before interest (D69). */
+  /** A payment made under a payment agreement covers capital before interest (D74). */
   capitalFirst?: boolean;
 };
 
@@ -31,7 +31,7 @@ type Debt = { technicianId: string | null; noteId: string | null; isInterest: bo
  * Splits each customer's debt among the technicians who sold it (D46): a delivery and its returns
  * and transfers belong to the note's technician; charges and opening balances to the customer's
  * technician of today. A payment goes to the note administration chose, then to interest (D45),
- * then to the oldest debt; under a payment agreement, to capital before interest (D69). What is left
+ * then to the oldest debt; under a payment agreement, to capital before interest (D74). What is left
  * over is the customer's money in favor, under today's technician. Entries come in the order they
  * happened, voids already left out.
  */

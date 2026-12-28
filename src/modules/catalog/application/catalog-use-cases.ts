@@ -18,6 +18,7 @@ import type {
   CatalogLookups,
   PresentationView,
   PriceRepository,
+  ProductLineRepository,
   ProductRepository,
   ProductView,
 } from "./catalog-ports";
@@ -33,18 +34,20 @@ import {
 
 export type CatalogDeps = {
   products: ProductRepository;
+  lines: ProductLineRepository;
   prices: PriceRepository;
   lookups: CatalogLookups;
   audit: AuditTrail;
 };
 
 export async function createProduct(
-  deps: Pick<CatalogDeps, "products" | "audit">,
+  deps: Pick<CatalogDeps, "products" | "lines" | "audit">,
   actor: Actor,
   input: unknown,
 ): Promise<{ id: string; codes: string[] }> {
   assertCan(actor, "catalog.manage");
   const data = validateInput(newProductSchema, input);
+  await checkLine(deps.lines, data.line);
   const product = productRecord(data.name, data.line);
   const presentations = await withCodes(deps.products, data.presentations);
 
@@ -60,22 +63,24 @@ export async function createProduct(
 }
 
 export async function updateProduct(
-  deps: Pick<CatalogDeps, "products" | "audit">,
+  deps: Pick<CatalogDeps, "products" | "lines" | "audit">,
   actor: Actor,
   productId: unknown,
   input: unknown,
 ): Promise<void> {
   assertCan(actor, "catalog.manage");
-  const id = validateInput(z.uuid(), productId);
+  const current = await findProduct(deps.products, productId);
   const data = validateInput(productSchema, input);
+  // A product keeps a line that was deactivated later; only a new choice must be active.
+  if (data.line !== current.line.id) await checkLine(deps.lines, data.line);
   const product = productRecord(data.name, data.line);
 
-  await deps.products.update(id, product);
+  await deps.products.update(current.id, product);
   await deps.audit.record({
     actorId: actor.id,
     action: "catalog.update_product",
     entityType: "product",
-    entityId: id,
+    entityId: current.id,
     payload: product,
   });
 }
@@ -220,7 +225,11 @@ export async function priceSheet(
   );
 }
 
-export async function savePrices(deps: CatalogDeps, actor: Actor, input: unknown): Promise<void> {
+export async function savePrices(
+  deps: Pick<CatalogDeps, "prices" | "lookups" | "audit">,
+  actor: Actor,
+  input: unknown,
+): Promise<void> {
   assertCan(actor, "catalog.manage");
   const { campaignId, zoneId, prices } = validateInput(savePricesSchema, input);
   if (!(await deps.lookups.campaignExists(campaignId))) {
@@ -280,6 +289,11 @@ async function withCodes(
     unit: input.unit,
     saleUnit: input.saleUnit,
   }));
+}
+
+async function checkLine(lines: ProductLineRepository, lineId: string): Promise<void> {
+  if ((await lines.find(lineId))?.isActive) return;
+  throw new DomainError("VALIDATION_FAILED", { fieldErrors: { line: ["Elige una línea activa."] } });
 }
 
 function presentationPayload(presentation: PresentationRecord) {

@@ -20,14 +20,16 @@ import {
 import { Button, buttonVariants } from "@/shared/presentation/ui/button";
 import { Field, FieldError, FieldLabel } from "@/shared/presentation/ui/field";
 import { Input } from "@/shared/presentation/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/shared/presentation/ui/native-select";
 import { Textarea } from "@/shared/presentation/ui/textarea";
 import { resetOnLeave } from "@/shared/presentation/reset-on-leave";
-import { correctImportedNoteSchema, type CorrectImportedNoteInput } from "../application/note-schemas";
-import { correctImportedNoteAction } from "./note-actions";
+import { correctNoteSchema, type CorrectNoteInput } from "../application/note-schemas";
+import { correctNoteAction } from "./note-actions";
 import { notePath } from "./note-routes";
 
 export type CorrectableLine = {
   id: string;
+  presentationId: string;
   label: string;
   /** "litros", "envases"… */
   quantityUnit: string;
@@ -49,27 +51,53 @@ function typedTotal(quantity: string | undefined, price: string | undefined, ori
   }
 }
 
-/** Correct each line's quantity and price of an imported note, with a reason (D60). */
+/**
+ * Correct a confirmed delivery's quantities and prices, and its campaign, with a reason (D60, D69).
+ * The note's own campaign comes first in `campaigns`; the select shows only when there are others.
+ */
 export const NoteCorrectionForm = resetOnLeave(function NoteCorrectionForm({
   noteId,
+  campaigns,
+  prices,
   lines,
 }: {
   noteId: string;
+  campaigns: { id: string; label: string }[];
+  /** Each campaign's reference price per presentation, in the customer's zone. */
+  prices: Record<string, Record<string, string>>;
   lines: CorrectableLine[];
 }) {
   const router = useRouter();
   const [isSaving, startSaving] = useTransition();
   const form = useForm({
-    resolver: zodResolver(correctImportedNoteSchema),
+    resolver: zodResolver(correctNoteSchema),
     defaultValues: {
+      campaignId: "",
       reason: "",
       lines: lines.map((line) => ({
         lineId: line.id,
         quantity: trimDecimalZeros(line.quantity),
         unitPrice: priceInputValue(line.unitPrice),
       })),
-    } satisfies CorrectImportedNoteInput,
+    } satisfies CorrectNoteInput,
   });
+  const campaignId = useWatch({ control: form.control, name: "campaignId" });
+
+  /** As on the note form: lines still at the old campaign's price take the new one's (D37). */
+  function chooseCampaign(id: string) {
+    const suggested = (campaign: string, presentationId: string) => {
+      const price = prices[campaign || campaigns[0]?.id || ""]?.[presentationId];
+      return price ? priceInputValue(price) : null;
+    };
+    lines.forEach((line, index) => {
+      const typed = form.getValues(`lines.${index}.unitPrice`);
+      const from = suggested(campaignId ?? "", line.presentationId);
+      const to = suggested(id, line.presentationId);
+      if (from && to && typed && priceInputValue(typed.replace(",", ".")) === from) {
+        form.setValue(`lines.${index}.unitPrice`, to);
+      }
+    });
+  }
   const { errors } = form.formState;
   const watched = useWatch({ control: form.control, name: "lines" });
   const totals = lines.map((line, index) => {
@@ -85,7 +113,7 @@ export const NoteCorrectionForm = resetOnLeave(function NoteCorrectionForm({
 
   const submit = form.handleSubmit((values) =>
     startSaving(async () => {
-      const result = await correctImportedNoteAction(noteId, values);
+      const result = await correctNoteAction(noteId, values);
       if (!result.ok) return applyActionError(form, result.error);
       toast.success("Boleta corregida");
       router.push(notePath(noteId));
@@ -94,6 +122,24 @@ export const NoteCorrectionForm = resetOnLeave(function NoteCorrectionForm({
 
   return (
     <form onSubmit={submit} noValidate className="flex max-w-4xl flex-col gap-6">
+      {campaigns.length > 1 && (
+        <Field data-invalid={!!errors.campaignId} className="max-w-sm">
+          <FieldLabel htmlFor="campaignId">Campaña</FieldLabel>
+          <NativeSelect
+            id="campaignId"
+            aria-invalid={!!errors.campaignId}
+            {...form.register("campaignId", { onChange: (event) => chooseCampaign(event.target.value) })}
+          >
+            {campaigns.map((campaign, index) => (
+              <NativeSelectOption key={campaign.id} value={index === 0 ? "" : campaign.id}>
+                Campaña {campaign.label}
+                {index === 0 ? " (la que tiene)" : ""}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+          <FieldError errors={[errors.campaignId]} />
+        </Field>
+      )}
       <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
         <div className="hidden grid-cols-[minmax(0,1fr)_8rem_9rem_7rem] gap-3 border-b bg-muted/40 px-4 py-2 text-xs font-medium tracking-wide text-muted-foreground uppercase sm:grid">
           <span>Producto</span>
@@ -159,7 +205,7 @@ export const NoteCorrectionForm = resetOnLeave(function NoteCorrectionForm({
         <FieldLabel htmlFor="reason">Motivo</FieldLabel>
         <Textarea
           id="reason"
-          placeholder="Por ejemplo: el técnico lo vendió a 36, no a 37"
+          placeholder="Por ejemplo: el técnico anotó 100 L y eran 200"
           aria-invalid={!!errors.reason}
           {...form.register("reason")}
         />

@@ -19,6 +19,7 @@ const profileFields = {
     .max(20, { error: "El CI admite hasta 20 caracteres." })
     .optional(),
   workZoneId: z.union([z.literal(""), z.uuid()]).optional(),
+  sells: z.boolean().optional(),
 };
 
 export const createUserSchema = z.object({

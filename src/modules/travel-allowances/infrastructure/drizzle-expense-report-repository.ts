@@ -12,6 +12,8 @@ const technician = alias(users, "technician");
 const submitter = alias(users, "submitter");
 const approver = alias(users, "approver");
 const payer = alias(users, "payer");
+const corrector = alias(users, "corrector");
+const backPhoto = alias(storedFiles, "back_photo");
 
 const signature = (at: Date | null, byName: string | null): Signature | null => (at ? { at, byName } : null);
 
@@ -37,12 +39,20 @@ export function drizzleExpenseReportRepository(executor: DbExecutor): ExpenseRep
         controlCode: travelExpenses.controlCode,
         description: travelExpenses.description,
         receiptId: storedFiles.id,
+        receiptBackId: backPhoto.id,
+        correctedAt: travelExpenses.correctedAt,
+        correctorName: corrector.name,
       })
       .from(travelExpenses)
       .leftJoin(vehicles, eq(vehicles.id, travelExpenses.vehicleId))
+      .leftJoin(corrector, eq(corrector.id, travelExpenses.correctedBy))
       .leftJoin(
         storedFiles,
         and(eq(storedFiles.kind, "expense_receipt"), eq(storedFiles.ownerId, travelExpenses.id)),
+      )
+      .leftJoin(
+        backPhoto,
+        and(eq(backPhoto.kind, "expense_receipt_back"), eq(backPhoto.ownerId, travelExpenses.id)),
       );
   type ExpenseRow = Awaited<ReturnType<typeof selectExpenses>>[number];
   const expenseView = (row: ExpenseRow): TravelExpense => ({
@@ -56,6 +66,8 @@ export function drizzleExpenseReportRepository(executor: DbExecutor): ExpenseRep
     controlCode: row.controlCode,
     description: row.description,
     receiptId: row.receiptId,
+    receiptBackId: row.receiptBackId,
+    corrected: signature(row.correctedAt, row.correctorName),
   });
 
   return {
@@ -199,14 +211,17 @@ export function drizzleExpenseReportRepository(executor: DbExecutor): ExpenseRep
     async addExpense(reportId, expense) {
       const [row] = await executor
         .insert(travelExpenses)
-        .values({ reportId, ...expense })
+        .values({ reportId, ...expense, correctedAt: expense.correctedBy ? new Date() : null })
         .returning({ id: travelExpenses.id });
       if (!row) throw new Error("Insert returned no expense");
       return row;
     },
 
     async updateExpense(expenseId, expense) {
-      await executor.update(travelExpenses).set(expense).where(eq(travelExpenses.id, expenseId));
+      await executor
+        .update(travelExpenses)
+        .set({ ...expense, correctedAt: expense.correctedBy ? new Date() : null })
+        .where(eq(travelExpenses.id, expenseId));
     },
 
     async deleteExpense(expenseId) {

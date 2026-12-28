@@ -47,10 +47,12 @@ inventory (M8) and receivables (M7) inside one transaction.
 - One user per person with a role; permissions per role are editable by administration.
 - Optional **position** ("Ejecutivo de ventas") and **CI**, printed on notes, receipts and travel
   reports (D26), and for technicians a **zone of work** (D30).
+- Someone of another role can be marked **"También vende"** (D72): they are chosen as a technician in
+  customers, notes, withdrawals and reports, with their own role's permissions.
 
 ## Customers (M2)
 
-- **Customer:** automatic `code` (a number shown as 0042; searching "42" also finds it), name,
+- **Customer:** automatic `code` (a number shown as 042; searching "42" also finds it), name,
   NIT or CI, phone, zone (Agrosoil works with two, Norte and Este), locality (the technician's own
   area within the zone, optional), properties, assigned technician, exchange-rate agreement
   (`fixed` with its rate, or `daily`; a database check keeps the two consistent), active flag.
@@ -73,7 +75,10 @@ inventory (M8) and receivables (M7) inside one transaction.
 
 ## Products and prices (M3)
 
-- **Product:** name and line (`agrochemicals` or `fertilizers`); it groups its presentations.
+- **Product:** name and line; it groups its presentations.
+- **Line (D70):** a list administration keeps, starting with Agroquímicos and Fertilizantes. A line
+  marked as agrochemicals is left out of "Ventas sin agroquímicos" (report 1). Lines are renamed or
+  deactivated, never deleted.
 - **Presentation (D23):** Agrosoil's **code** ("001"), content and unit (20 L, 250 ml, 25 kg, 50
   units…) and sale unit: the price is either per liter/kilo or per container (frasco, bolsa,
   sobre). Each note line knows its total liters or kilos.
@@ -134,6 +139,10 @@ A note has a header and lines.
   corrected (quantities and prices, with a reason), its debt reversed and posted again at the
   note's own date.
 - **States:** `draft` → `confirmed` → `voided` (with reason). Only drafts can be edited.
+- **Corrections (D69):** administration corrects a confirmed delivery's quantities, prices and
+  campaign, with a reason, instead of voiding it and typing it again. Its debt is reversed and
+  posted again at the note's own date; a note that took stock gives back and takes again what
+  changed in each lot, on that date. Customer, date, products and lots still need a void.
 - **Numbering (D19, D28):** one gapless counter, shared by the three types, given on confirmation.
   Paper notes typed in later keep their printed number; the counter skips numbers already taken and
   a repeated number is rejected. A voided note's printed number can be typed again on the note that
@@ -221,7 +230,8 @@ The **ledger** is an append-only table of entries:
   documents and their reversals are left out of the detail; they add nothing (D6).
 - In the detail, each payment shows its amount in bolivianos with its rate (D39) and each note its
   invoice number, when it has one (D40). Next to the total, the statement shows what is overdue
-  (D37).
+  (D37) and the debt in bolivianos: what is left of each note at its own rate, and the rest at the
+  rate in force (D73).
 - **Aging** pairs credits with the oldest debits (first in, first out) and reports the age of
   what is still unpaid in buckets of 30, 60, 90 and more than 90 days; voided documents and their
   reversals are left out of the pairing. The portfolio shows each customer's debt older than 90
@@ -230,7 +240,7 @@ The **ledger** is an append-only table of entries:
   go to the note administration chose, then to interest, then to the oldest note, whoever sold it.
 - Every technician can see any statement; only administration writes payments and charges.
 
-## Legal collection (scope change 1, D69)
+## Legal collection (scope change 1, D74)
 
 - **Legal case:** one open case per customer, with the overdue campaigns the legal department
   collects, the day it went to legal, file number, memorial date, lawyer, notes and a photo of the
@@ -265,7 +275,8 @@ The **ledger** is an append-only table of entries:
   them in Inventario → Almacenes, each with an optional zone and keeper (a keeper or a technician),
   and deactivates them instead of deleting them.
 - **Lots (D51):** a presentation's code and, when known, its expiry; "S/L" holds stock whose lot
-  nobody knows. Codes are compared without case, spaces, hyphens, dots or slashes.
+  nobody knows. Codes are compared without case, spaces, hyphens, dots or slashes. Administration
+  corrects a wrong expiry with a reason, in every warehouse at once (D71).
 - **Stock movements** (the kardex) are append-only: a warehouse or a technician (D44), lot, signed
   quantity, kind (`opening`, `purchase_receipt`, `delivery`, `return`, `transfer_out`,
   `transfer_in`, `withdrawal`, `withdrawal_return`, `count_adjustment`), source document, date,
@@ -291,11 +302,13 @@ The **ledger** is an append-only table of entries:
   which keeps what the system held right then. Administration approves the differences with a
   reason (movements dated the day of the count: `opening` on the warehouse's first approved count,
   `count_adjustment` after), sends it back to be counted again, or cancels it. A lot held but not
-  counted is a shortage.
+  counted is a shortage. After the first count, a count can be partial: it covers only the products
+  chosen when opening it, and the rest of the warehouse stays as it is.
 - **Withdrawal (D44, D55):** whoever takes product out of a warehouse records it (a technician their
   own; keepers and administration for anyone); the stock moves at once to the technician, who holds
   it until delivery notes cover it (D54) or it comes back with a withdrawal return. The warehouse's
-  keeper confirms each one afterwards; a mistake is voided with a reason.
+  keeper confirms each one afterwards; a mistake is voided with a reason. It can't be dated before
+  the warehouse's opening count.
 - **What a technician holds:** per lot, since the day its holding last rose from zero, with every
   withdrawal, note (number and customer) and return behind it (Stock → a technician's name).
 - Every stock change comes from a document: note, purchase, transfer, withdrawal or approved
@@ -319,12 +332,14 @@ Modeled on Agrosoil's weekly expense spreadsheet (D30, D68). Amounts in bolivian
 
 - **Expense report:** one per technician and week (Monday to Saturday; a Sunday's expense goes on
   the week ending that day), with position and zone of work copied from the user. States: `draft`
-  → `submitted` (technician) → `approved` → `paid` (`travel.manage`), each with who and when. Only
-  the technician edits, and only a draft; a draft can be deleted. Management returns a submitted
-  or approved report to draft with a reason.
+  → `submitted` (technician) → `approved` → `paid` (`travel.manage`), each with who and when. The
+  technician edits, sends and deletes their draft; `travel.manage` corrects any report until it is
+  paid, keeping its state (D68). Management returns a submitted or approved report to draft with a
+  reason.
 - **Expense:** date, category (`fuel`, `lodging`, `food`, `tolls`, `entertainment`,
-  `vehicle_repairs`, `vehicle_accessories`, `other`), amount, invoice control code, observation,
-  optional receipt photo. Fuel records the odometer; entertainment says what it was for and
+  `vehicle_repairs`, `vehicle_accessories`, `other`), amount, invoice or receipt number, observation,
+  optional receipt photo. Fuel records the odometer, required on the week's first and last load
+  before the report is sent; entertainment says what it was for and
   "other" what it was. Maintenance and accessories name a vehicle and say who paid: the technician
   or the company; everything else is the technician's.
 - **Result:** subtotal of what the technician paid minus the **cash advanced** = amount reimbursed
@@ -334,6 +349,9 @@ Modeled on Agrosoil's weekly expense spreadsheet (D30, D68). Amounts in bolivian
   own page only.
 - **Vehicle:** plate or name and person in charge; deactivated, never deleted. Its maintenance and
   accessories add up per month, whoever paid them.
+- **Vehicle cost:** maintenance or accessories Agrosoil paid outside any report, recorded by
+  administration with its invoice; always the company's, never part of an allowance. Listed with the
+  vehicle costs of reports already sent.
 - Documents: the weekly report as a PDF to sign, report 14 (per technician and category, by week
   or month; by week for one technician it is the monthly summary per category and week) and report
   15, the monthly cost per vehicle.
@@ -351,7 +369,8 @@ Inventory reports (9 to 12) read the stock pages' queries, the kardex and approv
 whoever sees the stock; purchases (13) need `purchases.manage`. Stock per warehouse includes what
 travels and what each technician holds; count differences leave out each warehouse's opening count;
 a product's cost is compared as the average of what was paid, by supplier and period (D65). Travel
-allowances (14) and vehicle costs (15) read only expense reports already sent (D68).
+allowances (14) and vehicle costs (15) read only expense reports already sent (D68); report 15 also
+adds the vehicle costs recorded apart.
 
 ## Notifications (M11)
 
@@ -368,8 +387,8 @@ SMTP account nothing is sent and nothing fails.
 ## Files and photos
 
 A photo belongs to one document by kind: the signed paper copy of a confirmed delivery note (M5),
-the proof of a payment (M6), and a travel expense's receipt (M10, D68). A document has at most
-one of each kind; a new one replaces the old. Photos are reduced in the browser to a JPEG of at
+the proof of a payment (M6), and the front and the optional back of the invoice of a travel expense
+or a vehicle cost (M10, D68). A document has at most one of each kind; a new one replaces the old. Photos are reduced in the browser to a JPEG of at
 most 1,600 px and kept in the database (`stored_files`), so backups carry them. The document's own
 address serves its photo to whoever may see the document, and the change log records who added or
 removed it (D67). A voided document keeps its photo but takes no new one.

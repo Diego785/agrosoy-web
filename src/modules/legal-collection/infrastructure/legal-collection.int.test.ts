@@ -124,7 +124,7 @@ const startInterest = () =>
     startsOn: "2026-11-01",
   });
 
-describe("legal collection (D69)", () => {
+describe("legal collection (D74)", () => {
   it("charges the interest of the past months at once and late interest doesn't propose them again", async () => {
     const { caseId } = await seed();
     const before = await getLegalCase(legal("2026-12-05"), admin, caseId);

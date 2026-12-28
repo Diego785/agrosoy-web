@@ -14,7 +14,7 @@ import { DomainError } from "@/shared/domain/domain-error";
 import { Money } from "@/shared/domain/money";
 
 /**
- * Where a legal case stands (D69): in progress until a payment agreement is signed; with an
+ * Where a legal case stands (D74): in progress until a payment agreement is signed; with an
  * agreement while it stands; settled once the agreement is paid or administration closes the case
  * with nothing owed; defaulted when the agreement was cancelled because the customer didn't keep it.
  */
@@ -135,7 +135,7 @@ export const isFullyPaid = (progress: readonly InstallmentProgress[]) =>
 export type PastInterestMonth = { month: string; interestDate: string; base: Money; amount: Money };
 
 /**
- * The interest a campaign earned before the case, month by month (D69), as late interest counts it
+ * The interest a campaign earned before the case, month by month (D74), as late interest counts it
  * (D38): from the first whole month after its due date plus the grace days, every month that ended
  * before today with capital owed earns the rate on that capital. Months already charged or waived,
  * and those a payment agreement covers, are left out. The months are charged together on one day,
@@ -262,7 +262,7 @@ export function interestThrough(installments: readonly Installment[]): string | 
 export type AgreementInterestMonth = { month: string; base: Money; amount: Money };
 
 /**
- * The interest a payment agreement charges ahead (D69): the rate each month from the month it is
+ * The interest a payment agreement charges ahead (D74): the rate each month from the month it is
  * agreed to the month of its last capital installment, on the capital the schedule still has pending
  * when the month begins, so the month an installment falls in still earns on it. Paying early
  * doesn't lower it. Months already charged, or covered by an earlier agreement, are skipped.
@@ -311,7 +311,7 @@ export function proportionalShares(total: Money, weights: readonly Money[]): Mon
 
 /**
  * The months charged ahead that a cancellation gives back: those from the first whole month after
- * it, when monthly interest runs again on the capital actually owed (D69).
+ * it, when monthly interest runs again on the capital actually owed (D74).
  */
 export function monthsGivenBack<T extends { month: string }>(months: readonly T[], cancelledOn: string): T[] {
   const from = firstMonthFrom(cancelledOn);

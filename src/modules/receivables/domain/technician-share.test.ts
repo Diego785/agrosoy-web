@@ -113,7 +113,7 @@ describe("debt per technician follows the notes (D46)", () => {
   });
 });
 
-describe("payments under a payment agreement (D69)", () => {
+describe("payments under a payment agreement (D74)", () => {
   it("cover the notes before the interest, so the seller's debt goes down first", () => {
     const interest = entry("charge", "100", { isInterest: true, date: "2026-07-01" });
     const before = byTechnician([

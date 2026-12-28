@@ -218,7 +218,7 @@ export const InterestProposals = resetOnLeave(function InterestProposals({
                 ? "No se cobran y no vuelven a proponerse. Si después hace falta, se registra un cargo a mano."
                 : `Se suman ${formatUsd(chosenTotal)} a la deuda de ${
                     customerCount === 1 ? "1 cliente" : `${formatCount(customerCount)} clientes`
-                  }, como cargos de interés con fecha de hoy. Cada uno se puede anular desde Cargos.`}
+                  }, como cargos de interés con fecha del último día de su mes. Cada uno se puede anular desde Cargos.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

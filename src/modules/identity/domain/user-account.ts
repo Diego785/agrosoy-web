@@ -21,6 +21,8 @@ export type UserProfile = {
   documentId: string | null;
   /** One of the customers' zones; only technicians have one. It heads their expense reports (D30). */
   workZoneId: string | null;
+  /** Has customers and sales of their own without being a technician, like the manager (D72). */
+  sells: boolean;
 };
 
 export type ProfileDetails = {
@@ -28,6 +30,7 @@ export type ProfileDetails = {
   position?: string;
   documentId?: string;
   workZoneId?: string;
+  sells?: boolean;
 };
 
 export type NewUserAccount = UserProfile & {
@@ -46,7 +49,14 @@ export function userProfile(details: ProfileDetails, role: Role): UserProfile {
     position: optionalText(details.position) ?? null,
     documentId: optionalText(details.documentId)?.toUpperCase() ?? null,
     workZoneId: role === "sales_technician" ? details.workZoneId || null : null,
+    // A technician always sells; the mark is for the other roles.
+    sells: role !== "sales_technician" && (details.sells ?? false),
   };
+}
+
+/** Who can be the technician of a customer, a note or a withdrawal (D72). */
+export function isSeller(user: { role: Role; sells: boolean }): boolean {
+  return user.role === "sales_technician" || user.sells;
 }
 
 export function newUserAccount(

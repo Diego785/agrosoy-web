@@ -1,4 +1,4 @@
-import { asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { zones } from "@/modules/customers/infrastructure/customers.tables";
 import { users } from "@/modules/identity/infrastructure/auth.tables";
@@ -6,7 +6,7 @@ import { DomainError } from "@/shared/domain/domain-error";
 import type { DbExecutor } from "@/shared/infrastructure/db/client";
 import { violatedUniqueConstraint } from "@/shared/infrastructure/db/postgres-errors";
 import type { Warehouse, WarehouseRepository } from "../application/inventory-ports";
-import { WAREHOUSE_NAME_KEY, warehouses } from "./inventory.tables";
+import { stockCounts, WAREHOUSE_NAME_KEY, warehouses } from "./inventory.tables";
 
 function uniqueName<T>(write: () => Promise<T>): Promise<T> {
   return write().catch((error: unknown) => {
@@ -85,6 +85,20 @@ export function drizzleWarehouseRepository(executor: DbExecutor): WarehouseRepos
     async list() {
       const rows = await select().orderBy(desc(warehouses.isActive), asc(warehouses.comparisonName));
       return rows.map(view);
+    },
+
+    async openingDate(id) {
+      const [row] = await executor
+        .select({ countDate: stockCounts.countDate })
+        .from(stockCounts)
+        .where(
+          and(
+            eq(stockCounts.warehouseId, id),
+            eq(stockCounts.isOpening, true),
+            eq(stockCounts.status, "approved"),
+          ),
+        );
+      return row?.countDate ?? null;
     },
   };
 }

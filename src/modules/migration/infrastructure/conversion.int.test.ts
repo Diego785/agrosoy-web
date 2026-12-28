@@ -4,6 +4,7 @@ import { salesWorkbook } from "@test/sales-workbook";
 import { testDb } from "@test/test-database";
 import { createProduct, listProducts } from "@/modules/catalog/application/catalog-use-cases";
 import { drizzleProductRepository } from "@/modules/catalog/infrastructure/drizzle-catalog-repositories";
+import { drizzleProductLineRepository } from "@/modules/catalog/infrastructure/drizzle-product-line-repository";
 import { registerCustomer, searchCustomers } from "@/modules/customers/application/customer-use-cases";
 import { drizzleCustomerRepository } from "@/modules/customers/infrastructure/drizzle-customer-repository";
 import { drizzleZoneRepository } from "@/modules/customers/infrastructure/drizzle-zone-repository";
@@ -120,7 +121,11 @@ describe("converting an imported sheet", () => {
 
   it("creates products and missing presentations only with a decision", async () => {
     await createProduct(
-      { products: drizzleProductRepository(testDb), audit: drizzleAuditTrail(testDb) },
+      {
+        products: drizzleProductRepository(testDb),
+        lines: drizzleProductLineRepository(testDb),
+        audit: drizzleAuditTrail(testDb),
+      },
       admin,
       {
         name: "4-Energy",
@@ -143,7 +148,7 @@ describe("converting an imported sheet", () => {
     expect(
       products.map((p) => [
         p.name,
-        p.line,
+        p.line.id,
         p.presentations.map((x) => `${x.content} ${x.unit} ${x.saleUnit}`),
       ]),
     ).toEqual([

@@ -12,6 +12,8 @@ import { testDb } from "@test/test-database";
 import { drizzleAuditTrail } from "@/shared/infrastructure/audit/drizzle-audit-trail";
 import { createCampaign } from "@/modules/campaigns/application/campaign-use-cases";
 import { drizzleCampaignRepository } from "@/modules/campaigns/infrastructure/drizzle-campaign-repository";
+import { updateProductLine } from "@/modules/catalog/application/product-line-use-cases";
+import { drizzleProductLineRepository } from "@/modules/catalog/infrastructure/drizzle-product-line-repository";
 import { recordPayment } from "@/modules/collections/application/collection-use-cases";
 import { customers, zones } from "@/modules/customers/infrastructure/customers.tables";
 import { newUserAccount } from "@/modules/identity/domain/user-account";
@@ -136,6 +138,20 @@ describe("technician summary (report 1)", () => {
       collectedPerMille: 793,
       debt: "850.00",
     });
+  });
+
+  it("leaves the lines marked as agrochemicals out, whatever their name (D70)", async () => {
+    await seedSales();
+    const catalog = { lines: drizzleProductLineRepository(testDb), audit: drizzleAuditTrail(testDb) };
+    await updateProductLine(catalog, admin, "agrochemicals", { name: "Bioinsumos", isAgrochemical: false });
+    await updateProductLine(catalog, admin, "fertilizers", { name: "Fertilizantes", isAgrochemical: true });
+
+    const summary = await technicianSummary(deps, admin, {});
+    expect(summary.rows.map((row) => row.withoutAgrochemicals)).toEqual(["250.00", "0.00"]);
+    expect((await salesByProduct(deps, admin, {})).rows.map((row) => row.line)).toEqual([
+      "Bioinsumos",
+      "Fertilizantes",
+    ]);
   });
 
   it("shows a technician only their own figures, whatever technician the address asks for (D62)", async () => {

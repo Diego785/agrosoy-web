@@ -10,6 +10,7 @@ import { drizzleAuditTrail } from "@/shared/infrastructure/audit/drizzle-audit-t
 import { newUserAccount } from "@/modules/identity/domain/user-account";
 import { drizzleUserDirectory } from "@/modules/identity/infrastructure/drizzle-user-directory";
 import { testDb } from "@test/test-database";
+import { correctNote } from "../application/note-corrections";
 import { confirmNote, voidNote } from "../application/note-lifecycle";
 import {
   createDraftNote,
@@ -309,6 +310,80 @@ describe("draft delivery notes", () => {
       createDraftNote(deps(), actorWithRole("warehouse_keeper"), draftInput(ids)),
     ).rejects.toMatchObject({
       code: "FORBIDDEN",
+    });
+  });
+});
+
+describe("correcting a confirmed note's campaign (D69)", () => {
+  it("moves its debt to the campaign next to its date's, unless payments are applied to it", async () => {
+    const ids = await seedNoteFixtures();
+    const campaignDeps = { campaigns: drizzleCampaignRepository(testDb), audit: drizzleAuditTrail(testDb) };
+    const winter = { season: "winter", year: 2026, startsOn: "2026-04-01", endsOn: "2026-09-30" };
+    const { id: winterId } = await createCampaign(campaignDeps, admin, winter);
+    const { id: olderId } = await createCampaign(campaignDeps, admin, {
+      ...winter,
+      year: 2025,
+      startsOn: "2025-04-01",
+      endsOn: "2025-09-30",
+    });
+    const { id } = await createDraftNote(deps(), admin, draftInput(ids));
+    await confirmNote(deps(), admin, id, { paperNumber: "" });
+    const lines = (await getNote(deps(), admin, id)).lines.map((line) => ({
+      lineId: line.id,
+      quantity: line.quantity,
+      unitPrice: line.unitPrice,
+    }));
+    const input = { reason: "Era del invierno del norte", lines };
+
+    await expect(correctNote(deps(), admin, id, { ...input, campaignId: olderId })).rejects.toMatchObject({
+      details: {
+        fieldErrors: {
+          campaignId: ["Elige la campaña de la fecha, la anterior o la siguiente, si está abierta."],
+        },
+      },
+    });
+    await correctNote(deps(), admin, id, { ...input, campaignId: winterId });
+    expect(await getNote(deps(), admin, id)).toMatchObject({ campaign: { season: "winter", year: 2026 } });
+    // The summer entry is reversed and the debt posted in winter, both on the note's date.
+    const entries = await testDb
+      .select({
+        id: ledgerEntries.id,
+        campaignId: ledgerEntries.campaignId,
+        date: ledgerEntries.entryDate,
+        amount: ledgerEntries.amount,
+        reverses: ledgerEntries.reversesEntryId,
+      })
+      .from(ledgerEntries);
+    const standing = entries.filter(
+      (entry) => entry.reverses === null && !entries.some((other) => other.reverses === entry.id),
+    );
+    expect(standing.map(({ campaignId, date, amount }) => ({ campaignId, date, amount }))).toEqual([
+      { campaignId: winterId, date: "2026-10-26", amount: "2200.00" },
+    ]);
+    expect(entries.filter((entry) => entry.reverses).map((entry) => [entry.date, entry.amount])).toEqual([
+      ["2026-10-26", "-2200.00"],
+    ]);
+
+    const { id: cashId } = await createDraftNote(deps(), admin, draftInput(ids, { paymentTerms: "cash" }));
+    await confirmNote(deps(), admin, cashId, {
+      paperNumber: "",
+      payment: { currency: "USD", method: "qr" },
+    });
+    const cashLines = (await getNote(deps(), admin, cashId)).lines.map((line) => ({
+      lineId: line.id,
+      quantity: line.quantity,
+      unitPrice: line.unitPrice,
+    }));
+    await expect(
+      correctNote(deps(), admin, cashId, { ...input, lines: cashLines, campaignId: winterId }),
+    ).rejects.toMatchObject({
+      details: {
+        fieldErrors: {
+          campaignId: [
+            "Tiene pagos aplicados a esta boleta: para cambiar la campaña, anúlala y vuelve a crearla.",
+          ],
+        },
+      },
     });
   });
 });

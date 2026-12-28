@@ -55,7 +55,7 @@ export type PastInterestRecord = {
   createdAt: Date;
 };
 
-/** Legal cases, their agreements and the past interest they charged (D69). */
+/** Legal cases, their agreements and the past interest they charged (D74). */
 export interface LegalCaseRepository {
   insert(
     record: CaseDetails & { customerId: string; openedOn: string; campaignIds: readonly string[] },
@@ -97,7 +97,7 @@ export interface LegalCaseRepository {
     rows: readonly Omit<PastInterestRecord, "chargeVoided" | "createdAt">[],
     actorId: string,
   ): Promise<void>;
-  /** The agreements' windows, of these customers or of everyone (D69). */
+  /** The agreements' windows, of these customers or of everyone (D74). */
   windows(customerIds?: readonly string[]): Promise<AgreementWindow[]>;
 }
 

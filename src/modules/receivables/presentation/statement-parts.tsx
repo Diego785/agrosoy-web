@@ -63,10 +63,13 @@ export function Figures({ children }: { children: ReactNode }) {
 export function Figure({
   label,
   value,
+  note,
   emphasis = false,
 }: {
   label: string;
   value: string;
+  /** A second line under the figure. */
+  note?: string;
   emphasis?: boolean;
 }) {
   return (
@@ -75,6 +78,7 @@ export function Figure({
     >
       <dt className="text-xs tracking-wide text-muted-foreground uppercase">{label}</dt>
       <dd className="mt-1 text-xl font-semibold tracking-tight tabular-nums">{value}</dd>
+      {note && <dd className="mt-1 text-xs text-muted-foreground">{note}</dd>}
     </div>
   );
 }

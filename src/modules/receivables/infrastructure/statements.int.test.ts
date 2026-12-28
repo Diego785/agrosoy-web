@@ -20,7 +20,11 @@ import {
   drizzleCampaignRepository,
   drizzleDueDateExtensionRepository,
 } from "@/modules/campaigns/infrastructure/drizzle-campaign-repository";
-import { recordCharge, recordPayment } from "@/modules/collections/application/collection-use-cases";
+import {
+  recordCharge,
+  recordPayment,
+  setDailyRate,
+} from "@/modules/collections/application/collection-use-cases";
 import { confirmNote, voidNote } from "@/modules/sales/application/note-lifecycle";
 import { createDraftNote } from "@/modules/sales/application/note-use-cases";
 import { drizzleAuditTrail } from "@/shared/infrastructure/audit/drizzle-audit-trail";
@@ -121,6 +125,24 @@ describe("customer statement", () => {
       balance: "0.00",
       status: "settled",
     });
+  });
+});
+
+describe("the debt in bolivianos (D73)", () => {
+  it("values what is left of each note at its rate and the rest at the rate in force", async () => {
+    const { ids, winterId } = await seedHistory();
+    // Without a rate for the interest, there is no figure to give.
+    expect((await customerStatement(deps, admin, ids.customerId, {})).bolivian).toBeNull();
+
+    await setDailyRate(collectionDeps(), admin, { rateDate: "2026-11-01", rate: "12", source: "typed" });
+    // 1.400 left of the summer note at 6,96 and 50 of interest at 12,00.
+    expect((await customerStatement(deps, admin, ids.customerId, {})).bolivian).toEqual({
+      balance: "10344.00",
+      rateInForce: "12.0000",
+    });
+    // The winter note is paid: nothing is owed in either currency.
+    const winter = await customerStatement(deps, admin, ids.customerId, { campaignId: winterId });
+    expect(winter.bolivian).toBeNull();
   });
 });
 

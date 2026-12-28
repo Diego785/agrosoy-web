@@ -36,7 +36,7 @@ export function allocate(
 /**
  * Fills the debts in the order given, one campaign's piece after another; a campaign that comes up
  * twice (its capital, later its interest) gets a single credit. Whatever is left stays in favor in
- * `fallbackCampaignId`. A customer with a payment agreement pays its capital before its interest (D69).
+ * `fallbackCampaignId`. A customer with a payment agreement pays its capital before its interest (D74).
  */
 export function allocateInOrder(
   usdAmount: Money,

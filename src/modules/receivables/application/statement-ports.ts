@@ -91,8 +91,10 @@ export interface StatementReader {
   notes(ids: readonly string[]): Promise<Map<string, NoteDetail>>;
   payments(ids: readonly string[]): Promise<Map<string, PaymentDetail>>;
   charges(ids: readonly string[]): Promise<Map<string, { reason: string; concept: ChargeConcept }>>;
+  /** The customer's fixed rate or, without one, the last recorded by that day (D36). */
+  rateInForce(customerId: string, isoDate: string): Promise<string | null>;
   /** Opening balances (D29) by id, with the note administration wrote. */
   openingBalances(ids: readonly string[]): Promise<Map<string, { note: string | null }>>;
-  /** The payment agreements of legal cases of these customers: payments under one cover capital first (D69). */
+  /** The payment agreements of legal cases of these customers: payments under one cover capital first (D74). */
   agreementWindows(customerIds: readonly string[]): Promise<AgreementWindow[]>;
 }

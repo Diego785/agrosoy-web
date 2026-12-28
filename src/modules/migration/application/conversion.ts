@@ -49,6 +49,8 @@ export type ConversionPreview = {
   suggestedTechnicianId: string | null;
   products: ProductGroup[];
   unreadableProducts: string[];
+  /** The lines a new product can take. */
+  lines: { id: string; name: string }[];
 };
 
 /** What converting a sheet would create, so administration can decide before anything is written. */
@@ -59,11 +61,12 @@ export async function conversionPreview(
 ): Promise<ConversionPreview> {
   assertCan(actor, "imports.manage");
   const batch = await findBatch(deps.imports, batchId);
-  const [found, products, technicians, allCustomers] = await Promise.all([
+  const [found, products, technicians, allCustomers, lines] = await Promise.all([
     customerCandidates(deps, batch.id),
     productCandidates(deps, batch.id),
     deps.technicians.listActive(),
     deps.customers.candidates(),
+    deps.products.activeLines(),
   ]);
   const customers = found.map((customer) => ({
     ...customer,
@@ -79,6 +82,7 @@ export async function conversionPreview(
     allCustomers,
     technicians,
     suggestedTechnicianId: suggested?.id ?? null,
+    lines,
     ...products,
   };
 }
@@ -136,7 +140,7 @@ const convertProductsSchema = z.object({
   decisions: z.array(
     z.object({
       key: z.string().min(1),
-      line: z.enum(["agrochemicals", "fertilizers"]).optional(),
+      line: z.string().min(1).max(64).optional(),
       saleUnit: z.enum(["container", "measure"]),
     }),
   ),

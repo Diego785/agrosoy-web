@@ -9,6 +9,7 @@ import { Money } from "@/shared/domain/money";
 import { optionalText } from "@/shared/domain/text";
 import {
   categoryTotals,
+  fuelLoadsMissingOdometer,
   isInWeek,
   isVehicleCost,
   limitUse,
@@ -22,7 +23,15 @@ import {
   type ExpenseReportStatus,
   type ReportTotals,
 } from "../domain/expense-report";
-import { isOwnDraft, managesTravel, ownDraft, reportLabel, visibleReport } from "./report-access";
+import {
+  canEditReport,
+  editableReport,
+  isOwnDraft,
+  managesTravel,
+  ownDraft,
+  reportLabel,
+  visibleReport,
+} from "./report-access";
 import {
   expenseReportFilterSchema,
   expenseReportHeaderSchema,
@@ -79,7 +88,8 @@ export type ExpenseReportView = ExpenseReport & {
   totals: ReportTotals;
   categories: Record<ExpenseCategory, string>;
   months: MonthUse[];
-  allowed: { edit: boolean; approve: boolean; returnIt: boolean; pay: boolean };
+  /** `edit`: change the header and the expenses; `submit`: send or delete the technician's own draft. */
+  allowed: { edit: boolean; submit: boolean; approve: boolean; returnIt: boolean; pay: boolean };
 };
 
 /**
@@ -116,7 +126,8 @@ export async function getExpenseReport(
     categories: categoryTotals(report.expenses),
     months,
     allowed: {
-      edit: isOwnDraft(actor, report),
+      edit: canEditReport(actor, report),
+      submit: isOwnDraft(actor, report),
       approve: manages && report.status === "submitted",
       returnIt: manages && (report.status === "submitted" || report.status === "approved"),
       pay: manages && report.status === "approved",
@@ -162,18 +173,21 @@ export async function startExpenseReport(
   return created;
 }
 
-/** The cash advanced and the observations; the position and zone are read again from the user. */
+/**
+ * The cash advanced and the observations; the position and zone are read again from the technician,
+ * also when administration is the one correcting the report.
+ */
 export async function updateExpenseReport(
   deps: Pick<ExpenseReportDeps, "reports" | "lookups" | "audit">,
   actor: Actor,
   reportId: unknown,
   input: unknown,
 ): Promise<void> {
-  const report = await ownDraft(deps.reports, actor, reportId);
+  const report = await editableReport(deps.reports, actor, reportId);
   const values = validateInput(expenseReportHeaderSchema, input);
   const cashAdvance = Money.parse(values.cashAdvance, "BOB").toDecimalString();
   await deps.reports.updateHeader(report.id, {
-    ...(await deps.lookups.profile(actor.id)),
+    ...(await deps.lookups.profile(report.technician.id)),
     cashAdvance,
     observations: optionalText(values.observations) ?? null,
   });
@@ -195,6 +209,7 @@ export async function deleteExpenseReport(
   const report = await ownDraft(deps.reports, actor, reportId);
   for (const expense of report.expenses) {
     if (expense.receiptId) await deps.files.remove("expense_receipt", expense.id);
+    if (expense.receiptBackId) await deps.files.remove("expense_receipt_back", expense.id);
   }
   await deps.reports.delete(report.id);
   await deps.audit.record({
@@ -212,8 +227,11 @@ export async function addExpense(
   reportId: unknown,
   input: unknown,
 ): Promise<{ id: string }> {
-  const report = await ownDraft(deps.reports, actor, reportId);
-  const record = await validExpense(deps.vehicles, report, input);
+  const report = await editableReport(deps.reports, actor, reportId);
+  const record = {
+    ...(await validExpense(deps.vehicles, report, input)),
+    correctedBy: correctorOf(actor, report),
+  };
   const created = await deps.reports.addExpense(report.id, record);
   await deps.audit.record({
     actorId: actor.id,
@@ -236,8 +254,11 @@ export async function updateExpense(
   expenseId: unknown,
   input: unknown,
 ): Promise<void> {
-  const { report, expense } = await ownExpense(deps.reports, actor, expenseId);
-  const record = await validExpense(deps.vehicles, report, input, expense);
+  const { report, expense } = await editableExpense(deps.reports, actor, expenseId);
+  const record = {
+    ...(await validExpense(deps.vehicles, report, input, expense)),
+    correctedBy: correctorOf(actor, report),
+  };
   await deps.reports.updateExpense(expense.id, record);
   await deps.audit.record({
     actorId: actor.id,
@@ -254,14 +275,15 @@ export async function updateExpense(
   });
 }
 
-/** Takes an expense off a draft, with its receipt. */
+/** Takes an expense off a report, with its receipt. */
 export async function removeExpense(
   deps: Pick<ExpenseReportDeps, "reports" | "files" | "audit">,
   actor: Actor,
   expenseId: unknown,
 ): Promise<void> {
-  const { report, expense } = await ownExpense(deps.reports, actor, expenseId);
+  const { report, expense } = await editableExpense(deps.reports, actor, expenseId);
   if (expense.receiptId) await deps.files.remove("expense_receipt", expense.id);
+  if (expense.receiptBackId) await deps.files.remove("expense_receipt_back", expense.id);
   await deps.reports.deleteExpense(expense.id);
   await deps.audit.record({
     actorId: actor.id,
@@ -287,6 +309,19 @@ export async function submitExpenseReport(
   if (report.expenses.length === 0 && Money.parse(report.cashAdvance, "BOB").isZero()) {
     throw new DomainError("VALIDATION_FAILED", {
       fieldErrors: { root: ["Agrega al menos un gasto antes de enviarlo."] },
+    });
+  }
+  const missing = fuelLoadsMissingOdometer(report.expenses);
+  if (missing.length > 0) {
+    const dates = missing.map((expense) => expense.expenseDate.split("-").reverse().join("/"));
+    throw new DomainError("VALIDATION_FAILED", {
+      fieldErrors: {
+        root: [
+          missing.length === 1
+            ? `Falta el kilometraje en la carga de combustible del ${dates[0]}: la primera y la última carga de la semana lo llevan.`
+            : `Falta el kilometraje en la primera y la última carga de combustible (${dates.join(" y ")}).`,
+        ],
+      },
     });
   }
   await moveReport(
@@ -372,16 +407,16 @@ async function moveReport(
   });
 }
 
-async function ownExpense(
+async function editableExpense(
   reports: ExpenseReportRepository,
   actor: Actor,
   expenseId: unknown,
 ): Promise<{ report: ExpenseReport; expense: TravelExpense }> {
-  assertCan(actor, "travel.report");
+  if (!managesTravel(actor)) assertCan(actor, "travel.report");
   const id = validateInput(z.uuid(), expenseId);
   const found = await reports.findExpense(id);
   if (!found) throw new DomainError("NOT_FOUND", { entity: "travel_expense", id });
-  return { report: await ownDraft(reports, actor, found.reportId), expense: found.expense };
+  return { report: await editableReport(reports, actor, found.reportId), expense: found.expense };
 }
 
 /**
@@ -389,12 +424,17 @@ async function ownExpense(
  * vehicle costs with an active vehicle (or the one it already had), and a description where the
  * category needs one. Only vehicle costs can be paid by Agrosoil; only fuel keeps the odometer.
  */
+/** Administration correcting someone's report leaves its name on the expense (D68, 17 December). */
+function correctorOf(actor: Actor, report: ExpenseReport): string | null {
+  return actor.id === report.technician.id ? null : actor.id;
+}
+
 async function validExpense(
   vehicles: Pick<VehicleRepository, "findById">,
   report: ExpenseReport,
   input: unknown,
   existing?: TravelExpense,
-): Promise<ExpenseRecord> {
+): Promise<Omit<ExpenseRecord, "correctedBy">> {
   const values = validateInput(expenseSchema, input);
   const fieldErrors: Record<string, string[]> = {};
   if (!isInWeek(values.expenseDate, report.weekStart)) {

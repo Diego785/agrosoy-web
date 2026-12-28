@@ -79,7 +79,7 @@ export function standingEntries<T extends { id: string; reversesEntryId: string 
 }
 
 /**
- * The days a payment agreement of a legal case is in force for one customer's campaign (D69): from
+ * The days a payment agreement of a legal case is in force for one customer's campaign (D74): from
  * the day it was agreed until the day it was cancelled, or for good while it stands. In those days
  * payments cover capital before interest, and no monthly interest runs.
  */
@@ -112,7 +112,7 @@ export function agreementOn(
 /**
  * Whether an agreement covers a month's interest, charged ahead with it: the month ends once the
  * agreement is in force, is not after the month of its last capital installment, and starts before
- * interest runs again, from the first whole month after a cancellation (D69).
+ * interest runs again, from the first whole month after a cancellation (D74).
  */
 export function monthInAgreement(
   windows: readonly AgreementWindow[],
@@ -137,7 +137,7 @@ const owedPart = (amount: Money) => (amount.isPositive() ? amount : Money.zero()
 
 /**
  * A payment's split: interest owed first and the rest capital (D45), or under an agreement capital
- * owed first, then interest, and anything over both is money in favor (D69).
+ * owed first, then interest, and anything over both is money in favor (D74).
  */
 function splitPayment(paid: Money, capital: Money, interest: Money, capitalFirst: boolean): PaymentSplit {
   if (!capitalFirst) {
@@ -161,7 +161,7 @@ export type DebtSplit = {
  * The debt of one customer in one campaign, from its standing entries in the order they happened,
  * up to a day if given (D45). Each payment covers the interest owed at the time before capital;
  * returns, transfers and adjustments only move capital, and a discount moves what it is on (D49).
- * A payment made under a payment agreement covers capital first instead (D69). Capital below zero
+ * A payment made under a payment agreement covers capital first instead (D74). Capital below zero
  * is money in favor.
  */
 export function splitDebt(
@@ -210,7 +210,7 @@ export const proposalKey = (proposal: Pick<InterestProposal, "customerId" | "cam
  * ended, if it starts on or after the day interest starts and wasn't decided before. A month
  * proposed but not yet decided counts as charged for the next ones, so charging them together
  * gives what charging them one by one would. Months a payment agreement covers earn nothing, and
- * payments made under one cover capital first (D69).
+ * payments made under one cover capital first (D74).
  */
 export function interestProposals(input: {
   campaigns: readonly { id: string; dueOn: string }[];
@@ -222,7 +222,7 @@ export function interestProposals(input: {
   decided: ReadonlySet<string>;
   settings: InterestSettings;
   today: string;
-  /** The payment agreements of legal cases (D69). */
+  /** The payment agreements of legal cases (D74). */
   agreements?: readonly AgreementWindow[];
 }): InterestProposal[] {
   const { settings, today } = input;

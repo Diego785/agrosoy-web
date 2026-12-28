@@ -85,6 +85,15 @@ export async function recordWithdrawal(
   }
   const warehouse = await deps.warehouses.findById(data.warehouseId);
   if (!warehouse?.isActive) fail("warehouseId", "Elige un almacén activo.");
+  // Dated before the opening stock, it would come out before the stock came in: the kardex would go
+  // negative (Santa Rosa, 17 December).
+  const openedOn = warehouse ? await deps.warehouses.openingDate(warehouse.id) : null;
+  if (openedOn && data.withdrawalDate < openedOn) {
+    fail(
+      "withdrawalDate",
+      `El stock inicial de este almacén es del ${openedOn.split("-").reverse().join("/")}: el retiro no puede ser anterior.`,
+    );
+  }
   for (const [index, line] of data.lines.entries()) {
     const lot = await deps.lots.findById(line.lotId);
     if (lot?.presentationId !== line.presentationId)

@@ -36,7 +36,7 @@ export function canEnterCount(actor: Actor, count: Pick<CountView, "warehouse">)
 }
 
 export async function openCount(
-  deps: Pick<CountDeps, "counts" | "warehouses" | "audit">,
+  deps: Pick<CountDeps, "counts" | "warehouses" | "lookups" | "audit">,
   actor: Actor,
   input: unknown,
 ): Promise<{ id: string }> {
@@ -53,8 +53,26 @@ export async function openCount(
       fieldErrors: { warehouseId: ["Ese almacén ya tiene un conteo sin aprobar."] },
     });
   }
+  const presentationIds = [...new Set(data.presentationIds ?? [])];
+  if (presentationIds.length > 0) {
+    // The opening stock is the whole warehouse: a partial count only corrects what is already there.
+    if (!(await deps.counts.hasApproved(warehouse.id))) {
+      throw new DomainError("VALIDATION_FAILED", {
+        fieldErrors: {
+          presentationIds: ["El primer conteo de un almacén es completo: de él sale su stock inicial."],
+        },
+      });
+    }
+    for (const presentationId of presentationIds) {
+      if (!(await deps.lookups.isActivePresentation(presentationId))) {
+        throw new DomainError("VALIDATION_FAILED", {
+          fieldErrors: { presentationIds: ["Elige productos activos."] },
+        });
+      }
+    }
+  }
   const created = await deps.counts.insert(
-    { warehouseId: warehouse.id, countDate: data.countDate },
+    { warehouseId: warehouse.id, countDate: data.countDate, presentationIds },
     actor.id,
   );
   await deps.audit.record({
@@ -62,7 +80,7 @@ export async function openCount(
     action: "inventory.open_count",
     entityType: "stock_count",
     entityId: created.id,
-    payload: { name: warehouse.name, countDate: data.countDate },
+    payload: { name: warehouse.name, countDate: data.countDate, presentationIds },
   });
   return created;
 }
@@ -101,6 +119,11 @@ export async function saveCountLine(
       fieldErrors: { presentationId: ["Elige un producto activo."] },
     });
   }
+  if (count.products.length > 0 && !count.products.some((product) => product.id === data.presentationId)) {
+    throw new DomainError("VALIDATION_FAILED", {
+      fieldErrors: { presentationId: ["Este conteo es solo de los productos elegidos al abrirlo."] },
+    });
+  }
   const lot = await deps.lots.findOrCreate(
     lotRecord({ presentationId: data.presentationId, code: data.lotCode, expiresOn: data.expiresOn }),
     actor.id,
@@ -120,7 +143,8 @@ export async function removeCountLine(
 
 /**
  * The keeper finished counting: what the system holds right now is kept beside each lot, so later
- * movements don't change the differences administration reviews.
+ * movements don't change the differences administration reviews. A partial count keeps only its
+ * products: the rest of the warehouse wasn't counted, so it can't come out short.
  */
 export async function submitCount(
   deps: Pick<CountDeps, "counts" | "stock" | "audit">,
@@ -128,7 +152,11 @@ export async function submitCount(
   countId: unknown,
 ): Promise<void> {
   const count = await countToEnter(deps.counts, actor, countId);
-  await deps.counts.saveSystemQuantities(count.id, await deps.stock.warehouseBalances(count.warehouse.id));
+  const covered = new Set(count.products.map((product) => product.id));
+  const held = (await deps.stock.warehouseBalances(count.warehouse.id)).filter(
+    (balance) => covered.size === 0 || covered.has(balance.presentationId),
+  );
+  await deps.counts.saveSystemQuantities(count.id, held);
   await deps.counts.setStatus(count.id, "open", "submitted", { actorId: actor.id });
   await deps.audit.record({
     actorId: actor.id,
@@ -218,6 +246,19 @@ export async function cancelCount(
     entityId: count.id,
     payload: { name: count.warehouse.name, reason },
   });
+}
+
+/** What opening a count offers: the products, and the warehouses a partial count can be opened in. */
+export async function openCountOptions(
+  deps: Pick<CountDeps, "counts" | "lookups">,
+  actor: Actor,
+): Promise<{ presentations: StockPresentation[]; openedWarehouseIds: string[] }> {
+  assertCan(actor, "inventory.manage");
+  const [presentations, openedWarehouseIds] = await Promise.all([
+    deps.lookups.presentationOptions(),
+    deps.counts.warehousesWithOpening(),
+  ]);
+  return { presentations, openedWarehouseIds };
 }
 
 /** The presentations a count can list, and the active warehouses one can be opened in. */

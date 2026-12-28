@@ -129,7 +129,7 @@ function campaignEntries(ledger: CustomerLedger, campaignId: string) {
   return ledger.standing.filter((entry) => entry.campaignId === campaignId);
 }
 
-/** Capital and interest owed in a campaign, payments under an agreement covering capital first (D69). */
+/** Capital and interest owed in a campaign, payments under an agreement covering capital first (D74). */
 function campaignSplit(ledger: CustomerLedger, campaignId: string, upTo?: string) {
   return splitDebt(
     campaignEntries(ledger, campaignId),
@@ -261,7 +261,7 @@ function summarize(
   };
 }
 
-/** Every case with its figures, worked out from the ledger on each visit (D69). */
+/** Every case with its figures, worked out from the ledger on each visit (D74). */
 async function caseSummaries(
   deps: ReadDeps,
   records: readonly LegalCaseRecord[],
@@ -318,7 +318,7 @@ export async function listLegalCases(
   };
 }
 
-/** Every case, for report 16 (D69). */
+/** Every case, for report 16 (D74). */
 export async function allLegalCases(deps: ReadDeps): Promise<LegalCaseSummary[]> {
   return (await caseSummaries(deps, await deps.cases.list())).toSorted(byUrgency);
 }
@@ -487,7 +487,7 @@ async function assertCampaignsOwed(
   return others;
 }
 
-/** Opens a case for a customer's overdue campaigns (D69); a customer has one open case at a time. */
+/** Opens a case for a customer's overdue campaigns (D74); a customer has one open case at a time. */
 export async function openLegalCase(deps: LegalDeps, actor: Actor, input: unknown): Promise<{ id: string }> {
   assertCan(actor, "legal.manage");
   const data = validateInput(openCaseSchema, input);
@@ -592,7 +592,7 @@ async function postCharge(
 
 /**
  * Charges the interest the case's campaigns earned before it, one charge per campaign dated today,
- * and records each month as decided (D38, D69). Administration can charge another figure, set by a
+ * and records each month as decided (D38, D74). Administration can charge another figure, set by a
  * ruling or an agreement, with its reason; 0 waives the months.
  */
 export async function chargePastInterest(
@@ -775,7 +775,7 @@ export async function agreementStart(
 const positive = (amount: Money) => (amount.isPositive() ? amount : Money.zero());
 
 /**
- * Records a payment agreement (D69): the capital owed, the interest agreed and the installments. The
+ * Records a payment agreement (D74): the capital owed, the interest agreed and the installments. The
  * interest agreed is the interest owed plus the monthly interest charged ahead up to the month of
  * the last capital installment; another figure needs its reason. The interest owed is brought to the
  * figure agreed with an interest charge or a discount on interest, dated the day of the agreement;
@@ -914,7 +914,7 @@ export async function recordAgreement(
 }
 
 /**
- * Cancels the standing agreement because the customer didn't keep it (D69): what was paid stays as
+ * Cancels the standing agreement because the customer didn't keep it (D74): what was paid stays as
  * it was, payments go back to covering interest first, and monthly interest runs again from the
  * first whole month after today, on the capital actually owed. The interest charged ahead for those
  * months is taken off with a discount on interest, never more than the interest still owed.
@@ -1014,7 +1014,7 @@ export async function closeLegalCase(
 }
 
 /**
- * A customer's case as the statement shows it (D69): everyone who sees statements learns that the
+ * A customer's case as the statement shows it (D74): everyone who sees statements learns that the
  * customer is in legal collection and where the case stands; the figures and installments, only
  * whoever manages legal collection.
  */
@@ -1042,7 +1042,7 @@ export type InstallmentAlert = {
   overdue: boolean;
 };
 
-/** Installments overdue, and those due within the next 7 days, of the agreements that stand (D69). */
+/** Installments overdue, and those due within the next 7 days, of the agreements that stand (D74). */
 export async function installmentAlerts(deps: ReadDeps, actor: Actor): Promise<InstallmentAlert[]> {
   assertCan(actor, "legal.manage");
   return dueInstallments(await allLegalCases(deps), deps.today());

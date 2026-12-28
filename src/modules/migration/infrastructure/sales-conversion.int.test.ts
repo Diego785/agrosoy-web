@@ -11,10 +11,8 @@ import { randomPasswordGenerator } from "@/modules/identity/infrastructure/rando
 import { customerStatement } from "@/modules/receivables/application/statement-use-cases";
 import { drizzleStatementReader } from "@/modules/receivables/infrastructure/drizzle-statement-reader";
 import { getNote } from "@/modules/sales/application/note-use-cases";
-import { correctImportedNote } from "@/modules/sales/application/note-corrections";
+import { correctNote } from "@/modules/sales/application/note-corrections";
 import { voidNote } from "@/modules/sales/application/note-lifecycle";
-import { drizzleNoteRepository } from "@/modules/sales/infrastructure/drizzle-note-repository";
-import { drizzleLedgerRepository } from "@/modules/receivables/infrastructure/drizzle-ledger-repository";
 import { noteDeps } from "@test/note-fixtures";
 import { drizzleAuditTrail } from "@/shared/infrastructure/audit/drizzle-audit-trail";
 import { conversionPreview, convertCustomers, convertProducts } from "../application/conversion";
@@ -225,12 +223,6 @@ describe("converting a sheet's sales and payments", () => {
 });
 
 describe("correcting what a sheet brought in (D60)", () => {
-  const correctionDeps = () => ({
-    notes: drizzleNoteRepository(testDb),
-    ledger: drizzleLedgerRepository(testDb),
-    audit: drizzleAuditTrail(testDb),
-  });
-
   /** The sheet converted, and Rodolfo Romero: his imported note and his statement. */
   async function converted() {
     const { batchId, campaignId } = await sheetReadyForSales();
@@ -249,7 +241,7 @@ describe("correcting what a sheet brought in (D60)", () => {
       reason: "El técnico lo vendió a 38.50",
       lines: [{ lineId: line!.id, quantity: "20", unitPrice: "38.5" }],
     };
-    await correctImportedNote(correctionDeps(), admin, noteId, input);
+    await correctNote(noteDeps(), admin, noteId, input);
 
     const note = await getNote(noteDeps(), admin, noteId);
     expect(note.lines.map((corrected) => [corrected.unitPrice, corrected.total])).toEqual([
@@ -266,15 +258,15 @@ describe("correcting what a sheet brought in (D60)", () => {
     expect(rows.find((row) => row.customerName === "Alexander Jimenez")).toMatchObject({ corrected: false });
 
     await expect(
-      correctImportedNote(correctionDeps(), admin, noteId, {
+      correctNote(noteDeps(), admin, noteId, {
         ...input,
         lines: [{ ...input.lines[0]!, unitPrice: "38.50" }],
       }),
     ).rejects.toMatchObject({
-      details: { fieldErrors: { root: ["No cambiaste ningún precio ni cantidad."] } },
+      details: { fieldErrors: { root: ["No cambiaste ningún precio, cantidad ni la campaña."] } },
     });
     await expect(
-      correctImportedNote(correctionDeps(), actorWithRole("sales_technician"), noteId, input),
+      correctNote(noteDeps(), actorWithRole("sales_technician"), noteId, input),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 

@@ -74,6 +74,7 @@ export async function UsersTable() {
                 <TableCell className="font-mono text-xs text-muted-foreground">{user.username}</TableCell>
                 <TableCell>
                   {ROLE_LABELS[user.role]}
+                  {user.sells && <span className="block text-xs text-muted-foreground">También vende</span>}
                   {user.workZoneId && (
                     <span className="block text-xs text-muted-foreground">
                       {zoneNames.get(user.workZoneId)}
@@ -121,6 +122,7 @@ export async function UsersTable() {
                 </Link>
                 <span className="truncate text-xs text-muted-foreground">
                   <span className="font-mono">{user.username}</span> · {ROLE_LABELS[user.role]}
+                  {user.sells && " · También vende"}
                   {user.workZoneId && ` · ${zoneNames.get(user.workZoneId) ?? ""}`}
                 </span>
                 {user.position && (
