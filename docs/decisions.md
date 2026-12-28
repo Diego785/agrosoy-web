@@ -1506,8 +1506,7 @@ customers the legal department takes on. It works the way administration's sprea
   belongs to "Cobranza legal" in the reports (1, 2 and 6). The technician keeps the sale and what was
   collected until then. Whoever lacks `legal.view` doesn't see those campaigns in the portfolio, the
   statement, its PDF or the reports.
-- **Who.** A new role, `lawyer` ("Abogado"), and three permissions: `legal.view` (cases, reports 16
-  and 17, installments on Inicio and in the daily email), `legal.register` (cases, accounts, file
+- **Who.** A new role, `lawyer` ("Abogado"), and three permissions: `legal.view` (cases, installments on Inicio and in the daily email and, with `reports.view`, reports 16 and 17), `legal.register` (cases, accounts, file
   details and the memorial's photo) and `legal.manage` (rates, interest, agreements, closing).
   Administration and management have the three; the lawyer, the first two. Only administration records
   payments. A case the lawyer registers takes the default rate and exchange rate.
