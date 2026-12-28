@@ -671,7 +671,7 @@ exchange rate: the amount received when it was paid in Bs ("Pago · Transferenci
 and its equivalent (US$ × rate, rounded to the cent) when it was paid in dollars ("Pago · Efectivo ·
 equivale a Bs 4.800,00"). A payment split over two campaigns (D20) shows each campaign's part and
 the whole received ("Bs 6.000,00 de Bs 10.000,00"), so two lines never claim the same bolivianos.
-The PDF and the phone's cards add "· T/C 12,00", which the wide table shows in its own column.
+The phone's cards add "· T/C 12,00", which the wide table and the PDF (D73) show in their own column.
 Balances stay in dollars. A payment received in bolivianos is recorded in Bs, as it can be today, so
 the customer sees exactly what they deposited.
 
@@ -1445,3 +1445,22 @@ stay with the technician role.
 **Why:** Agrosoil's general manager has customers too (22 December 2026). A user has one role, fixed
 when created, and as a technician they would lose the manager's permissions. Several roles per user
 would have touched every permission check for one case.
+
+## D73 · The statement also gives the debt in bolivianos, each note at its own rate
+
+**Decision:** the statement's PDF has the "T/C" column the screen has, and both show the debt in
+bolivianos: what is left of each note at that note's rate. Debts without a rate of their own
+(opening balances, charges, notes whose rate is still to be set) take the rate suggested for the
+customer today (D36), and the statement names it. Without any rate, or with nothing owed, no figure
+is shown.
+
+- What is left of each debt follows the order used elsewhere: a payment covers the note
+  administration chose, then interest (D45), then the oldest debt; a return or a transfer lowers
+  debts at its own rate first; a discount, what it discounts (D49). Money in favor lowers the oldest
+  debt of any campaign, so the debts add up to the balance in dollars.
+- It is worked out on every visit and never stored; the debt itself stays in dollars.
+
+**Why:** administration hands the PDF to the customer, who could claim another rate because the
+notes have different ones and the PDF didn't show them (24 December 2026). Adding each line in
+bolivianos instead would leave a customer who paid in full in dollars owing, or in favor, the
+difference between the rate of the note and the payment's.

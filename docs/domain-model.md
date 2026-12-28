@@ -230,7 +230,8 @@ The **ledger** is an append-only table of entries:
   documents and their reversals are left out of the detail; they add nothing (D6).
 - In the detail, each payment shows its amount in bolivianos with its rate (D39) and each note its
   invoice number, when it has one (D40). Next to the total, the statement shows what is overdue
-  (D37).
+  (D37) and the debt in bolivianos: what is left of each note at its own rate, and the rest at the
+  rate in force (D73).
 - **Aging** pairs credits with the oldest debits (first in, first out) and reports the age of
   what is still unpaid in buckets of 30, 60, 90 and more than 90 days; voided documents and their
   reversals are left out of the pairing. The portfolio shows each customer's debt older than 90

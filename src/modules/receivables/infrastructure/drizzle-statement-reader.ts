@@ -1,8 +1,9 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, lte, sql } from "drizzle-orm";
 import { campaigns, dueDateExtensions } from "@/modules/campaigns/infrastructure/campaigns.table";
 import { presentations, products } from "@/modules/catalog/infrastructure/catalog.tables";
 import {
   charges,
+  dailyExchangeRates,
   openingBalances,
   paymentAllocations,
   payments,
@@ -188,6 +189,22 @@ export function drizzleStatementReader(executor: DbExecutor): StatementReader {
         .from(payments)
         .where(inArray(payments.id, [...ids]));
       return new Map(rows.map(({ id, ...payment }) => [id, payment]));
+    },
+
+    async rateInForce(customerId, isoDate) {
+      const [[customer], [daily]] = await Promise.all([
+        executor
+          .select({ rate: customers.fixedExchangeRate })
+          .from(customers)
+          .where(eq(customers.id, customerId)),
+        executor
+          .select({ rate: dailyExchangeRates.rate })
+          .from(dailyExchangeRates)
+          .where(lte(dailyExchangeRates.rateDate, isoDate))
+          .orderBy(desc(dailyExchangeRates.rateDate))
+          .limit(1),
+      ]);
+      return customer?.rate ?? daily?.rate ?? null;
     },
 
     async openingBalances(ids) {

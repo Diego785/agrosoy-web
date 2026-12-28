@@ -3,6 +3,14 @@
 What has been done, newest first. Each working session adds an entry, so the next one can pick
 up without re-reading the whole history.
 
+## 2026-12-28 (branch `fix/statement-exchange-rate`, from `main` at `4f4670a`)
+
+- **The statement's PDF shows the exchange rate (D73):** a "T/C" column, as on screen, and the debt
+  in bolivianos on both, each note at its own rate. Asked by administration on 24 December.
+- Checked on screen and in the PDF with the manual's fictional data.
+- **Next:** merge into `main`, push and update the server (no migration). Then legal collection,
+  with administration's answers of 24 December (`audios-24-dic/`, outside the repo).
+
 ## 2026-12-22 (branch `fix/december-feedback-3`, from `main` at `fb4aba6`)
 
 What administration raised on 21 and 22 December while counting its warehouses.

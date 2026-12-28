@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { plainLine, type StatementLineView } from "../application/statement-view";
-import { describeLine } from "./statement-text";
+import { bolivianBalanceNote, describeLine } from "./statement-text";
 
 /** A payment line: `amount` is this campaign's part in US$, `receipt` the whole payment. */
 function payment(
@@ -72,5 +72,16 @@ describe("describeLine for payments (D39)", () => {
       fromSheet: true,
     });
     expect(describeLine(fromSheet, { withRate: true }).text).toBe("Pagos según la planilla");
+  });
+});
+
+describe("bolivianBalanceNote (D73)", () => {
+  it("names the rate in force only when some debt needed it", () => {
+    expect(bolivianBalanceNote({ balance: "1200.00", rateInForce: null })).toBe(
+      "Lo pendiente de cada boleta a su tipo de cambio.",
+    );
+    expect(bolivianBalanceNote({ balance: "1200.00", rateInForce: "12.0700" })).toBe(
+      "Lo pendiente de cada boleta a su tipo de cambio; lo demás, al vigente de 12,07.",
+    );
   });
 });
