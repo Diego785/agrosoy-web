@@ -3,7 +3,7 @@ import { Money } from "@/shared/domain/money";
 /** What a customer owes in one campaign, from the ledger. */
 export type CampaignBalance = { campaignId: string; startsOn: string; balance: Money };
 
-/** Where administration applies a payment (domain model, M6). */
+/** Where administration applies a payment (domain model, M6); debt in legal collection fills its own order (D74). */
 export type AllocationTarget =
   | { kind: "oldest_debt" }
   | { kind: "campaign"; campaignId: string }

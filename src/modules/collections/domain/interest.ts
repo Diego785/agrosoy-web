@@ -81,7 +81,7 @@ export function standingEntries<T extends { id: string; reversesEntryId: string 
 /**
  * The days a payment agreement of a legal case is in force for one customer's campaign (D74): from
  * the day it was agreed until the day it was cancelled, or for good while it stands. In those days
- * payments cover capital before interest, and no monthly interest runs.
+ * payments cover capital before interest.
  */
 export type AgreementWindow = {
   customerId: string;
@@ -90,13 +90,7 @@ export type AgreementWindow = {
   from: string;
   /** The day it was cancelled, if it was. */
   until: string | null;
-  /** The last month whose interest the agreement charged ahead ("2027-05"). */
-  coversThrough: string | null;
 };
-
-function windowsOf(windows: readonly AgreementWindow[], customerId: string, campaignId: string) {
-  return windows.filter((window) => window.customerId === customerId && window.campaignId === campaignId);
-}
 
 /** Whether a payment of this day falls inside one of the customer's agreements for the campaign. */
 export function agreementOn(
@@ -104,29 +98,11 @@ export function agreementOn(
   customerId: string,
   campaignId: string,
 ): (date: string) => boolean {
-  const own = windowsOf(windows, customerId, campaignId);
+  const own = windows.filter(
+    (window) => window.customerId === customerId && window.campaignId === campaignId,
+  );
   return (date) =>
     own.some((window) => date >= window.from && (window.until === null || date < window.until));
-}
-
-/**
- * Whether an agreement covers a month's interest, charged ahead with it: the month ends once the
- * agreement is in force, is not after the month of its last capital installment, and starts before
- * interest runs again, from the first whole month after a cancellation (D74).
- */
-export function monthInAgreement(
-  windows: readonly AgreementWindow[],
-  customerId: string,
-  campaignId: string,
-): (month: string) => boolean {
-  const own = windowsOf(windows, customerId, campaignId);
-  return (month) =>
-    own.some(
-      (window) =>
-        lastDayOf(month) >= window.from &&
-        (window.coversThrough === null || month <= window.coversThrough) &&
-        (window.until === null || month < firstMonthFrom(window.until)),
-    );
 }
 
 /** What a payment covered: the interest owed at the time first, the rest capital (D45). */
@@ -209,8 +185,8 @@ export const proposalKey = (proposal: Pick<InterestProposal, "customerId" | "cam
  * month that ends with capital owed earns the rate on that capital. A month is proposed once it has
  * ended, if it starts on or after the day interest starts and wasn't decided before. A month
  * proposed but not yet decided counts as charged for the next ones, so charging them together
- * gives what charging them one by one would. Months a payment agreement covers earn nothing, and
- * payments made under one cover capital first (D74).
+ * gives what charging them one by one would. A campaign in legal collection earns nothing here: its
+ * interest runs by the day in its case (D74).
  */
 export function interestProposals(input: {
   campaigns: readonly { id: string; dueOn: string }[];
@@ -222,8 +198,8 @@ export function interestProposals(input: {
   decided: ReadonlySet<string>;
   settings: InterestSettings;
   today: string;
-  /** The payment agreements of legal cases (D74). */
-  agreements?: readonly AgreementWindow[];
+  /** Whether legal collection has the customer's campaign (D74). */
+  inLegalCollection?: (customerId: string, campaignId: string) => boolean;
 }): InterestProposal[] {
   const { settings, today } = input;
   const { startsOn } = settings;
@@ -238,22 +214,19 @@ export function interestProposals(input: {
   for (const entries of owedIn.values()) {
     const { customerId, campaignId } = entries[0]!;
     const campaignDue = dueOn.get(campaignId);
-    if (!campaignDue) continue;
+    if (!campaignDue || input.inLegalCollection?.(customerId, campaignId)) continue;
     const extension = input.extensionOf(customerId, campaignId);
     const due = extension && extension > campaignDue ? extension : campaignDue;
     const pending: InterestEntry[] = [];
-    const agreements = input.agreements ?? [];
-    const covered = monthInAgreement(agreements, customerId, campaignId);
-    const capitalFirst = agreementOn(agreements, customerId, campaignId);
 
     for (let month = firstMonthFrom(addDays(due, settings.graceDays + 1)); ; month = nextMonth(month)) {
       const interestDate = lastDayOf(month);
       if (interestDate >= today) break;
       if (`${month}-01` < startsOn) continue;
       const key = proposalKey({ customerId, campaignId, month });
-      if (input.decided.has(key) || covered(month)) continue;
+      if (input.decided.has(key)) continue;
       const ledger = [...entries, ...pending].toSorted((a, b) => a.date.localeCompare(b.date));
-      const base = splitDebt(ledger, interestDate, capitalFirst).capital;
+      const base = splitDebt(ledger, interestDate).capital;
       if (!base.isPositive()) continue;
       const amount = interestAmount(base, settings.ratePercent);
       if (!amount.isPositive()) continue;

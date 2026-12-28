@@ -77,6 +77,15 @@ export type PaymentDetail = {
   reference: string | null;
 };
 
+/** A customer's campaign in the hands of the legal department (D74). */
+export type LegalCampaign = {
+  customerId: string;
+  campaignId: string;
+  openedOn: string;
+  /** Bolivianos per dollar agreed for the debt. */
+  exchangeRate: string;
+};
+
 /** Reads the ledger and the documents behind its entries, for statements. */
 export interface StatementReader {
   entries(filter: { customerId?: string; campaignId?: string }): Promise<LedgerRow[]>;
@@ -97,4 +106,6 @@ export interface StatementReader {
   openingBalances(ids: readonly string[]): Promise<Map<string, { note: string | null }>>;
   /** The payment agreements of legal cases of these customers: payments under one cover capital first (D74). */
   agreementWindows(customerIds: readonly string[]): Promise<AgreementWindow[]>;
+  /** What went to legal collection, of these customers or of everyone: since when and at what rate (D74). */
+  legalCampaigns(customerIds?: readonly string[]): Promise<LegalCampaign[]>;
 }

@@ -1,22 +1,13 @@
-import {
-  addDays,
-  bolivianAmount,
-  firstMonthFrom,
-  interestAmount,
-  lastDayOf,
-  monthName,
-  nextMonth,
-  splitDebt,
-  type InterestEntry,
-  type InterestSettings,
-} from "@/modules/collections/domain/interest";
+import { lastDayOf } from "@/modules/collections/domain/interest";
 import { DomainError } from "@/shared/domain/domain-error";
 import { Money } from "@/shared/domain/money";
+import { divideRoundingHalfUp } from "@/shared/domain/rounding";
+import { days360, periodInterest, type InterestPeriod } from "./daily-interest";
 
 /**
  * Where a legal case stands (D74): in progress until a payment agreement is signed; with an
- * agreement while it stands; settled once the agreement is paid or administration closes the case
- * with nothing owed; defaulted when the agreement was cancelled because the customer didn't keep it.
+ * agreement while it stands; settled once the agreement is paid with nothing else owed, or administration
+ * closes the case; defaulted when the agreement was cancelled because the customer didn't keep it.
  */
 export const CASE_STATUSES = ["in_progress", "agreement", "settled", "defaulted"] as const;
 export type CaseStatus = (typeof CASE_STATUSES)[number];
@@ -131,68 +122,6 @@ export function installmentProgress(
 export const isFullyPaid = (progress: readonly InstallmentProgress[]) =>
   progress.length > 0 && progress.every((item) => item.status === "paid");
 
-/** One month of interest the customer owed before the case, with the capital it was worked out on. */
-export type PastInterestMonth = { month: string; interestDate: string; base: Money; amount: Money };
-
-/**
- * The interest a campaign earned before the case, month by month (D74), as late interest counts it
- * (D38): from the first whole month after its due date plus the grace days, every month that ended
- * before today with capital owed earns the rate on that capital. Months already charged or waived,
- * and those a payment agreement covers, are left out. The months are charged together on one day,
- * so payments before it went to capital and each month's base is the capital owed at its end.
- */
-export function pastInterestMonths(input: {
-  /** The customer's standing entries in the campaign, in the order they happened. */
-  entries: readonly InterestEntry[];
-  /** The campaign's due date, or the customer's extension. */
-  dueOn: string;
-  settings: Pick<InterestSettings, "ratePercent" | "graceDays">;
-  /** Months already charged or waived ("2026-01"). */
-  decided: ReadonlySet<string>;
-  covered: (month: string) => boolean;
-  /** The days a payment agreement stood: payments then went to capital first. */
-  capitalFirstOn?: (date: string) => boolean;
-  today: string;
-}): PastInterestMonth[] {
-  const months: PastInterestMonth[] = [];
-  for (
-    let month = firstMonthFrom(addDays(input.dueOn, input.settings.graceDays + 1));
-    lastDayOf(month) < input.today;
-    month = nextMonth(month)
-  ) {
-    if (input.decided.has(month) || input.covered(month)) continue;
-    const interestDate = lastDayOf(month);
-    const base = splitDebt(input.entries, interestDate, input.capitalFirstOn).capital;
-    if (!base.isPositive()) continue;
-    const amount = interestAmount(base, input.settings.ratePercent);
-    if (amount.isPositive()) months.push({ month, interestDate, base, amount });
-  }
-  return months;
-}
-
-/** "de enero a noviembre de 2026 (11 meses)", "de diciembre de 2026 a mayo de 2027 (6 meses)", "de enero de 2026". */
-export function monthRange(months: readonly { month: string }[]): string {
-  const first = months[0];
-  const last = months.at(-1);
-  if (!first || !last) return "";
-  if (first === last) return `de ${monthName(first.month)}`;
-  const from =
-    first.month.slice(0, 4) === last.month.slice(0, 4)
-      ? monthName(first.month).split(" de ")[0]
-      : monthName(first.month);
-  return `de ${from} a ${monthName(last.month)} (${months.length} meses)`;
-}
-
-/** "3 % por mora de enero a noviembre de 2026 (11 meses)", the reason the past-interest charge carries. */
-export function pastInterestReason(months: readonly PastInterestMonth[], ratePercent: string): string {
-  const rate = ratePercent.replace(".", ",");
-  const first = months[0];
-  if (!first) return `${rate} % por mora`;
-  if (months.length === 1)
-    return `${rate} % por mora ${monthRange(months)} sobre US$ ${bolivianAmount(first.base)}`;
-  return `${rate} % por mora ${monthRange(months)}`;
-}
-
 /**
  * How the interest agreed differs from the interest owed in the case's campaigns, oldest first: a
  * lower figure is taken off each campaign's interest in turn, never more than it owes (D49); a
@@ -248,52 +177,79 @@ export function monthlyInstallments(input: {
   })).filter((installment) => installment.amount.isPositive());
 }
 
-/** The month of the agreement's last capital installment ("2027-05"): its interest is charged ahead up to it. */
+/** The day of the agreement's last capital installment: its interest is charged ahead up to it. */
 export function interestThrough(installments: readonly Installment[]): string | null {
-  const last = installments
-    .filter((installment) => installment.kind === "capital")
-    .map((installment) => installment.dueOn)
-    .toSorted()
-    .at(-1);
-  return last ? last.slice(0, 7) : null;
+  return (
+    installments
+      .filter((installment) => installment.kind === "capital")
+      .map((installment) => installment.dueOn)
+      .toSorted()
+      .at(-1) ?? null
+  );
 }
 
-/** One month of the interest an agreement charges ahead, on the capital its schedule had pending. */
-export type AgreementInterestMonth = { month: string; base: Money; amount: Money };
+/** A campaign as the agreement finds it: the capital it owes and the days its interest can still run. */
+export type AgreedCampaign = {
+  campaignId: string;
+  capital: Money;
+  /** The day its interest is already charged through. */
+  interestFrom: string;
+  /** The day administration closed its interest, if it did. */
+  interestUntil: string | null;
+};
+
+/** Days an agreement charges ahead in one campaign, on the capital its schedule has pending. */
+export type AgreementPeriod = InterestPeriod & { campaignId: string };
 
 /**
- * The interest a payment agreement charges ahead (D74): the rate each month from the month it is
- * agreed to the month of its last capital installment, on the capital the schedule still has pending
- * when the month begins, so the month an installment falls in still earns on it. Paying early
- * doesn't lower it. Months already charged, or covered by an earlier agreement, are skipped.
+ * The interest a payment agreement charges ahead (D74): the rate by the day, from the day it is
+ * agreed to its last capital installment, on the capital the schedule still has pending. The capital
+ * installments fill the campaigns oldest first, as payments will. Paying early doesn't lower it.
  */
-export function agreementInterestMonths(input: {
+export function agreementInterest(input: {
   agreedOn: string;
-  capital: Money;
+  /** Oldest first. */
+  campaigns: readonly AgreedCampaign[];
   installments: readonly Installment[];
   ratePercent: string;
-  skip?: (month: string) => boolean;
-}): AgreementInterestMonth[] {
+}): AgreementPeriod[] {
   const through = interestThrough(input.installments);
   if (!through) return [];
   const capitalInstallments = input.installments.filter((installment) => installment.kind === "capital");
-  const months: AgreementInterestMonth[] = [];
-  for (let month = input.agreedOn.slice(0, 7); month <= through; month = nextMonth(month)) {
-    if (input.skip?.(month)) continue;
-    const due = Money.sum(
-      capitalInstallments.filter((item) => item.dueOn < `${month}-01`).map((item) => item.amount),
-    );
-    const base = input.capital.subtract(due);
-    if (!base.isPositive()) continue;
-    const amount = interestAmount(base, input.ratePercent);
-    if (amount.isPositive()) months.push({ month, base, amount });
-  }
-  return months;
+  const dueBy = (day: string) =>
+    Money.sum(capitalInstallments.filter((item) => item.dueOn <= day).map((item) => item.amount));
+  let earlier = Money.zero();
+  return input.campaigns.flatMap((campaign) => {
+    const before = earlier;
+    earlier = earlier.add(campaign.capital);
+    const from = campaign.interestFrom > input.agreedOn ? campaign.interestFrom : input.agreedOn;
+    const to = campaign.interestUntil && campaign.interestUntil < through ? campaign.interestUntil : through;
+    if (from >= to) return [];
+    const pendingOn = (day: string) => {
+      const covered = dueBy(day).subtract(before);
+      if (!covered.isPositive()) return campaign.capital;
+      const left = campaign.capital.subtract(covered);
+      return left.isPositive() ? left : Money.zero();
+    };
+    const starts = [
+      from,
+      ...new Set(capitalInstallments.map((item) => item.dueOn).filter((day) => day > from && day < to)),
+    ].toSorted();
+    const periods = starts.map((start, index) => ({
+      from: start,
+      to: starts[index + 1] ?? to,
+      base: pendingOn(start),
+    }));
+    return periodInterest(
+      periods.filter((period) => period.base.isPositive()),
+      input.ratePercent,
+    ).map((period) => ({ ...period, campaignId: campaign.campaignId }));
+  });
 }
 
 /**
  * `total` split in proportion to `weights`, to the cent, the cents left over going to the first
- * ones: how an interest figure other than the computed one spreads over the agreement's months.
+ * ones: how an interest figure other than the computed one spreads over the agreement's periods.
  */
 export function proportionalShares(total: Money, weights: readonly Money[]): Money[] {
   const sum = weights.reduce((acc, weight) => acc + weight.cents, 0n);
@@ -310,10 +266,19 @@ export function proportionalShares(total: Money, weights: readonly Money[]): Mon
 }
 
 /**
- * The months charged ahead that a cancellation gives back: those from the first whole month after
- * it, when monthly interest runs again on the capital actually owed (D74).
+ * What a cancellation gives back of a period charged ahead: the share of its days still to come,
+ * when interest runs again on the capital actually owed (D74).
  */
-export function monthsGivenBack<T extends { month: string }>(months: readonly T[], cancelledOn: string): T[] {
-  const from = firstMonthFrom(cancelledOn);
-  return months.filter((item) => item.month >= from);
+export function givenBackOf(
+  period: { from: string; to: string; days: number; charged: Money },
+  cancelledOn: string,
+): Money {
+  const from = period.from > cancelledOn ? period.from : cancelledOn;
+  if (from >= period.to || period.days <= 0) return Money.zero();
+  const left = BigInt(days360(from, period.to));
+  return Money.ofCents(divideRoundingHalfUp(period.charged.cents * left, BigInt(period.days)));
 }
+
+/** Where a debt stands before or beside the courts, as administration keeps track of it. */
+export const CASE_STAGES = ["verbal", "document", "trial", "frozen"] as const;
+export type CaseStage = (typeof CASE_STAGES)[number];

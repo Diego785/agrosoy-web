@@ -18,6 +18,8 @@ export const PERMISSIONS = [
   "notes.void",
   "notes.invoice",
   "payments.manage",
+  "legal.view",
+  "legal.register",
   "legal.manage",
   "inventory.view",
   "inventory.manage",
@@ -71,6 +73,9 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "inventory.count",
     "reports.view",
   ],
+  // The lawyer follows the cases and registers the accounts they take on; administration records
+  // the payments, fixes the interest and closes agreements (D74).
+  lawyer: ["legal.view", "legal.register"],
 };
 
 /** Administration always keeps every permission, so nobody can lock the system without an administrator. */

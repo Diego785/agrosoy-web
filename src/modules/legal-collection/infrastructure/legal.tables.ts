@@ -15,7 +15,7 @@ import { campaigns } from "@/modules/campaigns/infrastructure/campaigns.table";
 import { charges } from "@/modules/collections/infrastructure/collections.tables";
 import { customers } from "@/modules/customers/infrastructure/customers.tables";
 import { createdAt, id, timestamps } from "@/shared/infrastructure/db/columns";
-import { INSTALLMENT_KINDS } from "../domain/legal-case";
+import { CASE_STAGES, INSTALLMENT_KINDS } from "../domain/legal-case";
 
 /** A customer's overdue debt in the hands of Agrosoil's legal department (D74). */
 export const legalCases = pgTable(
@@ -26,6 +26,11 @@ export const legalCases = pgTable(
       .notNull()
       .references(() => customers.id),
     openedOn: date({ mode: "string" }).notNull(),
+    /** Percent a month its capital earns, counted by the day. */
+    ratePercent: numeric({ precision: 4, scale: 2 }).notNull(),
+    /** Bolivianos per dollar agreed for this debt, whatever its notes were written at. */
+    exchangeRate: numeric({ precision: 10, scale: 4 }).notNull(),
+    stage: text({ enum: CASE_STAGES }),
     /** The court's file number. */
     fileNumber: text(),
     /** The day of the memorial or the ruling. */
@@ -41,7 +46,7 @@ export const legalCases = pgTable(
   (table) => [index().on(table.customerId)],
 );
 
-/** The overdue campaigns a case collects. */
+/** The overdue campaigns a case collects, each with the days its interest runs. */
 export const legalCaseCampaigns = pgTable(
   "legal_case_campaigns",
   {
@@ -51,16 +56,21 @@ export const legalCaseCampaigns = pgTable(
     campaignId: uuid()
       .notNull()
       .references(() => campaigns.id),
+    /** The day interest starts, the day after the campaign fell due unless administration says otherwise. */
+    interestFrom: date({ mode: "string" }).notNull(),
+    /** The day administration closed the interest at, if it did; it can be a day still to come. */
+    interestUntil: date({ mode: "string" }),
   },
   (table) => [primaryKey({ columns: [table.caseId, table.campaignId] })],
 );
 
 /**
- * The interest a campaign earned before its case, charged at once (D74). Its months are also in
- * `late_interest_decisions` with the same charge, so late interest never proposes them again.
+ * Interest of a campaign that stopped running and became a figure (D74): charged when a payment came
+ * in, when administration fixed it at a date, or when an agreement was signed. It is never worked out
+ * again; interest runs on from `throughOn`. Voided here or through its charge, those days run again.
  */
-export const legalPastInterest = pgTable(
-  "legal_past_interest",
+export const legalInterest = pgTable(
+  "legal_interest",
   {
     id: id(),
     caseId: uuid()
@@ -69,28 +79,32 @@ export const legalPastInterest = pgTable(
     campaignId: uuid()
       .notNull()
       .references(() => campaigns.id),
-    chargeId: uuid()
-      .notNull()
-      .references(() => charges.id),
-    fromMonth: text().notNull(),
-    toMonth: text().notNull(),
-    months: integer().notNull(),
-    /** What the rate gave, month by month. */
+    /** Null when the days were waived. */
+    chargeId: uuid().references(() => charges.id),
+    fromOn: date({ mode: "string" }).notNull(),
+    throughOn: date({ mode: "string" }).notNull(),
+    days: integer().notNull(),
+    /** What the rate gave. */
     computedUsd: numeric({ precision: 14, scale: 2 }).notNull(),
     /** What was charged: the same, or the figure of a ruling or an agreement. */
     chargedUsd: numeric({ precision: 14, scale: 2 }).notNull(),
+    voidReason: text(),
+    voidedBy: text(),
     createdBy: text().notNull(),
     createdAt: createdAt(),
   },
-  (table) => [index().on(table.caseId)],
+  (table) => [
+    index().on(table.caseId),
+    check("legal_interest_days_in_order", sql`${table.throughOn} > ${table.fromOn}`),
+  ],
 );
 
 /**
  * A payment agreement of a case (D74): the capital and the interest agreed, paid in installments.
- * The interest agreed is the interest owed that day plus the monthly interest charged ahead up to
- * the month of the last capital installment. While it stands, payments cover capital first and no
- * monthly interest runs. A case has at most one standing agreement; a cancelled one stays, with its
- * reason and the interest of the months it gave back.
+ * The interest agreed is the interest owed that day plus the interest charged ahead up to the last
+ * capital installment. While it stands, payments cover capital first and no other interest runs until
+ * that day. A case has at most one standing agreement; a cancelled one stays, with its reason and the
+ * interest of the days it gave back.
  */
 export const paymentAgreements = pgTable(
   "payment_agreements",
@@ -104,10 +118,10 @@ export const paymentAgreements = pgTable(
     interestUsd: numeric({ precision: 14, scale: 2 }).notNull(),
     /** The interest owed the day it was signed; the difference was charged or discounted. */
     interestOwedUsd: numeric({ precision: 14, scale: 2 }).notNull(),
-    /** The interest the rate gives up to the month of the last capital installment. */
+    /** The interest the rate gives from the agreement to the last capital installment. */
     projectedUsd: numeric({ precision: 14, scale: 2 }).notNull(),
-    /** The month of the last capital installment, "2027-05": monthly interest runs again after it. */
-    interestThrough: text().notNull(),
+    /** The day of the last capital installment: interest runs again after it. */
+    interestThrough: date({ mode: "string" }).notNull(),
     /** Why the interest agreed differs from the interest owed plus the interest charged ahead. */
     interestReason: text(),
     adjustmentChargeIds: uuid()
@@ -121,7 +135,7 @@ export const paymentAgreements = pgTable(
     cancelledOn: date({ mode: "string" }),
     cancelReason: text(),
     cancelledBy: text(),
-    /** The interest charged ahead for the months after the cancellation, taken off. */
+    /** The interest charged ahead for the days after the cancellation, taken off. */
     givenBackUsd: numeric({ precision: 14, scale: 2 }),
     givenBackChargeIds: uuid()
       .array()
@@ -160,19 +174,25 @@ export const agreementInstallments = pgTable(
   ],
 );
 
-/** Each month of interest an agreement charged ahead, on the capital its schedule had pending (D74). */
-export const agreementInterestMonths = pgTable(
-  "agreement_interest_months",
+/** The days an agreement charged ahead in each campaign, on the capital its schedule had pending (D74). */
+export const agreementInterestPeriods = pgTable(
+  "agreement_interest_periods",
   {
     agreementId: uuid()
       .notNull()
       .references(() => paymentAgreements.id),
-    month: text().notNull(),
+    position: integer().notNull(),
+    campaignId: uuid()
+      .notNull()
+      .references(() => campaigns.id),
+    fromOn: date({ mode: "string" }).notNull(),
+    throughOn: date({ mode: "string" }).notNull(),
+    days: integer().notNull(),
     baseUsd: numeric({ precision: 14, scale: 2 }).notNull(),
     /** What the rate gave. */
     computedUsd: numeric({ precision: 14, scale: 2 }).notNull(),
     /** Its share of what was charged ahead: the same, unless the agreement set another figure. */
     chargedUsd: numeric({ precision: 14, scale: 2 }).notNull(),
   },
-  (table) => [primaryKey({ columns: [table.agreementId, table.month] })],
+  (table) => [primaryKey({ columns: [table.agreementId, table.position] })],
 );

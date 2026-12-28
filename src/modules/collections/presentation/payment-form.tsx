@@ -10,12 +10,13 @@ import { formatCustomerCode } from "@/modules/customers/domain/customer";
 import { ExchangeRate } from "@/shared/domain/exchange-rate";
 import { Money } from "@/shared/domain/money";
 import { applyActionError } from "@/shared/presentation/form-errors";
-import { formatDate, formatMoney, trimDecimalZeros } from "@/shared/presentation/format";
+import { formatDate, formatMoney, formatRate, trimDecimalZeros } from "@/shared/presentation/format";
 import { Button, buttonVariants } from "@/shared/presentation/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/shared/presentation/ui/field";
 import { Input } from "@/shared/presentation/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/shared/presentation/ui/native-select";
 import { Textarea } from "@/shared/presentation/ui/textarea";
+import type { LegalDebt } from "../application/collection-ports";
 import { paymentSchema, type PaymentInput } from "../application/collection-schemas";
 import { PAYMENT_METHODS } from "../domain/payment";
 import { recordPaymentAction } from "./collection-actions";
@@ -31,7 +32,10 @@ export type PaymentFormProps = {
   customer: {
     id: string;
     fixedExchangeRate: string | null;
+    /** What they owe outside legal collection. */
     balances: { campaignId: string; label: string; balance: string }[];
+    /** What they owe in legal collection, its interest up to today (D74). */
+    legal: LegalDebt | null;
     notes: { id: string; number: number | null; noteDate: string; total: string }[];
   } | null;
   campaigns: { id: string; label: string }[];
@@ -40,6 +44,8 @@ export type PaymentFormProps = {
   currentRate: string | null;
   /** The number the receipt gets unless it is a paper one (D28). */
   nextReceiptNumber: number;
+  /** Whether it comes from the customer's legal case. */
+  payLegal: boolean;
 };
 
 export const PaymentForm = resetOnLeave(function PaymentForm({
@@ -49,34 +55,51 @@ export const PaymentForm = resetOnLeave(function PaymentForm({
   today,
   currentRate,
   nextReceiptNumber,
+  payLegal,
 }: PaymentFormProps) {
   const router = useRouter();
   const [isSaving, startSaving] = useTransition();
   const [isPaper, setIsPaper] = useState(false);
   const suggestedRate = customer?.fixedExchangeRate ?? currentRate;
+  const legal = customer?.legal && Number(customer.legal.totalUsd) > 0 ? customer.legal : null;
+  const owesElsewhere = customer?.balances.some((row) => Number(row.balance) > 0) ?? false;
+  const startsLegal = !!legal && (payLegal || !owesElsewhere);
+  const rateOf = (target: string) => {
+    const rate = target === "legal" && legal ? legal.exchangeRate : suggestedRate;
+    return rate ? trimDecimalZeros(rate) : "";
+  };
   const form = useForm({
     resolver: zodResolver(paymentSchema),
     defaultValues: {
       customerId: customer?.id ?? "",
       paymentDate: today,
       amount: "",
-      exchangeRate: suggestedRate ? trimDecimalZeros(suggestedRate) : "",
+      exchangeRate: rateOf(startsLegal ? "legal" : "oldest_debt"),
       currency: "USD",
       method: "transfer",
       inKindDescription: "",
       reference: "",
-      target: "oldest_debt",
+      target: startsLegal ? "legal" : "oldest_debt",
       campaignId: "",
       noteId: "",
       observations: "",
       concept: "",
       paperReceiptNumber: "",
-    } satisfies PaymentInput,
+    } satisfies PaymentInput as PaymentInput,
   });
   const { errors } = form.formState;
   const [currency, amount, exchangeRate, method, target] = useWatch({
     control: form.control,
     name: ["currency", "amount", "exchangeRate", "method", "target"],
+  });
+
+  /** Each debt has its rate; one typed by hand stays. */
+  const targetField = form.register("target", {
+    onChange: (event: { target: { value: string } }) => {
+      const next = event.target.value;
+      const known = [rateOf("legal"), rateOf("oldest_debt")];
+      if (known.includes(form.getValues("exchangeRate"))) form.setValue("exchangeRate", rateOf(next));
+    },
   });
 
   const submit = form.handleSubmit((values) =>
@@ -120,7 +143,8 @@ export const PaymentForm = resetOnLeave(function PaymentForm({
           <FieldError errors={[errors.customerId]} />
         </Field>
 
-        {customer && <Balances balances={customer.balances} />}
+        {customer && (owesElsewhere || !legal) && <Balances balances={customer.balances} />}
+        {legal && <LegalBalance legal={legal} />}
       </FormSection>
 
       {customer && (
@@ -166,11 +190,13 @@ export const PaymentForm = resetOnLeave(function PaymentForm({
                   {...form.register("exchangeRate")}
                 />
                 <FieldDescription>
-                  {customer.fixedExchangeRate
-                    ? "Tipo de cambio fijo del cliente."
-                    : currentRate
-                      ? "Tipo de cambio vigente."
-                      : "Todavía no se registró un tipo de cambio."}
+                  {target === "legal"
+                    ? "Tipo de cambio del caso legal."
+                    : customer.fixedExchangeRate
+                      ? "Tipo de cambio fijo del cliente."
+                      : currentRate
+                        ? "Tipo de cambio vigente."
+                        : "Todavía no se registró un tipo de cambio."}
                 </FieldDescription>
                 <FieldError errors={[errors.exchangeRate]} />
               </Field>
@@ -217,22 +243,25 @@ export const PaymentForm = resetOnLeave(function PaymentForm({
           </FormSection>
 
           <FormSection title="Aplicar a">
+            {legal && (
+              <label className="flex items-start gap-2 text-sm">
+                <input type="radio" value="legal" className="mt-0.5 size-4 accent-primary" {...targetField} />
+                <span>
+                  Cobranza legal
+                  <span className="block text-xs text-muted-foreground">
+                    {legal.hasAgreement
+                      ? "Con el acuerdo vigente, cubre primero el capital y después el interés."
+                      : "Cubre primero el interés hasta la fecha del pago y después el capital."}
+                  </span>
+                </span>
+              </label>
+            )}
             <label className="flex items-center gap-2 text-sm">
-              <input
-                type="radio"
-                value="oldest_debt"
-                className="size-4 accent-primary"
-                {...form.register("target")}
-              />
-              La deuda más antigua primero
+              <input type="radio" value="oldest_debt" className="size-4 accent-primary" {...targetField} />
+              La deuda más antigua primero{legal && ", sin la de cobranza legal"}
             </label>
             <label className="flex items-center gap-2 text-sm">
-              <input
-                type="radio"
-                value="campaign"
-                className="size-4 accent-primary"
-                {...form.register("target")}
-              />
+              <input type="radio" value="campaign" className="size-4 accent-primary" {...targetField} />
               Una campaña
             </label>
             {target === "campaign" && (
@@ -258,13 +287,14 @@ export const PaymentForm = resetOnLeave(function PaymentForm({
                 value="note"
                 className="size-4 accent-primary"
                 disabled={customer.notes.length === 0}
-                {...form.register("target")}
+                {...targetField}
               />
               Una boleta
               {customer.notes.length === 0 && (
                 <span className="text-muted-foreground">(no tiene boletas confirmadas)</span>
               )}
             </label>
+            <FieldError errors={[errors.target]} />
             {target === "note" && (
               <Field data-invalid={!!errors.noteId} className="ml-6 max-w-sm">
                 <NativeSelect aria-label="Boleta" aria-invalid={!!errors.noteId} {...form.register("noteId")}>
@@ -339,6 +369,29 @@ export const PaymentForm = resetOnLeave(function PaymentForm({
     </form>
   );
 });
+
+/** What the customer owes in legal collection today, in dollars and bolivianos (D74). */
+function LegalBalance({ legal }: { legal: LegalDebt }) {
+  const figures = [
+    ["Capital", `US$ ${formatMoney(legal.capitalUsd)}`],
+    [legal.hasAgreement ? "Interés del acuerdo" : "Interés a hoy", `US$ ${formatMoney(legal.interestUsd)}`],
+    [legal.hasAgreement ? "Debe" : "Debe hoy", `US$ ${formatMoney(legal.totalUsd)}`],
+    [`En bolivianos a ${formatRate(legal.exchangeRate)}`, `Bs ${formatMoney(legal.totalBob)}`],
+  ] as const;
+  return (
+    <div className="rounded-lg border border-warning/40 bg-warning/8 px-3 py-2 text-sm">
+      <span className="font-medium">En cobranza legal</span>
+      <dl className="mt-1 flex flex-wrap gap-x-6 gap-y-2">
+        {figures.map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-xs text-muted-foreground">{label}</dt>
+            <dd className="font-semibold tabular-nums">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
 
 function Balances({ balances }: { balances: NonNullable<PaymentFormProps["customer"]>["balances"] }) {
   const owing = balances.filter((row) => Number(row.balance) !== 0);

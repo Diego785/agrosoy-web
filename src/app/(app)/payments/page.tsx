@@ -54,7 +54,7 @@ export default function PaymentsPage({ searchParams }: PageProps<"/payments">) {
                   <BadgePercentIcon aria-hidden />
                   Descuentos
                 </Link>
-                <RequirePermission permission="legal.manage" fallback={null}>
+                <RequirePermission permission="legal.view" fallback={null}>
                   <Link href={LEGAL_CASES_PATH} className={buttonVariants({ variant: "outline" })}>
                     <GavelIcon aria-hidden />
                     Cobranza legal

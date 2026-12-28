@@ -1,5 +1,5 @@
 {
-  "id": "253877b9-e53f-4d79-93a6-9320a449d03e",
+  "id": "eb777802-af9c-4267-985d-8676a985a900",
   "prevId": "1ed294d1-9aaa-44f5-8394-665d4ff76e11",
   "version": "7",
   "dialect": "postgresql",
@@ -4752,8 +4752,8 @@
       },
       "isRLSEnabled": false
     },
-    "public.agreement_interest_months": {
-      "name": "agreement_interest_months",
+    "public.agreement_interest_periods": {
+      "name": "agreement_interest_periods",
       "schema": "",
       "columns": {
         "agreement_id": {
@@ -4762,9 +4762,33 @@
           "primaryKey": false,
           "notNull": true
         },
-        "month": {
-          "name": "month",
-          "type": "text",
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "campaign_id": {
+          "name": "campaign_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "from_on": {
+          "name": "from_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "through_on": {
+          "name": "through_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "days": {
+          "name": "days",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true
         },
@@ -4789,9 +4813,9 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "agreement_interest_months_agreement_id_payment_agreements_id_fk": {
-          "name": "agreement_interest_months_agreement_id_payment_agreements_id_fk",
-          "tableFrom": "agreement_interest_months",
+        "agreement_interest_periods_agreement_id_payment_agreements_id_fk": {
+          "name": "agreement_interest_periods_agreement_id_payment_agreements_id_fk",
+          "tableFrom": "agreement_interest_periods",
           "tableTo": "payment_agreements",
           "columnsFrom": [
             "agreement_id"
@@ -4801,14 +4825,27 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
+        },
+        "agreement_interest_periods_campaign_id_campaigns_id_fk": {
+          "name": "agreement_interest_periods_campaign_id_campaigns_id_fk",
+          "tableFrom": "agreement_interest_periods",
+          "tableTo": "campaigns",
+          "columnsFrom": [
+            "campaign_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
-        "agreement_interest_months_agreement_id_month_pk": {
-          "name": "agreement_interest_months_agreement_id_month_pk",
+        "agreement_interest_periods_agreement_id_position_pk": {
+          "name": "agreement_interest_periods_agreement_id_position_pk",
           "columns": [
             "agreement_id",
-            "month"
+            "position"
           ]
         }
       },
@@ -4832,6 +4869,18 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
+        },
+        "interest_from": {
+          "name": "interest_from",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "interest_until": {
+          "name": "interest_until",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -4899,6 +4948,24 @@
           "type": "date",
           "primaryKey": false,
           "notNull": true
+        },
+        "rate_percent": {
+          "name": "rate_percent",
+          "type": "numeric(4, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "exchange_rate": {
+          "name": "exchange_rate",
+          "type": "numeric(10, 4)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stage": {
+          "name": "stage",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "file_number": {
           "name": "file_number",
@@ -4995,8 +5062,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.legal_past_interest": {
-      "name": "legal_past_interest",
+    "public.legal_interest": {
+      "name": "legal_interest",
       "schema": "",
       "columns": {
         "id": {
@@ -5022,22 +5089,22 @@
           "name": "charge_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
-        "from_month": {
-          "name": "from_month",
-          "type": "text",
+        "from_on": {
+          "name": "from_on",
+          "type": "date",
           "primaryKey": false,
           "notNull": true
         },
-        "to_month": {
-          "name": "to_month",
-          "type": "text",
+        "through_on": {
+          "name": "through_on",
+          "type": "date",
           "primaryKey": false,
           "notNull": true
         },
-        "months": {
-          "name": "months",
+        "days": {
+          "name": "days",
           "type": "integer",
           "primaryKey": false,
           "notNull": true
@@ -5054,6 +5121,18 @@
           "primaryKey": false,
           "notNull": true
         },
+        "void_reason": {
+          "name": "void_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "voided_by": {
+          "name": "voided_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "text",
@@ -5069,8 +5148,8 @@
         }
       },
       "indexes": {
-        "legal_past_interest_case_id_index": {
-          "name": "legal_past_interest_case_id_index",
+        "legal_interest_case_id_index": {
+          "name": "legal_interest_case_id_index",
           "columns": [
             {
               "expression": "case_id",
@@ -5086,9 +5165,9 @@
         }
       },
       "foreignKeys": {
-        "legal_past_interest_case_id_legal_cases_id_fk": {
-          "name": "legal_past_interest_case_id_legal_cases_id_fk",
-          "tableFrom": "legal_past_interest",
+        "legal_interest_case_id_legal_cases_id_fk": {
+          "name": "legal_interest_case_id_legal_cases_id_fk",
+          "tableFrom": "legal_interest",
           "tableTo": "legal_cases",
           "columnsFrom": [
             "case_id"
@@ -5099,9 +5178,9 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "legal_past_interest_campaign_id_campaigns_id_fk": {
-          "name": "legal_past_interest_campaign_id_campaigns_id_fk",
-          "tableFrom": "legal_past_interest",
+        "legal_interest_campaign_id_campaigns_id_fk": {
+          "name": "legal_interest_campaign_id_campaigns_id_fk",
+          "tableFrom": "legal_interest",
           "tableTo": "campaigns",
           "columnsFrom": [
             "campaign_id"
@@ -5112,9 +5191,9 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "legal_past_interest_charge_id_charges_id_fk": {
-          "name": "legal_past_interest_charge_id_charges_id_fk",
-          "tableFrom": "legal_past_interest",
+        "legal_interest_charge_id_charges_id_fk": {
+          "name": "legal_interest_charge_id_charges_id_fk",
+          "tableFrom": "legal_interest",
           "tableTo": "charges",
           "columnsFrom": [
             "charge_id"
@@ -5129,7 +5208,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "legal_interest_days_in_order": {
+          "name": "legal_interest_days_in_order",
+          "value": "\"legal_interest\".\"through_on\" > \"legal_interest\".\"from_on\""
+        }
+      },
       "isRLSEnabled": false
     },
     "public.payment_agreements": {
@@ -5181,7 +5265,7 @@
         },
         "interest_through": {
           "name": "interest_through",
-          "type": "text",
+          "type": "date",
           "primaryKey": false,
           "notNull": true
         },

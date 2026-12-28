@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { campaigns, dueDateExtensions } from "@/modules/campaigns/infrastructure/campaigns.table";
 import { customers } from "@/modules/customers/infrastructure/customers.tables";
-import { agreementWindows } from "@/modules/legal-collection/infrastructure/agreement-windows";
+import { legalCampaigns } from "@/modules/legal-collection/infrastructure/case-queries";
 import { ledgerEntries } from "@/modules/receivables/infrastructure/ledger.tables";
 import { DomainError } from "@/shared/domain/domain-error";
 import { Money } from "@/shared/domain/money";
@@ -41,7 +41,14 @@ export async function interestEntries(
           )
         : undefined,
     )
-    .orderBy(asc(ledgerEntries.entryDate), asc(ledgerEntries.createdAt), asc(ledgerEntries.id));
+    // Entries written together share their time: debits first, so a payment covers the interest charged
+    // along with it (D74).
+    .orderBy(
+      asc(ledgerEntries.entryDate),
+      asc(ledgerEntries.createdAt),
+      asc(sql`${ledgerEntries.amount} < 0`),
+      asc(ledgerEntries.id),
+    );
   return rows.map((row) => ({ ...row, amount: Money.parse(row.amount) }));
 }
 
@@ -79,8 +86,9 @@ export function drizzleLateInterestRepository(executor: DbExecutor): LateInteres
       return new Set(rows.map(proposalKey));
     },
 
-    agreements() {
-      return agreementWindows(executor);
+    async legalCampaigns() {
+      const rows = await legalCampaigns(executor);
+      return new Set(rows.map((row) => `${row.customerId}|${row.campaignId}`));
     },
 
     async customers(ids) {

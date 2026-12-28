@@ -3,6 +3,31 @@
 What has been done, newest first. Each working session adds an entry, so the next one can pick
 up without re-reading the whole history.
 
+## 2026-12-28 (branch `feature/legal-collection`, with `fix/statement-exchange-rate` merged in)
+
+Legal collection redone (D74) after administration's four images and eight audios of the 24th
+(`audios-24-dic/`, outside the repo).
+
+- **Interest by the day**, like administration's spreadsheet: 30-day months, simple, on capital only,
+  from the day after each due date. Its three sample accounts come out to the cent (in the tests, as
+  figures without names). It becomes a charge with a payment, when fixed up to a day, or with an
+  agreement, and is never worked out again.
+- **Rate and exchange rate per case**: 6.96 for debts due by 30 June 2026.
+- **Registration in one step**, with debts that aren't in the system typed by campaign and capital.
+- **Payments applied to "Cobranza legal"**, apart from the customer's other debt.
+- **Role "Abogado"** and permissions `legal.view`, `legal.register`, `legal.manage`.
+- **Technicians** lose a debt the day it goes to legal and no longer see it; the reports show it under
+  "Cobranza legal". **Report 17**: capital recovered and interest paid, apart.
+- **Found on screen and fixed:** a payment and the interest charged along with it share their time, and
+  random ids decided which came first, so some payments went to capital before interest. The ledger is
+  now read debits first. Also, long filters and notes ran off the sheet in every report's PDF.
+- Migration `0047_legal_collection` regenerated; it was never released.
+- Checked on screen (PC and phone) and in the PDFs as administrator, lawyer and technician, on a copy
+  of the manual's fictional data.
+- **Tell administration:** its example of 5 December gives US$ 176 by the day, not 180.
+- **Next:** the developer reviews it; then merge into `main`, push and update the server (backup first:
+  one migration), create the lawyer's user, and update the scope document.
+
 ## 2026-12-28 (branch `fix/statement-exchange-rate`, from `main` at `4f4670a`)
 
 - **The statement's PDF shows the exchange rate (D73):** a "T/C" column, as on screen, and the debt

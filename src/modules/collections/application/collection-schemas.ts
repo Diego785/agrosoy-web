@@ -51,7 +51,7 @@ export const paymentSchema = z
     amount: decimal(2, "Escribe el monto, por ejemplo 1500 o 1500.50."),
     exchangeRate: exchangeRateField,
     ...paymentMethodFields,
-    target: z.enum(["oldest_debt", "campaign", "note"]),
+    target: z.enum(["oldest_debt", "campaign", "note", "legal"]),
     campaignId: optionalId,
     noteId: optionalId,
     observations: optionalText(500),

@@ -218,11 +218,13 @@ Requested by administration on 4 December 2026 for customers the legal departmen
 quoted at Bs 2,000 (half on approval, half on delivery). Built on `feature/legal-collection`, from
 `feature/week-5`, and merged once Agrosoil approves it. D74 records the rules.
 
-- **Week 7:** the case and its campaigns; the past months' interest charged at once; the payment
-  agreement with its installments; payments covering capital first while it stands, with no interest.
-- **Week 8:** the case on the statement and in its PDF; the plan of payments PDF; overdue and coming
-  installments on Inicio and in the daily email; report 16; the `legal.manage` permission and the
-  change log.
+- **First version (5 December):** cases, past months' interest, payment agreements covering capital
+  first, the case on the statement, the plan of payments, installments on Inicio and in the daily
+  email, report 16.
+- **Second version (28 December),** after administration's audios and spreadsheet of the 24th:
+  interest by the day, a rate and an exchange rate per case, one-step registration of debts that
+  aren't in the system, payments applied to legal collection, the lawyer's role, technicians without
+  the debt that went to legal, report 17.
 
 ## Hotfix of 26 November 2026: correcting what a sheet brought in
 

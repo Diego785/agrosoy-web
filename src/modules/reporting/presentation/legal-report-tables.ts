@@ -1,5 +1,6 @@
 import { campaignLabel } from "@/modules/campaigns/presentation/campaign-labels";
 import type { LegalCaseSummary } from "@/modules/legal-collection/application/legal-ports";
+import type { CollectedRow } from "@/modules/legal-collection/application/legal-use-cases";
 import type { CaseStatus } from "@/modules/legal-collection/domain/legal-case";
 import { CASE_STATUS_LABELS } from "@/modules/legal-collection/presentation/legal-labels";
 import { Money } from "@/shared/domain/money";
@@ -7,16 +8,16 @@ import type { ReportColumn, ReportRow, ReportSection } from "./report-table";
 
 const COLUMNS: ReportColumn[] = [
   { key: "customer", label: "Cliente", kind: "text" },
-  { key: "technician", label: "Técnico", kind: "text" },
   { key: "campaigns", label: "Campañas", kind: "text" },
   { key: "openedOn", label: "Pasó a legal", kind: "date" },
-  { key: "fileNumber", label: "Expediente", kind: "text" },
+  { key: "fileNumber", label: "Expediente", kind: "text", notInPdf: true },
   { key: "capital", label: "Capital", kind: "money" },
   { key: "interest", label: "Interés", kind: "money" },
   { key: "total", label: "Debe", kind: "money" },
+  { key: "totalBob", label: "Debe (Bs)", kind: "money" },
   { key: "agreedOn", label: "Acuerdo", kind: "date" },
-  { key: "interestToDate", label: "Interés a la fecha", kind: "money" },
-  { key: "agreementInterest", label: "Interés del acuerdo", kind: "money" },
+  { key: "interestToDate", label: "Interés a la fecha", kind: "money", notInPdf: true },
+  { key: "agreementInterest", label: "Interés del acuerdo", kind: "money", notInPdf: true },
   { key: "agreed", label: "Acordado", kind: "money" },
   { key: "paid", label: "Pagado del acuerdo", kind: "money" },
   { key: "overdue", label: "Cuotas vencidas", kind: "integer" },
@@ -27,6 +28,7 @@ const MONEY_KEYS = [
   "capital",
   "interest",
   "total",
+  "totalBob",
   "interestToDate",
   "agreementInterest",
   "agreed",
@@ -45,13 +47,13 @@ function row(summary: LegalCaseSummary): ReportRow {
   const agreement = summary.agreement;
   return {
     customer: summary.customer.name,
-    technician: summary.customer.technicianName ?? "Sin técnico",
     campaigns: summary.campaigns.map((campaign) => campaignLabel(campaign)).join(", "),
     openedOn: summary.openedOn,
     fileNumber: summary.fileNumber,
     capital: summary.capitalUsd,
     interest: summary.interestUsd,
     total: summary.totalUsd,
+    totalBob: summary.totalBob,
     agreedOn: agreement?.agreedOn ?? null,
     interestToDate: agreement?.interestOwedUsd ?? null,
     // What was charged ahead: the interest agreed beyond what was owed, never below zero.
@@ -87,4 +89,40 @@ export function legalCollectionSections(cases: readonly LegalCaseSummary[]): Rep
       },
     ];
   });
+}
+
+const COLLECTED_COLUMNS: ReportColumn[] = [
+  { key: "customer", label: "Cliente", kind: "text" },
+  { key: "campaign", label: "Campaña", kind: "text" },
+  { key: "payments", label: "Pagos", kind: "integer" },
+  { key: "capital", label: "Capital recuperado", kind: "money" },
+  { key: "interest", label: "Interés cobrado", kind: "money" },
+  { key: "total", label: "Total cobrado", kind: "money" },
+];
+
+/** Report 17 as one table: capital recovered and interest paid apart, with their totals. */
+export function legalCollectedSection(rows: readonly CollectedRow[]): ReportSection {
+  const sum = (pick: (row: CollectedRow) => string) =>
+    Money.sum(rows.map((row) => Money.parse(pick(row)))).toDecimalString();
+  return {
+    columns: COLLECTED_COLUMNS,
+    rows: rows.map((row) => ({
+      customer: row.customer.name,
+      campaign: campaignLabel(row.campaign),
+      payments: row.payments,
+      capital: row.capitalUsd,
+      interest: row.interestUsd,
+      total: row.totalUsd,
+    })),
+    totals:
+      rows.length > 1
+        ? {
+            customer: "Total",
+            payments: rows.reduce((count, row) => count + row.payments, 0),
+            capital: sum((row) => row.capitalUsd),
+            interest: sum((row) => row.interestUsd),
+            total: sum((row) => row.totalUsd),
+          }
+        : undefined,
+  };
 }

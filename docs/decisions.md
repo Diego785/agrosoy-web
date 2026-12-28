@@ -88,7 +88,7 @@ already exists; a shortage is reported as `INSUFFICIENT_STOCK` and writes nothin
 ## D8 · Authentication with Better Auth, sessions in Postgres
 
 **Decision:** Better Auth 1.7 (username and admin plugins) with sessions in our database and
-four roles (`admin`, `manager`, `sales_technician`, `warehouse_keeper`).
+four roles (`admin`, `manager`, `sales_technician`, `warehouse_keeper`; `lawyer` came with D74).
 
 - No self sign-up. Administration creates accounts; the system generates a temporary password,
   shown once, and the user must replace it at first sign-in (`mustChangePassword`).
@@ -1465,68 +1465,63 @@ notes have different ones and the PDF didn't show them (24 December 2026). Addin
 bolivianos instead would leave a customer who paid in full in dollars owing, or in favor, the
 difference between the rate of the note and the payment's.
 
-## D74 · Legal collection: a case per customer, past interest at once, agreements that cover capital first
+## D74 · Legal collection: interest by the day on capital, a rate per case, agreements that cover capital first
 
-**Decision:** scope change 1 (Bs 2,000, weeks 7–8) adds a `legal-collection` module, "Cobranza
-legal", for customers the legal department takes on, usually for campaigns long overdue:
+**Decision:** scope change 1 (Bs 2,000) adds a `legal-collection` module, "Cobranza legal", for
+customers the legal department takes on. It works the way administration's spreadsheet does.
 
-- **Case.** One open case per customer, with the campaigns it covers (only campaigns the customer
-  owes in, none in another open case), the day it went to legal, and optionally the file number,
-  the day the memorial was filed, the lawyer, notes and a photo of the memorial or ruling
-  (`legal_memorial`, D67). Its status is worked out, never stored: _en proceso_ until an agreement,
-  _con acuerdo_ while one stands, _acuerdo incumplido_ once administration cancels it, _cerrado_
-  when its installments are paid or administration closes it with nothing owed. Campaigns change
-  only while no agreement stands.
-- **Past interest.** The case lists, per campaign, every whole month from the due date (or the
-  customer's extension) plus the grace days of D38 until today, at the D38 rate on the capital owed
-  at the month's end, leaving out months already charged or waived and months an agreement covered.
-  Administration charges them at once: one interest charge per campaign dated today, and each month
-  recorded in `late_interest_decisions` with that charge, so D38 never proposes it again. Another
-  figure (a ruling, a negotiation) needs a reason; 0 waives the months. A changed list (a payment
-  or a D38 charge meanwhile) is refused.
-- **Agreement.** Recorded once the past months are charged or waived. Its capital and interest owed
-  are everything charged in the case's campaigns up to today, without the payments from its day on,
-  which go to its installments; so an agreement dated before the day it is recorded still takes in
-  the past interest charged since. The capital must match what the form showed. Installments are of
-  capital or of interest, with their date and amount, adding up to both.
-- **Interest of the agreement** (administration, 5 December): the interest agreed is the interest
-  owed that day plus the rate charged ahead for every month from the agreement's month to the month
-  of its last capital installment, each month on the capital the schedule still has pending when it
-  begins. Months already charged or covered by an earlier agreement are skipped. Administration's
-  example: on 4 December, US$ 1.000 of capital paid on 31 May and US$ 100 owed give 6 × US$ 30, so
-  US$ 1.280. Another figure, such as one the lawyer negotiated, needs a reason. The difference from
-  the interest owed is posted on the agreement's day as an interest charge or an interest discount
-  (D49), split oldest campaign first. The months are stored with their base, what the rate gave and
-  their share of what was charged ahead: the same, or that figure spread in proportion. Paying early
-  doesn't lower it.
-- **While it stands** (from its day until a cancellation): payments to the oldest debt fill the case
-  campaigns' capital, oldest first, then their interest, then the other campaigns (D20). The split of
-  payments (D45), discounts, statements, the technicians' portfolios (D46) and installment progress
-  all read capital first in those days. Months that end on or after its day, are not after the month
-  of the last capital installment, and start before the first whole month after a cancellation earn
-  no interest: D38 skips them and the case doesn't list them. After that month, D38 runs again on
-  whatever capital is still owed.
-- **Installments.** What was paid since the agreement, split capital and interest, fills the
-  installments of each kind in date order; each is pending, partial, paid, or overdue once its date
-  passed unpaid. Cancelling keeps what was paid and takes off, with an interest discount dated that
-  day, the share charged ahead for the months from the next whole month on, never more than the
-  interest still owed; payments go back to interest first and D38 runs again from that month on the
-  capital actually owed.
-- **Who and where.** `legal.manage` ("Cobranza legal"; administration and management) opens and
-  works cases in Cobros → Cobranza legal. Legal fees (D24) can be charged to a closed campaign of an
-  open case. The statement shows that a customer is in legal collection to everyone who sees it, and
-  the agreement and its installments to whoever has `legal.manage`, on screen and in the PDF.
-  Overdue installments and those due within 7 days appear on Inicio and in the daily email (D66).
-  The plan of payments prints as a PDF to sign, with how its interest is made up. Report 16,
-  "Cobranza legal", lists the cases by status with what each owes, the agreement with its interest to
-  date and its interest charged ahead, what was paid and the overdue installments.
+- **Case.** One open case per customer, with the campaigns it covers (none in another open case), the
+  day it went to legal, its monthly rate, its exchange rate and, all optional, where it stands (a
+  spoken agreement, a lawsuit…), file number, the day the memorial was filed, lawyer, notes and a
+  photo of the memorial or ruling (`legal_memorial`, D67). Its status is worked out, never stored:
+  _en proceso_, _con acuerdo_ while one stands, _acuerdo incumplido_ once it is cancelled, _cerrado_
+  when its installments are paid and nothing is owed, or administration closes it with nothing owed.
+- **Registering.** One form: the customer's overdue campaigns come marked, and a debt that isn't in
+  the system is typed with its campaign and capital, which becomes an opening balance (D29). More
+  accounts can be added while no agreement stands. A case nothing happened in can be withdrawn.
+- **Interest by the day.** Capital × monthly rate × days ÷ 30, with 30-day months (European 30/360),
+  simple, never on interest. Each campaign has its own start: the day after it falls due, or after
+  the last month D38 charged, with no grace days; administration can move it while nothing was
+  charged. It runs on every visit without touching the ledger, and becomes a charge when a payment
+  comes in (up to the payment's day), when administration fixes it up to a day, past or still to
+  come, or when an agreement is signed. What was charged is never worked out again: each charge keeps
+  its days, the figure computed and the one charged (`legal_interest`), and the last one can be
+  undone. Another figure needs a reason; 0 waives the days. Fixing can also close the interest, which
+  stops there until it is resumed. Late interest (D38) skips every campaign in an open case.
+- **Exchange rate.** One per case: 6.96 when every debt fell due by 30 June 2026, and the rate in
+  force for the customer (D36) otherwise. Administration can change it. The case, the payment form and
+  the debt in bolivianos of the statement (D73) use it; the debt itself stays in dollars.
+- **Payments.** Administration records them as always, with "Cobranza legal" as what they apply to:
+  they cover interest first and then capital (D45), and interest goes on over the capital left. A
+  payment to the oldest debt leaves the campaigns in legal collection out, so the two never mix.
+- **Agreement.** The capital owed that day and the interest agreed: the interest up to that day plus
+  the interest by the day, charged ahead, up to the last capital installment, on the capital the
+  schedule still has pending. Another figure, such as one the lawyer negotiated, needs a reason; the
+  difference is posted as an interest charge or a discount on interest (D49). Installments are of
+  capital or of interest and add up to both. Payments from the agreement's day on go to them, **capital
+  first**. Paying early doesn't lower the interest; after the last capital installment it runs again
+  by the day on whatever is owed. Cancelling keeps what was paid, takes off the days still to come,
+  never more than the interest owed, and payments cover interest first again.
+- **Technicians.** From the day a campaign goes to legal its debt leaves the technician who sold it and
+  belongs to "Cobranza legal" in the reports (1, 2 and 6). The technician keeps the sale and what was
+  collected until then. Whoever lacks `legal.view` doesn't see those campaigns in the portfolio, the
+  statement, its PDF or the reports.
+- **Who.** A new role, `lawyer` ("Abogado"), and three permissions: `legal.view` (cases, reports 16
+  and 17, installments on Inicio and in the daily email), `legal.register` (cases, accounts, file
+  details and the memorial's photo) and `legal.manage` (rates, interest, agreements, closing).
+  Administration and management have the three; the lawyer, the first two. Only administration records
+  payments. A case the lawyer registers takes the default rate and exchange rate.
+- **Reports.** 16 lists the cases by status with what each owes to the day, in dollars and
+  bolivianos, its agreement and the installments overdue. 17 gives what was collected between two
+  dates, capital recovered and interest paid apart, per customer and campaign. The plan of payments
+  prints as a PDF to sign.
+- **Legal fees** (D24) can be charged to a closed campaign of an open case.
 
-**Why:** D45 (interest first) stays for everyone; Agrosoil's legal department agrees the opposite
-with these customers, so the exception is a window in time per customer and campaign that the
-existing calculations read, instead of a second set of balances. Charging the past months on one day,
-with today's date, keeps the ledger's history as it happened and lets the existing decisions table
-keep D38 from charging a month twice. Charging the agreement's interest ahead, as administration
-asked, makes the figure the customer signs final; storing each month lets a cancellation give back
-exactly the months that had not passed. Working the case's figures out from the ledger on every visit,
-as statements do (D9), means a payment, a void or a discount shows at once without anything to keep
-in step.
+**Why:** administration's audios and spreadsheet of 24 December 2026 replaced the version of 5
+December, which charged whole months. Its three sample accounts come out to the cent this way, and its
+example of 5 December gives 176 days, US$ 176, where whole months gave 180. Keeping running interest
+out of the ledger avoids a charge a day; storing each charge's days keeps interest already given to a
+customer from changing when a payment, a rate or a rule does. D45 stays for everyone: the agreement's
+order is a window in time per customer and campaign that the existing calculations read, instead of a
+second set of balances. Entries written together share their time, so the ledger reads debits before
+credits: a payment covers the interest charged along with it.

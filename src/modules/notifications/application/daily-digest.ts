@@ -125,6 +125,6 @@ export async function digestFor(sources: DigestSources, actor: Actor, today: str
       can(actor, "payments.manage") && can(actor, "statements.view")
         ? await sources.overdueCustomers(actor)
         : [],
-    legalInstallments: can(actor, "legal.manage") ? await sources.legalInstallments(actor) : [],
+    legalInstallments: can(actor, "legal.view") ? await sources.legalInstallments(actor) : [],
   };
 }

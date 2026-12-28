@@ -6,15 +6,18 @@ import { LEGAL_CASES_PATH } from "@/modules/legal-collection/presentation/legal-
 import { PageHeader } from "@/shared/presentation/app-shell";
 import { FreshForm } from "@/shared/presentation/fresh-form";
 
-export const metadata: Metadata = { title: "Abrir caso" };
+export const metadata: Metadata = { title: "Registrar en cobranza legal" };
 
 export default function NewLegalCasePage({ searchParams }: PageProps<"/payments/legal/new">) {
   return (
     <>
-      <PageHeader back={{ href: LEGAL_CASES_PATH, label: "Cobranza legal" }} title="Abrir caso" />
+      <PageHeader
+        back={{ href: LEGAL_CASES_PATH, label: "Cobranza legal" }}
+        title="Registrar en cobranza legal"
+      />
       <FreshForm>
         <Suspense fallback={<NewLegalCaseSkeleton />}>
-          <RequirePermission permission="legal.manage">
+          <RequirePermission permission="legal.register">
             <NewLegalCase searchParams={searchParams} />
           </RequirePermission>
         </Suspense>

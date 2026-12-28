@@ -2,27 +2,27 @@ import { GavelIcon } from "lucide-react";
 import Link from "next/link";
 import type { Actor } from "@/shared/application/actor";
 import { getDb } from "@/shared/infrastructure/db/client";
-import { formatDate, formatUsd } from "@/shared/presentation/format";
+import { formatDate, formatMoney, formatRate, formatUsd } from "@/shared/presentation/format";
 import { statementLegalCase } from "../application/legal-use-cases";
 import { legalDeps } from "./legal-deps";
 import { agreementInterestText } from "./agreement-interest-text";
 import { CASE_STATUS_LABELS, INSTALLMENT_KIND_LABELS } from "./legal-labels";
 import { legalCasePath } from "./legal-routes";
 
-/** The customer's legal case for their statement, or null without one (D74). */
+/** The customer's legal case for their statement; null without one or for who can't see it (D74). */
 export function legalCaseForStatement(actor: Actor, customerId: string) {
   return statementLegalCase(legalDeps(getDb()), actor, customerId);
 }
 
 /**
- * Above the statement: that the customer is in legal collection and where the case stands; with the
- * permission, the agreement and its next installments too.
+ * Above the statement: what the customer owes in legal collection today, with the interest that runs
+ * by the day and isn't among the movements yet, and the agreement with its next installments.
  */
 export async function LegalCaseNotice({ actor, customerId }: { actor: Actor; customerId: string }) {
   const legal = await legalCaseForStatement(actor, customerId);
   if (!legal) return null;
-  const { status, detail } = legal;
-  const agreement = detail?.agreement?.status === "active" ? detail.agreement : null;
+  const { status } = legal;
+  const agreement = legal.agreement?.status === "active" ? legal.agreement : null;
   const pending = agreement?.installments.filter((installment) => installment.status !== "paid") ?? [];
   return (
     <aside className="flex flex-col gap-3 rounded-xl border border-warning/40 bg-warning/8 px-5 py-4 text-sm">
@@ -32,15 +32,20 @@ export async function LegalCaseNotice({ actor, customerId }: { actor: Actor; cus
           {status === "settled" ? "Tuvo un caso de cobranza legal" : "Cliente en cobranza legal"}
         </span>
         <span className="text-muted-foreground">{CASE_STATUS_LABELS[status]}</span>
-        {detail && (
-          <Link
-            href={legalCasePath(detail.id)}
-            className="ml-auto font-medium text-primary hover:underline print:hidden"
-          >
-            Ver el caso
-          </Link>
-        )}
+        <Link
+          href={legalCasePath(legal.id)}
+          className="ml-auto font-medium text-primary hover:underline print:hidden"
+        >
+          Ver el caso
+        </Link>
       </div>
+      {status !== "settled" && (
+        <span className="tabular-nums">
+          {status === "agreement" ? "Debe" : "Debe hoy"} {formatUsd(legal.totalUsd)}: capital{" "}
+          {formatUsd(legal.capitalUsd)} e interés {formatUsd(legal.interestUsd)}. A{" "}
+          {formatRate(legal.exchangeRate)} son Bs {formatMoney(legal.totalBob)}.
+        </span>
+      )}
       {agreement && (
         <div className="flex flex-col gap-1">
           <span>

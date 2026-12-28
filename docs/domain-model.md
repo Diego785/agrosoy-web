@@ -242,30 +242,29 @@ The **ledger** is an append-only table of entries:
 
 ## Legal collection (scope change 1, D74)
 
-- **Legal case:** one open case per customer, with the overdue campaigns the legal department
-  collects, the day it went to legal, file number, memorial date, lawyer, notes and a photo of the
-  memorial. Status worked out from its agreements: in progress, with agreement, defaulted (agreement
-  cancelled), settled.
-- **Past interest:** the whole months since the due date plus the grace days, at the D38 rate on the
-  capital owed at each month's end, charged at once per campaign with today's date. Each month is
-  recorded as decided, so late interest (D38) never proposes it again. Another figure needs a reason;
-  0 waives them.
-- **Payment agreement:** capital and interest owed (everything charged up to today, without the
-  payments from its day on), the interest agreed, installments of capital or of interest. One
-  standing agreement per case; cancelling it keeps it in the case's history.
-- **Interest of the agreement:** the interest owed plus the D38 rate charged ahead each month from
-  the agreement's month to the month of its last capital installment, on the capital the schedule has
-  pending when each month begins. Another figure needs a reason. The difference from the interest
-  owed is an interest charge or an interest discount on the agreement's day; each month is stored
-  with its share.
-- **While it stands:** payments to the oldest debt fill the case campaigns' capital first, then
-  their interest, then other campaigns. Months from the agreement to the month of its last capital
-  installment, and before the first whole month after a cancellation, earn no more interest; after
-  that month, late interest runs again on the capital still owed.
-- **Installments:** what was paid since the agreement fills them by kind, in date order: pending,
-  partial, paid, or overdue once their date passed.
-- **Cancelling:** what was paid stays; the share charged ahead for the months from the next whole
-  month on is taken off with an interest discount, and late interest runs from that month.
+- **Legal case:** one open case per customer, with the campaigns the legal department collects, the
+  day it went to legal, its monthly rate and its exchange rate, and optionally where it stands, file
+  number, memorial date, lawyer, notes and a photo of the memorial. Status worked out: in progress,
+  with agreement, defaulted (agreement cancelled), settled.
+- **A debt that isn't in the system** is typed with its campaign and capital when the customer is
+  registered, and becomes an opening balance.
+- **Interest by the day:** capital × monthly rate × days ÷ 30, with 30-day months, simple, on capital
+  only, from the day after each campaign falls due. It runs without touching the ledger and becomes a
+  charge with a payment, when administration fixes it up to a day (even a future one), or with an
+  agreement. Charged days are never worked out again; the last charge can be undone. Late interest
+  (D38) leaves these campaigns alone.
+- **Exchange rate:** 6.96 for debts due by 30 June 2026, the rate in force for the rest; one per case.
+- **Payments:** applied to "Cobranza legal", they charge the interest up to their day and cover it
+  before capital. A payment to the oldest debt leaves these campaigns out.
+- **Payment agreement:** capital owed, interest agreed (up to that day, plus the days until the last
+  capital installment), and installments of capital or of interest. One standing agreement per case.
+  While it stands, payments cover capital first. Installments are pending, partial, paid or overdue.
+- **Cancelling:** what was paid stays, the interest of the days still to come is taken off, and
+  interest runs again by the day.
+- **Technicians:** the day a campaign goes to legal, its debt passes from the technician who sold it to
+  "Cobranza legal". They keep the sale and what was collected until then, and no longer see it.
+- **Lawyer:** sees the cases and registers customers and accounts; doesn't set rates, fix interest,
+  sign agreements or record payments.
 
 ## Inventory (M8)
 

@@ -12,7 +12,7 @@ export default function LegalCasePage({ params }: PageProps<"/payments/legal/[id
     <>
       <PageHeader back={{ href: LEGAL_CASES_PATH, label: "Cobranza legal" }} title="Caso de cobranza legal" />
       <Suspense fallback={<LegalCaseSkeleton />}>
-        <RequirePermission permission="legal.manage">
+        <RequirePermission permission="legal.view">
           <LegalCaseView params={params} />
         </RequirePermission>
       </Suspense>

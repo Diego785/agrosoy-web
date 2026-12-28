@@ -2,7 +2,6 @@ import { PlusIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { PAYMENTS_PATH } from "@/modules/collections/presentation/collection-routes";
 import { RequirePermission } from "@/modules/identity/presentation/require-permission";
 import {
   LegalCasesTable,
@@ -18,22 +17,21 @@ export default function LegalCasesPage({ searchParams }: PageProps<"/payments/le
   return (
     <>
       <PageHeader
-        back={{ href: PAYMENTS_PATH, label: "Cobros" }}
         title="Cobranza legal"
-        description="Clientes en manos del departamento legal: el interés de los meses pasados, el acuerdo de pago y sus cuotas."
+        description="Clientes en manos del departamento legal: capital, interés por día, pagos y acuerdos."
         actions={
           <Suspense>
-            <RequirePermission permission="legal.manage" fallback={null}>
+            <RequirePermission permission="legal.register" fallback={null}>
               <Link href={NEW_LEGAL_CASE_PATH} className={buttonVariants()}>
                 <PlusIcon aria-hidden />
-                Abrir caso
+                Registrar cliente
               </Link>
             </RequirePermission>
           </Suspense>
         }
       />
       <Suspense fallback={<LegalCasesTableSkeleton />}>
-        <RequirePermission permission="legal.manage">
+        <RequirePermission permission="legal.view">
           <LegalCasesTable searchParams={searchParams} />
         </RequirePermission>
       </Suspense>

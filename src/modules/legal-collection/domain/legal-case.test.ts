@@ -1,98 +1,24 @@
 import { describe, expect, it } from "vitest";
-import type { InterestEntry } from "@/modules/collections/domain/interest";
 import { Money } from "@/shared/domain/money";
 import {
   addMonths,
-  agreementInterestMonths,
+  agreementInterest,
   agreementTerms,
   caseStatus,
+  givenBackOf,
   installmentProgress,
   interestAdjustments,
   isFullyPaid,
   monthlyInstallments,
-  monthsGivenBack,
-  pastInterestMonths,
-  pastInterestReason,
   proportionalShares,
   type Installment,
 } from "./legal-case";
 
 const usd = (value: string) => Money.parse(value);
-let nextId = 0;
-const entry = (date: string, amount: string, isInterest = false): InterestEntry => ({
-  id: `e${++nextId}`,
-  customerId: "c1",
-  campaignId: "w25",
-  date,
-  kind: isInterest ? "charge" : amount.startsWith("-") ? "payment" : "delivery",
-  amount: usd(amount),
-  isInterest,
-  reversesEntryId: null,
-});
 const installment = (dueOn: string, kind: Installment["kind"], amount: string): Installment => ({
   dueOn,
   kind,
   amount: usd(amount),
-});
-
-describe("past interest of an overdue campaign (D74)", () => {
-  const settings = { ratePercent: "3", graceDays: 30 };
-  const months = (
-    entries: InterestEntry[],
-    options: Partial<Parameters<typeof pastInterestMonths>[0]> = {},
-  ) =>
-    pastInterestMonths({
-      entries,
-      dueOn: "2025-11-30",
-      settings,
-      decided: new Set(),
-      covered: () => false,
-      today: "2026-12-10",
-      ...options,
-    });
-
-  it("counts every month that ended with capital owed, from the first whole month after the grace days", () => {
-    const result = months([entry("2025-07-01", "5000")]);
-    expect(result.map((month) => month.month)).toEqual([
-      "2026-01",
-      "2026-02",
-      "2026-03",
-      "2026-04",
-      "2026-05",
-      "2026-06",
-      "2026-07",
-      "2026-08",
-      "2026-09",
-      "2026-10",
-      "2026-11",
-    ]);
-    expect(Money.sum(result.map((month) => month.amount)).toDecimalString()).toBe("1650.00");
-    expect(pastInterestReason(result, "3")).toBe("3 % por mora de enero a noviembre de 2026 (11 meses)");
-  });
-
-  it("works each month out on the capital left at its end, and skips months decided or under an agreement", () => {
-    const result = months([entry("2025-07-01", "5000"), entry("2026-03-15", "-2000")], {
-      decided: new Set(["2026-01"]),
-      covered: (month) => month >= "2026-06",
-      today: "2026-08-01",
-    });
-    expect(
-      result.map((month) => [month.month, month.base.toDecimalString(), month.amount.toDecimalString()]),
-    ).toEqual([
-      ["2026-02", "5000.00", "150.00"],
-      ["2026-03", "3000.00", "90.00"],
-      ["2026-04", "3000.00", "90.00"],
-      ["2026-05", "3000.00", "90.00"],
-    ]);
-  });
-
-  it("leaves out interest charged earlier from the base, and names a single month with its base", () => {
-    const result = months([entry("2025-07-01", "1000"), entry("2025-12-31", "50", true)], {
-      today: "2026-02-01",
-    });
-    expect(result.map((month) => month.base.toDecimalString())).toEqual(["1000.00"]);
-    expect(pastInterestReason(result, "3")).toBe("3 % por mora de enero de 2026 sobre US$ 1.000,00");
-  });
 });
 
 describe("payment agreements (D74)", () => {
@@ -216,66 +142,84 @@ describe("monthly installments", () => {
 });
 
 describe("interest an agreement charges ahead (D74)", () => {
-  const rows = (months: ReturnType<typeof agreementInterestMonths>) =>
-    months.map((row) => [row.month, row.base.toDecimalString(), row.amount.toDecimalString()]);
+  const campaign = (campaignId: string, capital: string, interestFrom = "2026-01-01") => ({
+    campaignId,
+    capital: usd(capital),
+    interestFrom,
+    interestUntil: null as string | null,
+  });
+  const rows = (periods: ReturnType<typeof agreementInterest>) =>
+    periods.map((row) => [
+      row.campaignId,
+      row.from,
+      row.to,
+      row.days,
+      row.base.toDecimalString(),
+      row.amount.toDecimalString(),
+    ]);
 
-  it("charges each month up to the last capital installment, as administration's example", () => {
-    // Agreed on 4 December, US$ 1.000 of capital paid on 31 May: December to May, 6 × US$ 30.
-    const months = agreementInterestMonths({
+  it("runs by the day up to the last capital installment, as administration's example", () => {
+    // Agreed on 4 December, US$ 1.000 of capital paid on 31 May: 176 days at 3 % a month.
+    const periods = agreementInterest({
       agreedOn: "2026-12-04",
-      capital: usd("1000"),
+      campaigns: [campaign("w25", "1000")],
       installments: [
         installment("2027-05-31", "capital", "1000"),
         installment("2027-08-31", "interest", "280"),
       ],
       ratePercent: "3",
     });
-    expect(months).toHaveLength(6);
-    expect(Money.sum(months.map((row) => row.amount)).toDecimalString()).toBe("180.00");
+    expect(rows(periods)).toEqual([["w25", "2026-12-04", "2027-05-31", 176, "1000.00", "176.00"]]);
   });
 
-  it("works each month out on the capital the schedule still has pending when it begins", () => {
-    const months = agreementInterestMonths({
+  it("works each stretch out on the capital the schedule still has pending", () => {
+    const periods = agreementInterest({
       agreedOn: "2026-12-05",
-      capital: usd("10000"),
+      campaigns: [campaign("w25", "10000")],
       installments: [
         installment("2027-01-05", "capital", "5000"),
         installment("2027-02-05", "capital", "5000"),
       ],
       ratePercent: "3",
     });
-    expect(rows(months)).toEqual([
-      ["2026-12", "10000.00", "300.00"],
-      ["2027-01", "10000.00", "300.00"],
-      ["2027-02", "5000.00", "150.00"],
+    expect(rows(periods)).toEqual([
+      ["w25", "2026-12-05", "2027-01-05", 30, "10000.00", "300.00"],
+      ["w25", "2027-01-05", "2027-02-05", 30, "5000.00", "150.00"],
     ]);
   });
 
-  it("skips the months already charged", () => {
-    const months = agreementInterestMonths({
-      agreedOn: "2026-11-28",
-      capital: usd("1000"),
-      installments: [installment("2027-01-31", "capital", "1000")],
+  it("fills the oldest campaign's capital first, and leaves out days already charged or closed", () => {
+    const periods = agreementInterest({
+      agreedOn: "2026-12-05",
+      campaigns: [
+        campaign("w24", "1000"),
+        campaign("w25", "1000", "2026-12-20"),
+        { ...campaign("s25", "500"), interestUntil: "2026-12-05" },
+      ],
+      installments: [
+        installment("2027-01-05", "capital", "1000"),
+        installment("2027-02-05", "capital", "1500"),
+      ],
       ratePercent: "3",
-      skip: (month) => month === "2026-11",
     });
-    expect(months.map((row) => row.month)).toEqual(["2026-12", "2027-01"]);
+    expect(rows(periods)).toEqual([
+      ["w24", "2026-12-05", "2027-01-05", 30, "1000.00", "30.00"],
+      ["w25", "2026-12-20", "2027-01-05", 15, "1000.00", "15.00"],
+      ["w25", "2027-01-05", "2027-02-05", 30, "1000.00", "30.00"],
+    ]);
   });
 
-  it("spreads another figure over the months in proportion, to the cent", () => {
+  it("spreads another figure over the periods in proportion, to the cent", () => {
     const shares = proportionalShares(usd("100"), [usd("300"), usd("300"), usd("150")]);
     expect(shares.map((share) => share.toDecimalString())).toEqual(["40.00", "40.00", "20.00"]);
     const odd = proportionalShares(usd("10"), [usd("1"), usd("1"), usd("1")]);
     expect(odd.map((share) => share.toDecimalString())).toEqual(["3.34", "3.33", "3.33"]);
   });
 
-  it("gives back the months from the first whole month after a cancellation", () => {
-    const months = ["2026-12", "2027-01", "2027-02", "2027-03"].map((month) => ({ month }));
-    expect(monthsGivenBack(months, "2027-01-20").map((row) => row.month)).toEqual(["2027-02", "2027-03"]);
-    expect(monthsGivenBack(months, "2027-01-01").map((row) => row.month)).toEqual([
-      "2027-01",
-      "2027-02",
-      "2027-03",
-    ]);
+  it("gives back the days still to come when it is cancelled", () => {
+    const period = { from: "2027-01-05", to: "2027-02-05", days: 30, charged: usd("150") };
+    expect(givenBackOf(period, "2027-01-20").toDecimalString()).toBe("75.00");
+    expect(givenBackOf(period, "2026-12-20").toDecimalString()).toBe("150.00");
+    expect(givenBackOf(period, "2027-02-05").toDecimalString()).toBe("0.00");
   });
 });

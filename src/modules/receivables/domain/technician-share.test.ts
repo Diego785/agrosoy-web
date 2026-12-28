@@ -113,21 +113,69 @@ describe("debt per technician follows the notes (D46)", () => {
   });
 });
 
-describe("payments under a payment agreement (D74)", () => {
-  it("cover the notes before the interest, so the seller's debt goes down first", () => {
-    const interest = entry("charge", "100", { isInterest: true, date: "2026-07-01" });
-    const before = byTechnician([
-      sale("n1", "ana", "500"),
-      interest,
-      entry("payment", "-150", { date: "2026-08-01" }),
+describe("debt that goes to legal collection (D74)", () => {
+  /** Each owner's pieces as [kind, date, amount], once winter 2026 went to legal on 1 December. */
+  function pieces(entries: ShareEntry[]) {
+    const shared = shareByTechnician(
+      entries,
+      () => "saul",
+      () => "2026-12-01",
+    );
+    const result: Record<string, string[][]> = {};
+    for (const item of shared) {
+      const owner = item.isLegal ? "legal" : (item.technicianId ?? "none");
+      (result[owner] ??= []).push([item.kind, item.date, item.amount.toDecimalString()]);
+    }
+    expect(shared.every((item) => item.wentToLegal)).toBe(true);
+    return result;
+  }
+
+  it("passes what the technician had left, on the date of the debt, and everything after", () => {
+    expect(
+      pieces([
+        sale("n1", "ana", "500"),
+        entry("payment", "-100", { date: "2026-08-01" }),
+        entry("charge", "30", { date: "2026-12-20", isInterest: true }),
+        entry("payment", "-130", { date: "2026-12-20" }),
+      ]),
+    ).toEqual({
+      ana: [
+        ["delivery", "2026-06-01", "500.00"],
+        ["payment", "2026-08-01", "-100.00"],
+        ["campaign_transfer_out", "2026-06-01", "-400.00"],
+      ],
+      legal: [
+        ["campaign_transfer_in", "2026-06-01", "400.00"],
+        ["charge", "2026-12-20", "30.00"],
+        ["payment", "2026-12-20", "-130.00"],
+      ],
+    });
+  });
+
+  it("hands over with nothing recorded after it too, money in favor included", () => {
+    expect(pieces([sale("n1", "ana", "500"), entry("payment", "-600", { date: "2026-08-01" })])).toEqual({
+      ana: [
+        ["delivery", "2026-06-01", "500.00"],
+        ["payment", "2026-08-01", "-500.00"],
+      ],
+      saul: [
+        ["payment", "2026-08-01", "-100.00"],
+        ["campaign_transfer_out", "2026-08-01", "100.00"],
+      ],
+      legal: [["campaign_transfer_in", "2026-08-01", "-100.00"]],
+    });
+  });
+
+  it("keeps a later return in the technician's sales, and takes it off the legal debt", () => {
+    const back = entry("return", "-50", { noteId: "n1", noteTechnicianId: "ana", date: "2026-12-25" });
+    const { ana, legal } = pieces([sale("n1", "ana", "500"), back]);
+    expect(ana!.slice(-2)).toEqual([
+      ["return", "2026-12-25", "-50.00"],
+      ["campaign_transfer_out", "2026-12-25", "50.00"],
     ]);
-    const under = byTechnician([
-      sale("n1", "ana", "500"),
-      interest,
-      entry("payment", "-150", { date: "2026-08-01", capitalFirst: true }),
+    expect(legal).toEqual([
+      ["campaign_transfer_in", "2026-06-01", "500.00"],
+      ["campaign_transfer_in", "2026-12-25", "-50.00"],
     ]);
-    expect(before.ana?.balance).toBe("450.00");
-    expect(under.ana?.balance).toBe("350.00");
-    expect(under.saul?.balance).toBe("100.00");
   });
 });

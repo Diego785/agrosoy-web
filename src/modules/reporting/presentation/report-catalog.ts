@@ -8,7 +8,7 @@ import { income } from "../application/income-report";
 import { customerStatus, receivables, zonesAndTechnicians } from "../application/receivables-reports";
 import { bonusesAndSamples, returnsAndTransfers, salesByProduct } from "../application/sales-line-reports";
 import { countDifferences } from "../application/count-differences-report";
-import { legalCollectionReport } from "../application/legal-collection-report";
+import { legalCollectedReport, legalCollectionReport } from "../application/legal-collection-report";
 import { purchasesReport } from "../application/purchases-report";
 import { expiringLots, kardexReport, stockReport } from "../application/stock-reports";
 import { technicianSummary } from "../application/technician-summary";
@@ -25,7 +25,7 @@ import {
   receivablesSection,
   zonesAndTechniciansSections,
 } from "./receivables-report-tables";
-import { legalCollectionSections } from "./legal-report-tables";
+import { legalCollectedSection, legalCollectionSections } from "./legal-report-tables";
 import { inventoryReportDeps, reportDeps, travelReportDeps } from "./report-deps";
 import type { ReportSection } from "./report-table";
 import {
@@ -78,7 +78,11 @@ export const REPORTS: readonly ReportEntry[] = [
     filters: ["campaign", "technician"],
     requires: [],
     landscape: true,
-    notes: ["Montos en US$", "% cobrado: cobrado sobre ventas netas"],
+    notes: [
+      "Montos en US$",
+      "% cobrado: cobrado sobre ventas netas",
+      "Lo que pasó a cobranza legal va aparte, sin técnico",
+    ],
     load: async (actor, input, filter) => [
       technicianSummarySection(
         await technicianSummary(reportDeps(), actor, input),
@@ -99,6 +103,7 @@ export const REPORTS: readonly ReportEntry[] = [
       "Montos en US$",
       "Antigüedad desde la fecha de cada entrega o cargo",
       "Vencida: saldo de campañas cuyo vencimiento ya pasó",
+      "Lo que pasó a cobranza legal va aparte, sin técnico",
     ],
     load: async (actor, input, filter) => [
       receivablesSection(await receivables(reportDeps(), actor, input), filter),
@@ -155,6 +160,7 @@ export const REPORTS: readonly ReportEntry[] = [
       "Zona: la del cliente hoy",
       "% cobrado: cobrado sobre ventas netas",
       "A favor: lo que los clientes pagaron de más; no descuenta la deuda de otros",
+      "Lo que pasó a cobranza legal va aparte, sin técnico",
     ],
     load: async (actor, input) =>
       zonesAndTechniciansSections(await zonesAndTechnicians(reportDeps(), actor, input)),
@@ -194,16 +200,36 @@ export const REPORTS: readonly ReportEntry[] = [
       "Los casos del departamento legal: lo que debe cada cliente, su acuerdo de pago y las cuotas vencidas.",
     area: "sales",
     filters: ["campaign", "technician", "customer"],
-    requires: ["legal.manage"],
+    requires: ["legal.view"],
     landscape: true,
     notes: [
-      "Montos en US$",
+      "Montos en US$, y en Bs al tipo de cambio de cada caso",
+      "Interés por día hasta hoy",
       "Con acuerdo, los pagos cubren primero el capital",
-      "Pagado del acuerdo: lo pagado desde la fecha del acuerdo",
     ],
     load: async (actor, input) =>
       legalCollectionSections(await legalCollectionReport(legalDeps(getDb()), actor, input)),
     empty: () => ({ title: "Sin casos", hint: "Ningún caso de cobranza legal con esos filtros." }),
+  },
+  {
+    slug: "legal-collected",
+    number: 17,
+    title: "Cobrado en cobranza legal",
+    summary: "Lo que pagaron los clientes en cobranza legal: capital recuperado e interés, por separado.",
+    area: "sales",
+    filters: ["campaign", "customer", "from", "to"],
+    requires: ["legal.view"],
+    landscape: false,
+    notes: [
+      "Montos en US$",
+      "Cuenta los pagos desde que el cliente pasó a cobranza legal",
+      "Un pago que cubre dos campañas cuenta en cada una",
+    ],
+    load: async (actor, input) => {
+      const rows = await legalCollectedReport(legalDeps(getDb()), actor, input);
+      return rows.length > 0 ? [legalCollectedSection(rows)] : [];
+    },
+    empty: () => ({ title: "Sin pagos", hint: "No hay pagos de cobranza legal en esas fechas." }),
   },
   {
     slug: "stock",

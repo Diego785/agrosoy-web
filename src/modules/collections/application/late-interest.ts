@@ -110,7 +110,7 @@ async function currentProposals(deps: Pick<LateInterestDeps, "interest" | "setti
   const entries = await deps.interest.entries();
   const extensions = await deps.interest.extensions();
   const decided = await deps.interest.decidedKeys();
-  const agreements = await deps.interest.agreements();
+  const legal = await deps.interest.legalCampaigns();
   const extensionDue = new Map(
     extensions.map((extension) => [`${extension.customerId}|${extension.campaignId}`, extension.dueOn]),
   );
@@ -121,7 +121,7 @@ async function currentProposals(deps: Pick<LateInterestDeps, "interest" | "setti
     decided,
     settings,
     today: deps.today(),
-    agreements,
+    inLegalCollection: (customerId, campaignId) => legal.has(`${customerId}|${campaignId}`),
   });
   return { settings, proposals, campaigns };
 }

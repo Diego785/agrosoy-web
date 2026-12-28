@@ -4,10 +4,7 @@ import { campaigns } from "@/modules/campaigns/infrastructure/campaigns.table";
 import { drizzleCampaignRepository } from "@/modules/campaigns/infrastructure/drizzle-campaign-repository";
 import { customers } from "@/modules/customers/infrastructure/customers.tables";
 import { ledgerEntries } from "@/modules/receivables/infrastructure/ledger.tables";
-import {
-  agreementWindows,
-  inOpenLegalCase,
-} from "@/modules/legal-collection/infrastructure/agreement-windows";
+import { agreementWindows, inOpenLegalCase } from "@/modules/legal-collection/infrastructure/case-queries";
 import { deliveryNotes } from "@/modules/sales/infrastructure/notes.tables";
 import { Money } from "@/shared/domain/money";
 import type { DbExecutor } from "@/shared/infrastructure/db/client";

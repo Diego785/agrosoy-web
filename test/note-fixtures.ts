@@ -16,6 +16,13 @@ import {
   drizzleOpeningBalanceRepository,
   drizzlePaymentRepository,
 } from "@/modules/collections/infrastructure/drizzle-collection-repositories";
+import { drizzleFileStore } from "@/modules/files/infrastructure/drizzle-file-store";
+import { legalPayments } from "@/modules/legal-collection/application/legal-payments";
+import type { LegalDeps } from "@/modules/legal-collection/application/legal-ledger";
+import {
+  drizzleLegalCaseRepository,
+  drizzleLegalLookups,
+} from "@/modules/legal-collection/infrastructure/drizzle-legal-repository";
 import { drizzleLedgerRepository } from "@/modules/receivables/infrastructure/drizzle-ledger-repository";
 import { drizzleNoteRepository } from "@/modules/sales/infrastructure/drizzle-note-repository";
 import { inventoryNoteStock } from "@/modules/sales/infrastructure/inventory-note-stock";
@@ -53,6 +60,21 @@ export function collectionDeps(today = "2026-11-02") {
     receipts: drizzleDocumentCounter(testDb, "receipt"),
     ledger: drizzleLedgerRepository(testDb),
     lookups: collectionLookups(testDb),
+    legal: legalPayments(legalDeps(today)),
+    audit: audit(),
+    today: () => today,
+  };
+}
+
+export function legalDeps(today = "2026-11-02"): LegalDeps {
+  return {
+    cases: drizzleLegalCaseRepository(testDb),
+    lookups: drizzleLegalLookups(testDb),
+    charges: drizzleChargeRepository(testDb),
+    openingBalances: drizzleOpeningBalanceRepository(testDb),
+    ledger: drizzleLedgerRepository(testDb),
+    files: drizzleFileStore(testDb),
+    settings: drizzleSettingsStore(testDb),
     audit: audit(),
     today: () => today,
   };

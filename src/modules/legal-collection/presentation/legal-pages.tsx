@@ -2,19 +2,21 @@ import { GavelIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { campaignLabel } from "@/modules/campaigns/presentation/campaign-labels";
-import { monthName } from "@/modules/collections/domain/interest";
+import { newLegalPaymentPath, paymentPath } from "@/modules/collections/presentation/collection-routes";
 import { formatCustomerCode } from "@/modules/customers/domain/customer";
 import { customerPath } from "@/modules/customers/presentation/customer-routes";
 import { DocumentPhoto } from "@/modules/files/presentation/document-photo";
 import { PhotoButtons } from "@/modules/files/presentation/photo-buttons";
 import { requireActor } from "@/modules/identity/presentation/current-user";
 import { customerStatementPath } from "@/modules/receivables/presentation/statement-routes";
+import { can } from "@/shared/application/permissions";
 import { Money } from "@/shared/domain/money";
 import { getDb } from "@/shared/infrastructure/db/client";
 import { todayInBolivia } from "@/shared/presentation/business-date";
+import { ConfirmButton } from "@/shared/presentation/confirm-button";
 import { EmptyState } from "@/shared/presentation/empty-state";
 import { FormSectionSkeleton } from "@/shared/presentation/form-section";
-import { formatDate, formatMoney, formatUsd } from "@/shared/presentation/format";
+import { formatDate, formatMoney, formatRate, formatUsd } from "@/shared/presentation/format";
 import { LiveFilterForm } from "@/shared/presentation/live-filter-form";
 import { notFoundAsNull } from "@/shared/presentation/not-found";
 import { PdfActions } from "@/shared/presentation/pdf-actions";
@@ -27,6 +29,7 @@ import {
   TableSkeleton,
 } from "@/shared/presentation/skeletons";
 import { Badge } from "@/shared/presentation/ui/badge";
+import { buttonVariants } from "@/shared/presentation/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/shared/presentation/ui/native-select";
 import {
   Table,
@@ -36,31 +39,36 @@ import {
   TableHeader,
   TableRow,
 } from "@/shared/presentation/ui/table";
+import { agreementStart } from "../application/legal-agreements";
 import type {
   AgreementView,
+  CaseCampaignView,
   InstallmentView,
   LegalCaseDetail,
   LegalCaseSummary,
 } from "../application/legal-ports";
 import {
-  agreementStart,
+  accountOptions,
   caseCustomerOptions,
   getLegalCase,
   listLegalCases,
-  owedCampaigns,
 } from "../application/legal-use-cases";
 import { memorialPhotoOf } from "../application/memorial-photo";
-import { attachMemorialPhotoAction, removeMemorialPhotoAction } from "./legal-actions";
+import { rateText } from "../domain/daily-interest";
+import { AgreementForm } from "./agreement-form";
+import { CancelAgreementButton, CloseCaseButton, RemoveCaseButton, VoidInterestButton } from "./case-buttons";
+import { AddAccountsButton, EditCaseButton, OpenCaseForm } from "./case-forms";
+import { FixInterestButton, InterestStartButton } from "./interest-forms";
+import { InterestPeriods, daysText } from "./interest-periods";
+import {
+  attachMemorialPhotoAction,
+  removeCampaignAction,
+  removeMemorialPhotoAction,
+  resumeInterestAction,
+} from "./legal-actions";
 import { legalDeps, memorialPhotoDeps } from "./legal-deps";
 import {
-  AgreementForm,
-  CancelAgreementButton,
-  CloseCaseButton,
-  EditCaseButton,
-  OpenCaseForm,
-  PastInterestForm,
-} from "./legal-forms";
-import {
+  CASE_STAGE_LABELS,
   CASE_STATUS_LABELS,
   CASE_STATUS_VARIANTS,
   INSTALLMENT_KIND_LABELS,
@@ -68,7 +76,6 @@ import {
   INSTALLMENT_STATUS_VARIANTS,
 } from "./legal-labels";
 import { LEGAL_CASES_PATH, legalCasePath, memorialPhotoPath, paymentPlanPdfPath } from "./legal-routes";
-import { monthRange } from "../domain/legal-case";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
@@ -83,7 +90,6 @@ function InstallmentBadge({ status }: { status: InstallmentView["status"] }) {
 
 /** "Vencida: 1 cuota" or the next installment's date and amount. */
 function InstallmentsCell({ summary }: { summary: LegalCaseSummary }) {
-  if (summary.status !== "agreement") return <span className="text-muted-foreground">—</span>;
   return (
     <span className="flex flex-col">
       {summary.overdueInstallments > 0 && (
@@ -127,10 +133,10 @@ export async function LegalCasesTable({ searchParams }: { searchParams: SearchPa
       {cases.length === 0 ? (
         <EmptyState
           icon={<GavelIcon />}
-          title={status === "open" ? "No hay casos abiertos" : "Sin resultados"}
+          title={status === "open" ? "No hay clientes en cobranza legal" : "Sin resultados"}
         >
           {status === "open"
-            ? "Abre un caso cuando un cliente pase al departamento legal."
+            ? "Registra a un cliente cuando pase al departamento legal."
             : "Prueba con otro estado."}
         </EmptyState>
       ) : (
@@ -141,8 +147,9 @@ export async function LegalCasesTable({ searchParams }: { searchParams: SearchPa
                 <TableRow>
                   <TableHead>Cliente</TableHead>
                   <TableHead>Campañas</TableHead>
+                  <TableHead className="text-right">Capital (US$)</TableHead>
+                  <TableHead className="text-right">Interés (US$)</TableHead>
                   <TableHead className="text-right">Debe (US$)</TableHead>
-                  <TableHead>Cuotas</TableHead>
                   <TableHead>Estado</TableHead>
                 </TableRow>
               </TableHeader>
@@ -155,19 +162,30 @@ export async function LegalCasesTable({ searchParams }: { searchParams: SearchPa
                       </Link>
                       <span className="block text-xs text-muted-foreground">
                         {formatCustomerCode(summary.customer.code)}
-                        {summary.customer.technicianName && ` · ${summary.customer.technicianName}`}
+                        {summary.stage && ` · ${CASE_STAGE_LABELS[summary.stage]}`}
                         {summary.fileNumber && ` · Exp. ${summary.fileNumber}`}
                       </span>
                     </TableCell>
                     <TableCell className="text-muted-foreground">{campaignsText(summary)}</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatMoney(summary.capitalUsd)}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatMoney(summary.interestUsd)}
+                    </TableCell>
                     <TableCell className="text-right font-medium tabular-nums">
                       {formatMoney(summary.totalUsd)}
-                    </TableCell>
-                    <TableCell>
-                      <InstallmentsCell summary={summary} />
+                      <span className="block text-xs font-normal text-muted-foreground">
+                        Bs {formatMoney(summary.totalBob)}
+                      </span>
                     </TableCell>
                     <TableCell>
                       <CaseStatusBadge status={summary.status} />
+                      {summary.status === "agreement" && (
+                        <div className="mt-1">
+                          <InstallmentsCell summary={summary} />
+                        </div>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -184,6 +202,8 @@ export async function LegalCasesTable({ searchParams }: { searchParams: SearchPa
                   <CaseStatusBadge status={summary.status} />
                 </div>
                 <span className="text-xs text-muted-foreground">{campaignsText(summary)}</span>
+                <CardField label="Capital">{formatUsd(summary.capitalUsd)}</CardField>
+                <CardField label="Interés">{formatUsd(summary.interestUsd)}</CardField>
                 <CardField label="Debe">
                   <span className="font-medium">{formatUsd(summary.totalUsd)}</span>
                 </CardField>
@@ -206,31 +226,32 @@ export function LegalCasesTableSkeleton() {
           { shape: "text" },
           { shape: "short" },
           { shape: "short", align: "right" },
-          { shape: "short" },
+          { shape: "short", align: "right" },
+          { shape: "short", align: "right" },
           { shape: "badge" },
         ]}
       />
-      <CardListSkeleton lines={3} />
+      <CardListSkeleton lines={5} />
     </Loading>
   );
 }
 
-/** The form to open a case; choosing the customer reloads it with the campaigns they owe in. */
+/** The form to register a customer; choosing one reloads it with what they owe. */
 export async function NewLegalCase({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
   const actor = await requireActor();
   const deps = legalDeps(getDb());
   const customers = await caseCustomerOptions(deps, actor);
   const chosen = customers.find((customer) => customer.id === first(params.customer));
-  const owed = chosen ? await owedCampaigns(deps, actor, chosen.id) : null;
   return (
     <OpenCaseForm
       key={chosen?.id ?? ""}
       customers={customers}
-      customerId={chosen?.id ?? ""}
-      campaigns={owed?.campaigns ?? []}
-      openCaseId={owed?.openCaseId ?? null}
+      options={chosen ? await accountOptions(deps, actor, chosen.id) : null}
       today={todayInBolivia()}
+      canSetTerms={can(actor, "legal.manage")}
+      canCreateCustomers={can(actor, "customers.manage")}
+      canCreateCampaigns={can(actor, "catalog.manage")}
     />
   );
 }
@@ -314,7 +335,6 @@ function InstallmentsTable({ agreement }: { agreement: AgreementView }) {
 
 function AgreementFigures({ agreement }: { agreement: AgreementView }) {
   const givenBack = agreement.givenBackUsd ? Money.parse(agreement.givenBackUsd) : Money.zero();
-  const reshared = agreement.months.some((month) => month.chargedUsd !== month.computedUsd);
   return (
     <div className="flex flex-col gap-4">
       <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-4">
@@ -334,9 +354,9 @@ function AgreementFigures({ agreement }: { agreement: AgreementView }) {
           </span>
         </Item>
         <Item label="Interés del acuerdo hasta">
-          {monthName(agreement.interestThrough)}
+          <span className="tabular-nums">{formatDate(agreement.interestThrough)}</span>
           <span className="block text-xs font-normal text-muted-foreground">
-            después corre el interés mensual si todavía debe
+            después corre otra vez por día si todavía debe
           </span>
         </Item>
         {agreement.notes && (
@@ -358,27 +378,12 @@ function AgreementFigures({ agreement }: { agreement: AgreementView }) {
           <span className="tabular-nums">{formatUsd(agreement.interestOwedUsd)}</span>
         </div>
         <div className="flex justify-between gap-3">
-          <span>Interés del acuerdo{agreement.months.length > 0 && ` ${monthRange(agreement.months)}`}</span>
+          <span>Interés del acuerdo</span>
           <span className="tabular-nums">{formatUsd(agreement.projectedUsd)}</span>
         </div>
-        {agreement.months.length > 0 && (
-          <details className="text-muted-foreground">
-            <summary className="cursor-pointer text-xs">Ver mes por mes</summary>
-            <ul className="mt-1 flex flex-col gap-0.5 text-xs">
-              {agreement.months.map((month) => (
-                <li key={month.month} className="flex justify-between gap-3">
-                  <span>
-                    {monthName(month.month)} · sobre {formatUsd(month.baseUsd)}
-                  </span>
-                  <span className="tabular-nums">
-                    {formatUsd(month.computedUsd)}
-                    {reshared && ` (cobrado ${formatUsd(month.chargedUsd)})`}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
+        <InterestPeriods
+          periods={agreement.periods.map((period) => ({ ...period, usdAmount: period.computedUsd }))}
+        />
         {agreement.interestReason && (
           <p className="border-t pt-1 text-xs">
             Se acordó {formatUsd(agreement.interestUsd)}: {agreement.interestReason}
@@ -386,7 +391,7 @@ function AgreementFigures({ agreement }: { agreement: AgreementView }) {
         )}
         {givenBack.isPositive() && (
           <p className="border-t pt-1 text-xs">
-            Al anularlo se quitó {formatUsd(givenBack.toDecimalString())} del interés de los meses que todavía
+            Al anularlo se quitó {formatUsd(givenBack.toDecimalString())} del interés de los días que todavía
             no habían pasado.
           </p>
         )}
@@ -395,21 +400,220 @@ function AgreementFigures({ agreement }: { agreement: AgreementView }) {
   );
 }
 
-/** A legal case: its campaigns, the past interest, the agreement and its installments (D74). */
+/** The case's totals to today, and what legal collection has recovered (D74). */
+function CaseFigures({ detail }: { detail: LegalCaseDetail }) {
+  // An agreement charges its interest whole, days still to come included.
+  const agreed = detail.status === "agreement";
+  const figures = [
+    { label: "Capital", value: detail.capitalUsd },
+    { label: agreed ? "Interés del acuerdo" : "Interés a hoy", value: detail.interestUsd },
+    {
+      label: agreed ? "Debe" : "Debe hoy",
+      value: detail.totalUsd,
+      note: `Bs ${formatMoney(detail.totalBob)}`,
+      strong: true,
+    },
+    {
+      label: "Cobrado en legal",
+      value: detail.collected.totalUsd,
+      note: `Capital ${formatMoney(detail.collected.capitalUsd)} · Interés ${formatMoney(detail.collected.interestUsd)}`,
+    },
+  ];
+  return (
+    <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {figures.map((figure) => (
+        <div key={figure.label} className="rounded-xl border bg-card px-4 py-3 shadow-xs">
+          <dt className="text-xs text-muted-foreground">{figure.label}</dt>
+          <dd className={figure.strong ? "text-lg font-semibold tabular-nums" : "text-lg tabular-nums"}>
+            {formatUsd(figure.value)}
+          </dd>
+          {figure.note && <dd className="text-xs text-muted-foreground tabular-nums">{figure.note}</dd>}
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** One campaign of the case: its capital, the interest charged and the one that runs by the day. */
+function CampaignDebt({
+  detail,
+  campaign,
+  canManage,
+  today,
+}: {
+  detail: LegalCaseDetail;
+  campaign: CaseCampaignView;
+  canManage: boolean;
+  today: string;
+}) {
+  const uncharged = campaign.chargedThrough === campaign.interestFrom;
+  const days = campaign.running.reduce((total, period) => total + period.days, 0);
+  return (
+    <li className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <span className="font-medium">{campaignLabel(campaign)}</span>
+          <span className="block text-xs text-muted-foreground">
+            Venció el {formatDate(campaign.dueOn)} · interés desde el {formatDate(campaign.interestFrom)}
+            {campaign.interestUntil && ` · cerrado al ${formatDate(campaign.interestUntil)}`}
+          </span>
+        </div>
+        {canManage && (
+          <div className="flex flex-wrap gap-2">
+            {uncharged && detail.campaigns.length > 1 && (
+              <ConfirmButton
+                label="Quitar"
+                title={`¿Sacar ${campaignLabel(campaign)} de cobranza legal?`}
+                description="La deuda vuelve al técnico como estaba."
+                confirm="Quitar"
+                run={removeCampaignAction.bind(null, detail.id, campaign.id)}
+              />
+            )}
+            {uncharged && <InterestStartButton caseId={detail.id} campaign={campaign} />}
+            {campaign.interestUntil ? (
+              <ConfirmButton
+                label="Reanudar interés"
+                title="¿Reanudar el interés?"
+                description={`Vuelve a correr por día desde el ${formatDate(campaign.interestUntil)}.`}
+                confirm="Reanudar"
+                variant="outline"
+                run={resumeInterestAction.bind(null, detail.id, campaign.id)}
+              />
+            ) : (
+              detail.agreement?.status !== "active" && (
+                <FixInterestButton caseId={detail.id} campaign={campaign} today={today} />
+              )
+            )}
+          </div>
+        )}
+      </div>
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-4">
+        <Item label="Capital">
+          <span className="tabular-nums">{formatUsd(campaign.capitalUsd)}</span>
+        </Item>
+        <Item label="Interés cargado">
+          <span className="tabular-nums">{formatUsd(campaign.chargedInterestUsd)}</span>
+        </Item>
+        <Item label={days > 0 ? `Interés corriendo (${daysText(days)})` : "Interés corriendo"}>
+          <span className="tabular-nums">{formatUsd(campaign.runningInterestUsd)}</span>
+        </Item>
+        <Item label="Total">
+          <span className="tabular-nums">{formatUsd(campaign.totalUsd)}</span>
+        </Item>
+      </dl>
+      <InterestPeriods periods={campaign.running} />
+    </li>
+  );
+}
+
+/** Interest that already became a charge, the last of each campaign with a way back. */
+function InterestCharges({ detail, canManage }: { detail: LegalCaseDetail; canManage: boolean }) {
+  return (
+    <ul className="divide-y text-sm">
+      {detail.interestCharges.map((charge) => (
+        <li
+          key={charge.id}
+          className="flex flex-wrap items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
+        >
+          <span>
+            <span className="font-medium">{campaignLabel(charge.campaign)}</span>{" "}
+            <span className="text-muted-foreground">
+              · {formatDate(charge.from)} al {formatDate(charge.through)} ({daysText(charge.days)})
+            </span>
+          </span>
+          <span className="flex items-center gap-2 tabular-nums">
+            {charge.chargedUsd !== charge.computedUsd && (
+              <span className="text-xs text-muted-foreground line-through">
+                {formatUsd(charge.computedUsd)}
+              </span>
+            )}
+            <span className="font-medium">{formatUsd(charge.chargedUsd)}</span>
+            {charge.isVoided && <Badge variant="destructive">Deshecho</Badge>}
+            {canManage && charge.canVoid && <VoidInterestButton caseId={detail.id} interestId={charge.id} />}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** What came in since the case opened, each payment split between capital and interest. */
+function CasePayments({ detail, linkReceipts }: { detail: LegalCaseDetail; linkReceipts: boolean }) {
+  const receipt = (payment: LegalCaseDetail["payments"][number]) => {
+    const text = payment.receiptNumber === null ? "Pago" : `Recibo N.º ${payment.receiptNumber}`;
+    return linkReceipts && payment.paymentId ? (
+      <Link href={paymentPath(payment.paymentId)} className="font-medium hover:text-primary">
+        {text}
+      </Link>
+    ) : (
+      <span className="font-medium">{text}</span>
+    );
+  };
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Fecha</TableHead>
+          <TableHead>Recibo</TableHead>
+          <TableHead>Campaña</TableHead>
+          <TableHead className="text-right">Capital (US$)</TableHead>
+          <TableHead className="text-right">Interés (US$)</TableHead>
+          <TableHead className="text-right">Total (US$)</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {detail.payments.map((payment, index) => (
+          <TableRow key={index}>
+            <TableCell className="tabular-nums">{formatDate(payment.date)}</TableCell>
+            <TableCell>{receipt(payment)}</TableCell>
+            <TableCell className="text-muted-foreground">{campaignLabel(payment.campaign)}</TableCell>
+            <TableCell className="text-right tabular-nums">{formatMoney(payment.capitalUsd)}</TableCell>
+            <TableCell className="text-right tabular-nums">{formatMoney(payment.interestUsd)}</TableCell>
+            <TableCell className="text-right font-medium tabular-nums">
+              {formatMoney(payment.totalUsd)}
+            </TableCell>
+          </TableRow>
+        ))}
+        {detail.payments.length > 1 && (
+          <TableRow className="font-semibold">
+            <TableCell colSpan={3}>Total cobrado</TableCell>
+            <TableCell className="text-right tabular-nums">
+              {formatMoney(detail.collected.capitalUsd)}
+            </TableCell>
+            <TableCell className="text-right tabular-nums">
+              {formatMoney(detail.collected.interestUsd)}
+            </TableCell>
+            <TableCell className="text-right tabular-nums">
+              {formatMoney(detail.collected.totalUsd)}
+            </TableCell>
+          </TableRow>
+        )}
+      </TableBody>
+    </Table>
+  );
+}
+
+/** A legal case: what is owed to the day, the interest charged, the payments and the agreement (D74). */
 export async function LegalCaseView({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const actor = await requireActor();
   const deps = legalDeps(getDb());
   const detail = await getLegalCase(deps, actor, id).catch(notFoundAsNull);
   if (!detail) return <CaseNotFound />;
-  const memorial = await memorialPhotoOf(memorialPhotoDeps(getDb()), actor, detail.id);
+  const today = todayInBolivia();
   const open = detail.status !== "settled";
-  const canAgree =
-    (detail.status === "in_progress" || detail.status === "defaulted") &&
-    detail.pendingPastInterest.length === 0;
-  const start = canAgree ? await agreementStart(deps, actor, detail.id) : null;
-  const campaignOptions =
-    open && detail.status !== "agreement" ? await editableCampaigns(deps, actor, detail) : null;
+  const canRegister = open && can(actor, "legal.register");
+  const canManage = open && can(actor, "legal.manage");
+  const owes = Money.parse(detail.totalUsd).isPositive();
+  const memorial = await memorialPhotoOf(memorialPhotoDeps(getDb()), actor, detail.id);
+  const start =
+    canManage && detail.status !== "agreement" && Money.parse(detail.capitalUsd).isPositive()
+      ? await agreementStart(deps, actor, detail.id)
+      : null;
+  const accounts =
+    canRegister && detail.status !== "agreement"
+      ? await accountOptions(deps, actor, detail.customer.id)
+      : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -417,48 +621,70 @@ export async function LegalCaseView({ params }: { params: Promise<{ id: string }
         <div className="flex flex-wrap items-start justify-between gap-4 border-b px-5 py-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <Link
-                href={customerPath(detail.customer.id)}
-                className="text-lg font-semibold hover:text-primary"
-              >
-                {detail.customer.name}
-              </Link>
+              {can(actor, "customers.view") ? (
+                <Link
+                  href={customerPath(detail.customer.id)}
+                  className="text-lg font-semibold hover:text-primary"
+                >
+                  {detail.customer.name}
+                </Link>
+              ) : (
+                <span className="text-lg font-semibold">{detail.customer.name}</span>
+              )}
               <CaseStatusBadge status={detail.status} />
             </div>
             <p className="text-sm text-muted-foreground">
               {formatCustomerCode(detail.customer.code)}
-              {detail.customer.technicianName && ` · Técnico: ${detail.customer.technicianName}`} ·{" "}
-              <Link href={customerStatementPath(detail.customer.id)} className="hover:text-primary">
-                Estado de cuenta
-              </Link>
+              {detail.customer.technicianName && ` · Técnico: ${detail.customer.technicianName}`}
+              {can(actor, "statements.view") && (
+                <>
+                  {" "}
+                  ·{" "}
+                  <Link href={customerStatementPath(detail.customer.id)} className="hover:text-primary">
+                    Estado de cuenta
+                  </Link>
+                </>
+              )}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {open && (
+            {canRegister && (
               <EditCaseButton
                 caseId={detail.id}
                 details={detail}
-                campaignIds={detail.campaigns.map((campaign) => campaign.id)}
-                campaignOptions={campaignOptions}
+                terms={
+                  canManage ? { ratePercent: detail.ratePercent, exchangeRate: detail.exchangeRate } : null
+                }
               />
             )}
-            {open && !Money.parse(detail.totalUsd).isPositive() && <CloseCaseButton caseId={detail.id} />}
+            {canManage && detail.canRemove && <RemoveCaseButton caseId={detail.id} />}
+            {canManage && !owes && <CloseCaseButton caseId={detail.id} />}
+            {open && owes && can(actor, "payments.manage") && (
+              <Link href={newLegalPaymentPath(detail.customer.id)} className={buttonVariants({ size: "sm" })}>
+                Registrar pago
+              </Link>
+            )}
           </div>
         </div>
-        <dl className="grid gap-x-6 gap-y-4 px-5 py-4 text-sm sm:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 px-5 py-4 text-sm sm:grid-cols-4">
           <Item label="Pasó a legal">
             <span className="tabular-nums">{formatDate(detail.openedOn)}</span>
           </Item>
+          <Item label="En qué está">{detail.stage && CASE_STAGE_LABELS[detail.stage]}</Item>
+          <Item label="Interés">{rateText(detail.ratePercent)} % mensual, por día</Item>
+          <Item label="Tipo de cambio">
+            <span className="tabular-nums">Bs {formatRate(detail.exchangeRate)}</span>
+          </Item>
+          <Item label="Abogado">{detail.lawyer}</Item>
           <Item label="N.º de expediente">{detail.fileNumber}</Item>
           <Item label="Memorial">{detail.filedOn && formatDate(detail.filedOn)}</Item>
-          <Item label="Abogado">{detail.lawyer}</Item>
           {detail.notes && (
-            <Item label="Notas" className="sm:col-span-4">
+            <Item label="Notas" className="col-span-full">
               <span className="font-normal whitespace-pre-line">{detail.notes}</span>
             </Item>
           )}
           {detail.closedOn && (
-            <Item label="Cerrado" className="sm:col-span-4">
+            <Item label="Cerrado" className="col-span-full">
               <span className="font-normal">
                 {formatDate(detail.closedOn)}
                 {detail.closeReason && ` · ${detail.closeReason}`}
@@ -468,84 +694,40 @@ export async function LegalCaseView({ params }: { params: Promise<{ id: string }
         </dl>
       </article>
 
-      <Section id="case-campaigns" title="Lo que debe">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Campaña</TableHead>
-              <TableHead>Venció</TableHead>
-              <TableHead className="text-right">Capital (US$)</TableHead>
-              <TableHead className="text-right">Interés (US$)</TableHead>
-              <TableHead className="text-right">Total (US$)</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {detail.campaigns.map((campaign) => (
-              <TableRow key={campaign.id}>
-                <TableCell className="font-medium">{campaignLabel(campaign)}</TableCell>
-                <TableCell className="text-muted-foreground tabular-nums">
-                  {formatDate(campaign.dueOn)}
-                </TableCell>
-                <TableCell className="text-right tabular-nums">{formatMoney(campaign.capitalUsd)}</TableCell>
-                <TableCell className="text-right tabular-nums">{formatMoney(campaign.interestUsd)}</TableCell>
-                <TableCell className="text-right font-medium tabular-nums">
-                  {formatMoney(campaign.totalUsd)}
-                </TableCell>
-              </TableRow>
-            ))}
-            {detail.campaigns.length > 1 && (
-              <TableRow className="font-semibold">
-                <TableCell colSpan={2}>Total</TableCell>
-                <TableCell className="text-right tabular-nums">{formatMoney(detail.capitalUsd)}</TableCell>
-                <TableCell className="text-right tabular-nums">{formatMoney(detail.interestUsd)}</TableCell>
-                <TableCell className="text-right tabular-nums">{formatMoney(detail.totalUsd)}</TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
+      <CaseFigures detail={detail} />
+
+      <Section
+        id="case-campaigns"
+        title="Lo que debe"
+        actions={
+          accounts &&
+          (accounts.otherCampaigns.length > 0 || accounts.campaigns.some((campaign) => !campaign.inCase)) && (
+            <AddAccountsButton caseId={detail.id} options={accounts} />
+          )
+        }
+      >
+        <ul className="divide-y">
+          {detail.campaigns.map((campaign) => (
+            <CampaignDebt
+              key={campaign.id}
+              detail={detail}
+              campaign={campaign}
+              canManage={canManage}
+              today={today}
+            />
+          ))}
+        </ul>
       </Section>
 
-      {(detail.pendingPastInterest.length > 0 || detail.pastInterest.length > 0) && (
-        <Section id="case-past-interest" title="Interés de los meses pasados">
-          <div className="flex flex-col gap-5">
-            {detail.pastInterest.length > 0 && (
-              <ul className="divide-y rounded-lg border text-sm">
-                {detail.pastInterest.map((row) => (
-                  <li
-                    key={row.chargeId}
-                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5"
-                  >
-                    <span>
-                      <span className="font-medium">{campaignLabel(row)}</span>{" "}
-                      <span className="text-muted-foreground">
-                        ·{" "}
-                        {row.months === 1
-                          ? monthName(row.fromMonth)
-                          : `${monthName(row.fromMonth)} a ${monthName(row.toMonth)}`}{" "}
-                        ({row.months} {row.months === 1 ? "mes" : "meses"})
-                      </span>
-                    </span>
-                    <span className="flex items-center gap-2 tabular-nums">
-                      {row.chargedUsd !== row.computedUsd && (
-                        <span className="text-xs text-muted-foreground line-through">
-                          {formatUsd(row.computedUsd)}
-                        </span>
-                      )}
-                      <span className="font-medium">{formatUsd(row.chargedUsd)}</span>
-                      {row.chargeVoided && <Badge variant="destructive">Cargo anulado</Badge>}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {detail.pendingPastInterest.length > 0 && (
-              <PastInterestForm
-                caseId={detail.id}
-                previews={detail.pendingPastInterest}
-                ratePercent={detail.ratePercent}
-              />
-            )}
-          </div>
+      {detail.payments.length > 0 && (
+        <Section id="case-payments" title="Pagos">
+          <CasePayments detail={detail} linkReceipts={can(actor, "payments.manage")} />
+        </Section>
+      )}
+
+      {detail.interestCharges.length > 0 && (
+        <Section id="case-interest" title="Interés cargado">
+          <InterestCharges detail={detail} canManage={canManage} />
         </Section>
       )}
 
@@ -559,7 +741,7 @@ export async function LegalCaseView({ params }: { params: Promise<{ id: string }
                 href={paymentPlanPdfPath(detail.id)}
                 fileName={`plan-de-pagos-${detail.customer.code}.pdf`}
               />
-              {detail.status === "agreement" && <CancelAgreementButton caseId={detail.id} />}
+              {canManage && detail.status === "agreement" && <CancelAgreementButton caseId={detail.id} />}
             </>
           }
         >
@@ -569,16 +751,16 @@ export async function LegalCaseView({ params }: { params: Promise<{ id: string }
           </div>
         </Section>
       ) : (
-        open && (
+        start && (
           <Section id="case-agreement" title="Acuerdo de pago">
-            {start ? (
-              <AgreementForm caseId={detail.id} start={start} />
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                Primero cobra o condona el interés de los meses pasados; el acuerdo parte de lo que debe
-                después.
-              </p>
-            )}
+            <details>
+              <summary className="cursor-pointer text-sm font-medium text-primary">
+                Registrar un acuerdo con cuotas
+              </summary>
+              <div className="pt-5">
+                <AgreementForm caseId={detail.id} start={start} />
+              </div>
+            </details>
           </Section>
         )
       )}
@@ -601,29 +783,17 @@ export async function LegalCaseView({ params }: { params: Promise<{ id: string }
         src={memorial ? memorialPhotoPath(detail.id, memorial.id) : ""}
         empty="Sube la foto del memorial, la sentencia o el acuerdo firmado."
         actions={
-          <PhotoButtons
-            hasPhoto={memorial !== null}
-            upload={attachMemorialPhotoAction.bind(null, detail.id)}
-            remove={removeMemorialPhotoAction.bind(null, detail.id)}
-          />
+          can(actor, "legal.register") && (
+            <PhotoButtons
+              hasPhoto={memorial !== null}
+              upload={attachMemorialPhotoAction.bind(null, detail.id)}
+              remove={removeMemorialPhotoAction.bind(null, detail.id)}
+            />
+          )
         }
       />
     </div>
   );
-}
-
-/** The case's campaigns plus the others the customer owes in, for the details dialog. */
-async function editableCampaigns(
-  deps: ReturnType<typeof legalDeps>,
-  actor: Awaited<ReturnType<typeof requireActor>>,
-  detail: LegalCaseDetail,
-) {
-  const owed = await owedCampaigns(deps, actor, detail.customer.id);
-  const own = new Set(detail.campaigns.map((campaign) => campaign.id));
-  return [
-    ...detail.campaigns,
-    ...owed.campaigns.filter((campaign) => !own.has(campaign.id) && !campaign.inCase),
-  ];
 }
 
 function CaseNotFound() {

@@ -114,8 +114,8 @@ export interface LateInterestRepository {
   extensions(): Promise<{ customerId: string; campaignId: string; dueOn: string }[]>;
   /** The interest already charged or waived, by `proposalKey`. */
   decidedKeys(): Promise<Set<string>>;
-  /** Payment agreements of legal cases: no interest runs while one stands (D74). */
-  agreements(): Promise<AgreementWindow[]>;
+  /** What legal collection has, as "customerId|campaignId": its interest runs in the case (D74). */
+  legalCampaigns(): Promise<Set<string>>;
   customers(ids: readonly string[]): Promise<CustomerRef[]>;
   /** DUPLICATE when one of them was decided meanwhile. */
   record(decisions: readonly InterestDecision[], actorId: string): Promise<void>;
@@ -192,6 +192,34 @@ export type OfficialRateSettings = {
 /** The central bank's rate, from an outside service. Null when it can't be reached. */
 export interface OfficialRateSource {
   latest(): Promise<OfficialRate | null>;
+}
+
+/** What a customer owes in legal collection, up to today (D74). */
+export type LegalDebt = {
+  caseId: string;
+  openedOn: string;
+  /** Bolivianos per dollar agreed for this debt. */
+  exchangeRate: string;
+  campaignIds: string[];
+  capitalUsd: string;
+  interestUsd: string;
+  totalUsd: string;
+  totalBob: string;
+  /** With an agreement in force, payments cover capital first. */
+  hasAgreement: boolean;
+};
+
+/** Legal collection, as payments see it. */
+export interface LegalPayments {
+  /** The customer's open case, or null. */
+  debtOf(customerId: string): Promise<LegalDebt | null>;
+  /** Charges the interest that ran up to a payment's day in these campaigns, before it is applied. */
+  chargeInterest(
+    customerId: string,
+    day: string,
+    campaignIds: readonly string[],
+    actorId: string,
+  ): Promise<void>;
 }
 
 /** Facts from other modules a payment or charge needs. */

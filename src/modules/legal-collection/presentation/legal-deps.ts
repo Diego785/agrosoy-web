@@ -1,6 +1,8 @@
 import "server-only";
-import { drizzleChargeRepository } from "@/modules/collections/infrastructure/drizzle-collection-repositories";
-import { drizzleLateInterestRepository } from "@/modules/collections/infrastructure/drizzle-late-interest-repository";
+import {
+  drizzleChargeRepository,
+  drizzleOpeningBalanceRepository,
+} from "@/modules/collections/infrastructure/drizzle-collection-repositories";
 import { drizzleFileStore } from "@/modules/files/infrastructure/drizzle-file-store";
 import { drizzleLedgerRepository } from "@/modules/receivables/infrastructure/drizzle-ledger-repository";
 import { drizzleAuditTrail } from "@/shared/infrastructure/audit/drizzle-audit-trail";
@@ -18,7 +20,8 @@ export function legalDeps(executor: DbExecutor): LegalDeps {
     lookups: drizzleLegalLookups(executor),
     charges: drizzleChargeRepository(executor),
     ledger: drizzleLedgerRepository(executor),
-    decisions: drizzleLateInterestRepository(executor),
+    openingBalances: drizzleOpeningBalanceRepository(executor),
+    files: drizzleFileStore(executor),
     settings: drizzleSettingsStore(executor),
     audit: drizzleAuditTrail(executor),
     today: () => todayInBolivia(),

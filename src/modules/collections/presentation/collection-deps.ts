@@ -1,5 +1,7 @@
 import "server-only";
 import { drizzleFileStore } from "@/modules/files/infrastructure/drizzle-file-store";
+import { legalPayments } from "@/modules/legal-collection/application/legal-payments";
+import { legalDeps } from "@/modules/legal-collection/presentation/legal-deps";
 import { drizzleLedgerRepository } from "@/modules/receivables/infrastructure/drizzle-ledger-repository";
 import { drizzleAuditTrail } from "@/shared/infrastructure/audit/drizzle-audit-trail";
 import type { DbExecutor } from "@/shared/infrastructure/db/client";
@@ -29,6 +31,7 @@ export function collectionDeps(executor: DbExecutor): CollectionDeps {
     receipts: drizzleDocumentCounter(executor, "receipt"),
     ledger: drizzleLedgerRepository(executor),
     lookups: collectionLookups(executor),
+    legal: legalPayments(legalDeps(executor)),
     audit: drizzleAuditTrail(executor),
     today: () => todayInBolivia(),
   };

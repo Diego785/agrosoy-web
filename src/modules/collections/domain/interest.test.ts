@@ -10,7 +10,6 @@ import {
   interestReason,
   lastDayOf,
   monthName,
-  monthInAgreement,
   proposalKey,
   splitDebt,
   type InterestEntry,
@@ -224,7 +223,6 @@ describe("payment agreements of legal cases (D74)", () => {
     campaignId: "w26",
     from: "2027-02-01",
     until: null,
-    coversThrough: null,
   };
 
   it("covers capital first with the payments made under the agreement, interest first before it", () => {
@@ -253,31 +251,19 @@ describe("payment agreements of legal cases (D74)", () => {
     expect(split.capital.toDecimalString()).toBe("-30.00");
   });
 
-  it("proposes no interest for the months an agreement covers, and again from the month after it is cancelled", () => {
+  it("proposes nothing for a campaign in legal collection, whose interest runs in its case", () => {
     const entries = [entry("w26", "2026-10-01", "1000")];
-    const covered = { ...agreement, from: "2027-02-10", until: "2027-04-20" };
-    expect(propose(entries, "2027-07-01", { agreements: [covered] }).map(([, month]) => month)).toEqual([
-      "2027-01",
-      "2027-05",
-      "2027-06",
-    ]);
-  });
-
-  it("covers the months charged ahead, up to the month of the last capital installment", () => {
-    const entries = [entry("w26", "2026-10-01", "1000")];
-    const ahead = { ...agreement, from: "2027-02-10", coversThrough: "2027-04" };
-    expect(propose(entries, "2027-07-01", { agreements: [ahead] }).map(([, month]) => month)).toEqual([
-      "2027-01",
-      "2027-05",
-      "2027-06",
-    ]);
+    const inLegalCollection = (customerId: string, campaignId: string) =>
+      customerId === "roberto" && campaignId === "w26";
+    expect(propose(entries, "2027-03-01")).toHaveLength(2);
+    expect(propose(entries, "2027-03-01", { inLegalCollection })).toEqual([]);
   });
 
   it("knows the window of each customer and campaign apart", () => {
     const inForce = agreementOn([agreement], "roberto", "w26");
     expect([inForce("2027-01-31"), inForce("2027-02-01")]).toEqual([false, true]);
     expect(agreementOn([agreement], "roberto", "s26")("2027-03-01")).toBe(false);
-    const month = monthInAgreement([{ ...agreement, until: "2027-03-01" }], "roberto", "w26");
-    expect(["2027-01", "2027-02", "2027-03"].map(month)).toEqual([false, true, false]);
+    const cancelled = agreementOn([{ ...agreement, until: "2027-03-01" }], "roberto", "w26");
+    expect(["2027-01-31", "2027-02-28", "2027-03-01"].map(cancelled)).toEqual([false, true, false]);
   });
 });

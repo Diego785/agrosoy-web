@@ -1,14 +1,14 @@
 import "server-only";
 import { Text, View } from "@react-pdf/renderer";
 import { campaignLabel } from "@/modules/campaigns/presentation/campaign-labels";
-import { monthName } from "@/modules/collections/domain/interest";
 import { formatCustomerCode } from "@/modules/customers/domain/customer";
 import { requireActor } from "@/modules/identity/presentation/current-user";
 import type { CompanyProfile } from "@/shared/domain/company-profile";
+import { ExchangeRate } from "@/shared/domain/exchange-rate";
 import { Money } from "@/shared/domain/money";
 import { getDb } from "@/shared/infrastructure/db/client";
 import { loadCompanyProfile } from "@/shared/presentation/company-profile";
-import { formatDate, formatLongDate, formatMoney } from "@/shared/presentation/format";
+import { formatDate, formatLongDate, formatMoney, formatRate } from "@/shared/presentation/format";
 import { notFoundAsNull } from "@/shared/presentation/not-found";
 import { PDF_COLORS, PdfFields, PdfPage, PdfTable, pdfResponse, pdfStyles } from "@/shared/presentation/pdf";
 import type { LegalCaseDetail } from "../application/legal-ports";
@@ -21,6 +21,7 @@ import { INSTALLMENT_KIND_LABELS, INSTALLMENT_STATUS_LABELS } from "./legal-labe
 export function PaymentPlanPdf({ detail, company }: { detail: LegalCaseDetail; company: CompanyProfile }) {
   const agreement = detail.agreement!;
   const total = Money.parse(agreement.capitalUsd).add(Money.parse(agreement.interestUsd));
+  const totalBob = ExchangeRate.parse(detail.exchangeRate).toBob(total);
   return (
     <PdfPage
       title="Plan de pagos"
@@ -33,7 +34,7 @@ export function PaymentPlanPdf({ detail, company }: { detail: LegalCaseDetail; c
           ["Cliente", `${detail.customer.name} (${formatCustomerCode(detail.customer.code)})`],
           ["Campañas", detail.campaigns.map((campaign) => campaignLabel(campaign)).join(", ")],
           ["N.º de expediente", detail.fileNumber],
-          ["Técnico", detail.customer.technicianName],
+          ["Tipo de cambio", `Bs ${formatRate(detail.exchangeRate)} por US$`],
         ]}
       />
       <View style={{ flexDirection: "row", gap: 8, marginBottom: 14 }}>
@@ -50,6 +51,9 @@ export function PaymentPlanPdf({ detail, company }: { detail: LegalCaseDetail; c
           >
             <Text style={pdfStyles.label}>{label}</Text>
             <Text style={{ fontSize: 12, fontFamily: "Helvetica-Bold" }}>US$ {formatMoney(value)}</Text>
+            {label === "Total del acuerdo" && (
+              <Text style={pdfStyles.muted}>Bs {formatMoney(totalBob.toDecimalString())}</Text>
+            )}
           </View>
         ))}
       </View>
@@ -87,10 +91,10 @@ export function PaymentPlanPdf({ detail, company }: { detail: LegalCaseDetail; c
         ]}
       />
       <Text style={[pdfStyles.muted, { fontSize: 8, lineHeight: 1.4 }]}>
-        Los pagos cubren primero las cuotas de capital y después las de interés. El interés del acuerdo corre
-        hasta {monthName(agreement.interestThrough)}; pagar antes no lo baja. Si después de ese mes todavía
-        hay capital pendiente, vuelve a correr el interés por mora. Si el acuerdo se anula, se quita el
-        interés de los meses que todavía no pasaron y corre el interés por mora sobre lo que se deba.
+        Los pagos cubren primero las cuotas de capital y después las de interés. El interés del acuerdo se
+        cuenta por día hasta el {formatDate(agreement.interestThrough)}; pagar antes no lo baja. Si después de
+        esa fecha todavía hay capital pendiente, el interés vuelve a correr por día. Si el acuerdo se anula,
+        se quita el interés de los días que todavía no pasaron y corre sobre lo que se deba.
       </Text>
       {agreement.notes && <Text style={{ fontSize: 8, marginTop: 6 }}>Notas: {agreement.notes}</Text>}
       <View style={{ flexDirection: "row", gap: 40, marginTop: 70 }}>

@@ -10,7 +10,14 @@ import {
 import { aging } from "@/modules/receivables/domain/aging";
 import { collectedPerMille, ledgerTotals } from "@/modules/receivables/domain/statement";
 import { reportFilterFor } from "./report-filter";
-import { ledgerPieces, overdueCounter, type LedgerPiece } from "./report-ledger";
+import {
+  compareOwners,
+  ledgerPieces,
+  overdueCounter,
+  ownerNames,
+  ownerOf,
+  type LedgerPiece,
+} from "./report-ledger";
 import type { ReportDeps, ReportNamed } from "./report-ports";
 
 type CampaignRef = { id: string; season: Season; year: number };
@@ -47,14 +54,14 @@ export async function receivables(deps: ReportDeps, actor: Actor, input: unknown
   const overdueOf = await overdueCounter(deps, pieces);
   const today = deps.today();
   const campaignOf = new Map(campaigns.map((campaign) => [campaign.id, campaign]));
-  const technicianName = namesOf(technicians);
+  const ownerName = ownerNames(technicians);
   const zoneName = namesOf(zones);
 
   const rows = [
-    ...Map.groupBy(pieces, (piece) => `${piece.customerId}|${piece.campaignId}|${piece.technicianId ?? ""}`),
+    ...Map.groupBy(pieces, (piece) => `${piece.customerId}|${piece.campaignId}|${ownerOf(piece)}`),
   ]
     .flatMap(([, own]) => {
-      const { customerId, campaignId, technicianId } = own[0]!;
+      const { customerId, campaignId } = own[0]!;
       const customer = customerOf.get(customerId);
       const campaign = campaignOf.get(campaignId);
       const balance = Money.sum(own.map((piece) => piece.amount));
@@ -64,7 +71,7 @@ export async function receivables(deps: ReportDeps, actor: Actor, input: unknown
           customerCode: customer.code,
           customerName: customer.name,
           zoneName: zoneName(customer.zoneId),
-          technicianName: technicianName(technicianId),
+          technicianName: ownerName(ownerOf(own[0]!)),
           campaign: { id: campaign.id, season: campaign.season, year: campaign.year },
           startsOn: campaign.startsOn,
           balance,
@@ -78,7 +85,7 @@ export async function receivables(deps: ReportDeps, actor: Actor, input: unknown
       (a, b) =>
         a.customerName.localeCompare(b.customerName, "es") ||
         b.startsOn.localeCompare(a.startsOn) ||
-        compareNames(a.technicianName, b.technicianName),
+        compareOwners(a.technicianName, b.technicianName),
     );
 
   const sum = (pick: (row: (typeof rows)[number]) => Money) => Money.sum(rows.map(pick));
@@ -134,11 +141,13 @@ export async function customerStatus(
   input: unknown,
 ): Promise<CustomerStatus> {
   const filter = reportFilterFor(actor, input);
-  const [{ pieces, customerOf }, technicians, zones] = await Promise.all([
+  const [{ pieces: allPieces, customerOf }, technicians, zones] = await Promise.all([
     ledgerPieces(deps, filter),
     deps.reports.technicians(),
     deps.reports.zones(),
   ]);
+  // A debt that passed to legal collection isn't paid up: it leaves the technician's list (D74).
+  const pieces = filter.technician ? allPieces.filter((piece) => !piece.wentToLegal) : allPieces;
   const overdueOf = await overdueCounter(deps, pieces);
   const technicianName = namesOf(technicians);
   const zoneName = namesOf(zones);
@@ -209,17 +218,14 @@ export async function zonesAndTechnicians(
     deps.reports.zones(),
   ]);
   const overdueOf = await overdueCounter(deps, pieces);
-  const technicianName = namesOf(technicians);
+  const ownerName = ownerNames(technicians);
   const zoneName = namesOf(zones);
 
   const figures = (some: readonly LedgerPiece[]): ComparisonFigures => {
     const totals = ledgerTotals(some);
     // As report 2 and the overdue part count it: one customer's credit doesn't lower another's debt.
     const balances = [
-      ...Map.groupBy(
-        some,
-        (piece) => `${piece.customerId}|${piece.campaignId}|${piece.technicianId ?? ""}`,
-      ).values(),
+      ...Map.groupBy(some, (piece) => `${piece.customerId}|${piece.campaignId}|${ownerOf(piece)}`).values(),
     ].map((own) => Money.sum(own.map((piece) => piece.amount)));
     return {
       customers: new Set(some.map((piece) => piece.customerId)).size,
@@ -233,17 +239,17 @@ export async function zonesAndTechnicians(
       overdue: overdueOf(some).toDecimalString(),
     };
   };
-  const compare = (
-    idOf: (piece: LedgerPiece) => string | null,
-    nameOf: (id: string | null) => string | null,
+  const compare = <Id>(
+    idOf: (piece: LedgerPiece) => Id,
+    nameOf: (id: Id) => string | null,
   ): ComparisonRow[] =>
     [...Map.groupBy(pieces, idOf)]
       .map(([id, own]) => ({ name: nameOf(id), ...figures(own) }))
-      .toSorted((a, b) => compareNames(a.name, b.name));
+      .toSorted((a, b) => compareOwners(a.name, b.name));
 
   return {
     zones: compare((piece) => customerOf.get(piece.customerId)?.zoneId ?? null, zoneName),
-    technicians: compare((piece) => piece.technicianId, technicianName),
+    technicians: compare(ownerOf, ownerName),
     totals: figures(pieces),
   };
 }
@@ -251,9 +257,4 @@ export async function zonesAndTechnicians(
 function namesOf(records: readonly ReportNamed[]): (id: string | null) => string | null {
   const names = new Map(records.map((record) => [record.id, record.name]));
   return (id) => (id === null ? null : (names.get(id) ?? null));
-}
-
-/** By name, what has none last. */
-function compareNames(a: string | null, b: string | null): number {
-  return Number(a === null) - Number(b === null) || (a ?? "").localeCompare(b ?? "", "es");
 }

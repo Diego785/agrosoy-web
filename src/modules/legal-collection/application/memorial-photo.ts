@@ -27,17 +27,17 @@ export async function memorialPhotoOf(
   actor: Actor,
   caseId: unknown,
 ): Promise<StoredFileInfo | null> {
-  assertCan(actor, "legal.manage");
+  assertCan(actor, "legal.view");
   return (await deps.files.find("legal_memorial", validateInput(z.uuid(), caseId))) ?? null;
 }
 
-/** The photo itself, served by the case's own address to whoever manages legal collection (D67). */
+/** The photo itself, served by the case's own address to whoever sees legal collection (D67). */
 export async function memorialPhotoFile(
   deps: Pick<MemorialPhotoDeps, "files">,
   actor: Actor,
   caseId: unknown,
 ): Promise<StoredFile> {
-  assertCan(actor, "legal.manage");
+  assertCan(actor, "legal.view");
   const id = validateInput(z.uuid(), caseId);
   const file = await deps.files.read("legal_memorial", id);
   if (!file) throw new DomainError("NOT_FOUND", { entity: "legal_memorial", id });
@@ -50,7 +50,7 @@ export async function attachMemorialPhoto(
   caseId: unknown,
   photo: unknown,
 ): Promise<void> {
-  assertCan(actor, "legal.manage");
+  assertCan(actor, "legal.register");
   const record = await caseOf(deps.cases, caseId);
   const { replaced } = await deps.files.replace("legal_memorial", record.id, validPhoto(photo), actor.id);
   await deps.audit.record({
@@ -67,7 +67,7 @@ export async function removeMemorialPhoto(
   actor: Actor,
   caseId: unknown,
 ): Promise<void> {
-  assertCan(actor, "legal.manage");
+  assertCan(actor, "legal.register");
   const record = await caseOf(deps.cases, caseId);
   if (!(await deps.files.remove("legal_memorial", record.id))) return;
   await deps.audit.record({

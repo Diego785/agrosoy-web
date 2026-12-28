@@ -1,4 +1,4 @@
-import type { CaseStatus, InstallmentKind, InstallmentStatus } from "../domain/legal-case";
+import type { CaseStage, CaseStatus, InstallmentKind, InstallmentStatus } from "../domain/legal-case";
 
 export const CASE_STATUS_LABELS: Record<CaseStatus, string> = {
   in_progress: "En proceso",
@@ -12,6 +12,13 @@ export const CASE_STATUS_VARIANTS: Record<CaseStatus, "info" | "success" | "seco
   agreement: "success",
   settled: "secondary",
   defaulted: "destructive",
+};
+
+export const CASE_STAGE_LABELS: Record<CaseStage, string> = {
+  verbal: "Acuerdo de palabra",
+  document: "Con documento firmado",
+  trial: "En juicio",
+  frozen: "Cuentas congeladas",
 };
 
 export const INSTALLMENT_KIND_LABELS: Record<InstallmentKind, string> = {

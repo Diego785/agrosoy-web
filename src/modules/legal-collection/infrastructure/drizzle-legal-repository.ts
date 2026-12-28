@@ -1,32 +1,51 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, max } from "drizzle-orm";
 import { campaigns, dueDateExtensions } from "@/modules/campaigns/infrastructure/campaigns.table";
-import { charges, lateInterestDecisions } from "@/modules/collections/infrastructure/collections.tables";
+import {
+  charges,
+  lateInterestDecisions,
+  payments,
+} from "@/modules/collections/infrastructure/collections.tables";
+import { drizzleDailyRateRepository } from "@/modules/collections/infrastructure/drizzle-collection-repositories";
 import { interestEntries } from "@/modules/collections/infrastructure/drizzle-late-interest-repository";
 import { customers } from "@/modules/customers/infrastructure/customers.tables";
 import { users } from "@/modules/identity/infrastructure/auth.tables";
+import { ledgerEntries } from "@/modules/receivables/infrastructure/ledger.tables";
+import { ExchangeRate } from "@/shared/domain/exchange-rate";
 import { Money } from "@/shared/domain/money";
 import type { DbExecutor } from "@/shared/infrastructure/db/client";
-import type { AgreementRecord, LegalCaseRepository, LegalLookups } from "../application/legal-ports";
-import { agreementWindows } from "./agreement-windows";
+import type {
+  AgreementRecord,
+  CaseCampaignRecord,
+  LegalCaseRepository,
+  LegalLookups,
+} from "../application/legal-ports";
+import { agreementWindows } from "./case-queries";
 import {
   agreementInstallments,
-  agreementInterestMonths,
+  agreementInterestPeriods,
   legalCaseCampaigns,
   legalCases,
-  legalPastInterest,
+  legalInterest,
   paymentAgreements,
 } from "./legal.tables";
 
 export function drizzleLegalCaseRepository(executor: DbExecutor): LegalCaseRepository {
   async function campaignsOf(caseIds: readonly string[]) {
-    if (caseIds.length === 0) return new Map<string, string[]>();
+    if (caseIds.length === 0) return new Map<string, CaseCampaignRecord[]>();
     const rows = await executor
-      .select({ caseId: legalCaseCampaigns.caseId, campaignId: legalCaseCampaigns.campaignId })
+      .select()
       .from(legalCaseCampaigns)
       .where(inArray(legalCaseCampaigns.caseId, [...caseIds]));
-    const byCase = new Map<string, string[]>();
-    for (const row of rows) byCase.set(row.caseId, [...(byCase.get(row.caseId) ?? []), row.campaignId]);
-    return byCase;
+    return new Map(
+      [...Map.groupBy(rows, (row) => row.caseId)].map(([caseId, own]) => [
+        caseId,
+        own.map(({ campaignId, interestFrom, interestUntil }) => ({
+          campaignId,
+          interestFrom,
+          interestUntil,
+        })),
+      ]),
+    );
   }
 
   async function casesWhere(where: ReturnType<typeof eq> | undefined) {
@@ -40,16 +59,22 @@ export function drizzleLegalCaseRepository(executor: DbExecutor): LegalCaseRepos
       id: row.id,
       customerId: row.customerId,
       openedOn: row.openedOn,
+      ratePercent: row.ratePercent,
+      exchangeRate: ExchangeRate.parse(row.exchangeRate),
+      stage: row.stage,
       fileNumber: row.fileNumber,
       filedOn: row.filedOn,
       lawyer: row.lawyer,
       notes: row.notes,
       closedOn: row.closedOn,
       closeReason: row.closeReason,
-      campaignIds: byCase.get(row.id) ?? [],
+      campaigns: byCase.get(row.id) ?? [],
       createdAt: row.createdAt,
     }));
   }
+
+  const campaignOfCase = (id: string, campaignId: string) =>
+    and(eq(legalCaseCampaigns.caseId, id), eq(legalCaseCampaigns.campaignId, campaignId));
 
   return {
     async insert(record, actorId) {
@@ -58,6 +83,9 @@ export function drizzleLegalCaseRepository(executor: DbExecutor): LegalCaseRepos
         .values({
           customerId: record.customerId,
           openedOn: record.openedOn,
+          ratePercent: record.ratePercent,
+          exchangeRate: record.exchangeRate.toDecimalString(),
+          stage: record.stage,
           fileNumber: record.fileNumber,
           filedOn: record.filedOn,
           lawyer: record.lawyer,
@@ -65,25 +93,39 @@ export function drizzleLegalCaseRepository(executor: DbExecutor): LegalCaseRepos
           createdBy: actorId,
         })
         .returning({ id: legalCases.id });
-      await executor
-        .insert(legalCaseCampaigns)
-        .values(record.campaignIds.map((campaignId) => ({ caseId: created!.id, campaignId })));
+      await this.addCampaigns(created!.id, record.campaigns);
       return created!;
     },
 
-    async update(id, details) {
-      await executor.update(legalCases).set(details).where(eq(legalCases.id, id));
+    async update(id, { exchangeRate, ...details }) {
+      await executor
+        .update(legalCases)
+        .set({ ...details, exchangeRate: exchangeRate.toDecimalString() })
+        .where(eq(legalCases.id, id));
     },
 
-    async setCampaigns(id, campaignIds) {
-      await executor.delete(legalCaseCampaigns).where(eq(legalCaseCampaigns.caseId, id));
+    async addCampaigns(id, added) {
       await executor
         .insert(legalCaseCampaigns)
-        .values(campaignIds.map((campaignId) => ({ caseId: id, campaignId })));
+        .values(added.map((campaign) => ({ caseId: id, ...campaign })));
+    },
+
+    async removeCampaign(id, campaignId) {
+      await executor.delete(legalCaseCampaigns).where(campaignOfCase(id, campaignId));
+    },
+
+    async setInterestDays(id, campaignId, days) {
+      await executor.update(legalCaseCampaigns).set(days).where(campaignOfCase(id, campaignId));
     },
 
     async close(id, closedOn, reason) {
       await executor.update(legalCases).set({ closedOn, closeReason: reason }).where(eq(legalCases.id, id));
+    },
+
+    async remove(id) {
+      // Only voided interest can be left in it: the charges stay, voided, and so does the audit log.
+      await executor.delete(legalInterest).where(eq(legalInterest.caseId, id));
+      await executor.delete(legalCases).where(eq(legalCases.id, id));
     },
 
     async findById(id) {
@@ -114,17 +156,17 @@ export function drizzleLegalCaseRepository(executor: DbExecutor): LegalCaseRepos
         )
         .orderBy(asc(agreementInstallments.position));
       const byAgreement = Map.groupBy(installments, (row) => row.agreementId);
-      const months = await executor
+      const periods = await executor
         .select()
-        .from(agreementInterestMonths)
+        .from(agreementInterestPeriods)
         .where(
           inArray(
-            agreementInterestMonths.agreementId,
+            agreementInterestPeriods.agreementId,
             rows.map((row) => row.id),
           ),
         )
-        .orderBy(asc(agreementInterestMonths.month));
-      const monthsOf = Map.groupBy(months, (row) => row.agreementId);
+        .orderBy(asc(agreementInterestPeriods.position));
+      const periodsOf = Map.groupBy(periods, (row) => row.agreementId);
       return rows.map((row): AgreementRecord => ({
         id: row.id,
         caseId: row.caseId,
@@ -135,8 +177,11 @@ export function drizzleLegalCaseRepository(executor: DbExecutor): LegalCaseRepos
         projected: Money.parse(row.projectedUsd),
         interestThrough: row.interestThrough,
         interestReason: row.interestReason,
-        months: (monthsOf.get(row.id) ?? []).map((item) => ({
-          month: item.month,
+        periods: (periodsOf.get(row.id) ?? []).map((item) => ({
+          campaignId: item.campaignId,
+          from: item.fromOn,
+          to: item.throughOn,
+          days: item.days,
           base: Money.parse(item.baseUsd),
           computed: Money.parse(item.computedUsd),
           charged: Money.parse(item.chargedUsd),
@@ -181,14 +226,18 @@ export function drizzleLegalCaseRepository(executor: DbExecutor): LegalCaseRepos
           usdAmount: installment.amount.toDecimalString(),
         })),
       );
-      if (agreement.months.length > 0) {
-        await executor.insert(agreementInterestMonths).values(
-          agreement.months.map((month) => ({
+      if (agreement.periods.length > 0) {
+        await executor.insert(agreementInterestPeriods).values(
+          agreement.periods.map((period, position) => ({
             agreementId: created!.id,
-            month: month.month,
-            baseUsd: month.base.toDecimalString(),
-            computedUsd: month.computed.toDecimalString(),
-            chargedUsd: month.charged.toDecimalString(),
+            position,
+            campaignId: period.campaignId,
+            fromOn: period.from,
+            throughOn: period.to,
+            days: period.days,
+            baseUsd: period.base.toDecimalString(),
+            computedUsd: period.computed.toDecimalString(),
+            chargedUsd: period.charged.toDecimalString(),
           })),
         );
       }
@@ -209,54 +258,52 @@ export function drizzleLegalCaseRepository(executor: DbExecutor): LegalCaseRepos
         .where(and(eq(paymentAgreements.id, id), eq(paymentAgreements.status, "active")));
     },
 
-    async pastInterest(caseIds) {
+    async interest(caseIds) {
       if (caseIds.length === 0) return [];
       const rows = await executor
-        .select({
-          caseId: legalPastInterest.caseId,
-          campaignId: legalPastInterest.campaignId,
-          chargeId: legalPastInterest.chargeId,
-          chargeStatus: charges.status,
-          fromMonth: legalPastInterest.fromMonth,
-          toMonth: legalPastInterest.toMonth,
-          months: legalPastInterest.months,
-          computedUsd: legalPastInterest.computedUsd,
-          chargedUsd: legalPastInterest.chargedUsd,
-          createdAt: legalPastInterest.createdAt,
-        })
-        .from(legalPastInterest)
-        .innerJoin(charges, eq(charges.id, legalPastInterest.chargeId))
-        .where(inArray(legalPastInterest.caseId, [...caseIds]))
-        .orderBy(asc(legalPastInterest.createdAt));
-      return rows.map((row) => ({
+        .select({ row: legalInterest, chargeStatus: charges.status })
+        .from(legalInterest)
+        .leftJoin(charges, eq(charges.id, legalInterest.chargeId))
+        .where(inArray(legalInterest.caseId, [...caseIds]))
+        .orderBy(asc(legalInterest.createdAt), asc(legalInterest.throughOn));
+      return rows.map(({ row, chargeStatus }) => ({
+        id: row.id,
         caseId: row.caseId,
         campaignId: row.campaignId,
         chargeId: row.chargeId,
-        chargeVoided: row.chargeStatus === "voided",
-        fromMonth: row.fromMonth,
-        toMonth: row.toMonth,
-        months: row.months,
+        isVoided: row.voidReason !== null || chargeStatus === "voided",
+        from: row.fromOn,
+        through: row.throughOn,
+        days: row.days,
         computed: Money.parse(row.computedUsd),
         charged: Money.parse(row.chargedUsd),
         createdAt: row.createdAt,
       }));
     },
 
-    async insertPastInterest(rows, actorId) {
-      if (rows.length === 0) return;
-      await executor.insert(legalPastInterest).values(
-        rows.map((row) => ({
+    async insertInterest(row, actorId) {
+      const [created] = await executor
+        .insert(legalInterest)
+        .values({
           caseId: row.caseId,
           campaignId: row.campaignId,
           chargeId: row.chargeId,
-          fromMonth: row.fromMonth,
-          toMonth: row.toMonth,
-          months: row.months,
+          fromOn: row.from,
+          throughOn: row.through,
+          days: row.days,
           computedUsd: row.computed.toDecimalString(),
           chargedUsd: row.charged.toDecimalString(),
           createdBy: actorId,
-        })),
-      );
+        })
+        .returning({ id: legalInterest.id });
+      return created!;
+    },
+
+    async voidInterest(id, reason, actorId) {
+      await executor
+        .update(legalInterest)
+        .set({ voidReason: reason, voidedBy: actorId })
+        .where(and(eq(legalInterest.id, id), isNull(legalInterest.voidReason)));
     },
 
     windows(customerIds) {
@@ -321,12 +368,30 @@ export function drizzleLegalLookups(executor: DbExecutor): LegalLookups {
       return interestEntries(executor, { customerId });
     },
 
-    async decidedMonths(customerId) {
+    async lastDecidedMonths(customerId) {
       const rows = await executor
-        .select({ campaignId: lateInterestDecisions.campaignId, month: lateInterestDecisions.month })
+        .select({ campaignId: lateInterestDecisions.campaignId, month: max(lateInterestDecisions.month) })
         .from(lateInterestDecisions)
-        .where(eq(lateInterestDecisions.customerId, customerId));
-      return new Set(rows.map((row) => `${row.campaignId}|${row.month}`));
+        .where(eq(lateInterestDecisions.customerId, customerId))
+        .groupBy(lateInterestDecisions.campaignId);
+      return new Map(rows.flatMap((row) => (row.month ? [[row.campaignId, row.month] as const] : [])));
+    },
+
+    async receipts(customerId) {
+      const rows = await executor
+        .select({ entryId: ledgerEntries.id, paymentId: payments.id, receiptNumber: payments.receiptNumber })
+        .from(ledgerEntries)
+        .innerJoin(payments, eq(payments.id, ledgerEntries.sourceId))
+        .where(and(eq(ledgerEntries.customerId, customerId), eq(ledgerEntries.sourceType, "payment")));
+      return new Map(rows.map(({ entryId, ...receipt }) => [entryId, receipt]));
+    },
+
+    async rateInForce(customerId, isoDate) {
+      const [customer] = await executor
+        .select({ fixed: customers.fixedExchangeRate })
+        .from(customers)
+        .where(eq(customers.id, customerId));
+      return customer?.fixed ?? (await drizzleDailyRateRepository(executor).currentOn(isoDate))?.rate ?? null;
     },
   };
 }

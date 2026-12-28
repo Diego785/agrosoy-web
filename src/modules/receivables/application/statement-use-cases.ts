@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Actor } from "@/shared/application/actor";
-import { assertCan } from "@/shared/application/permissions";
+import { assertCan, can } from "@/shared/application/permissions";
 import { validateInput } from "@/shared/application/validate-input";
 import { DomainError } from "@/shared/domain/domain-error";
 import { ExchangeRate } from "@/shared/domain/exchange-rate";
@@ -57,7 +57,10 @@ export const customerStatementFilterSchema = z.object({
 
 const LEDGER_SOURCE: PortfolioStatementView["source"] = { label: "", campaignLabel: null, isPreview: false };
 
-/** Every customer with entries, with the spreadsheet's columns and how much is older than 90 days. */
+/**
+ * Every customer with entries, with the spreadsheet's columns and how much is older than 90 days.
+ * What went to legal collection leaves the technicians' portfolios, and everyone's who can't see it (D74).
+ */
 export async function portfolioStatement(
   deps: StatementDeps,
   actor: Actor,
@@ -70,10 +73,12 @@ export async function portfolioStatement(
       ? null
       : (filter.technicianId ?? (actor.role === "sales_technician" ? actor.id : null));
 
-  const [allEntries, campaigns] = await Promise.all([
+  const [ledger, campaigns] = await Promise.all([
     deps.statements.entries({ campaignId: filter.campaignId }),
     deps.statements.campaigns(),
   ]);
+  const allEntries =
+    technicianId || !can(actor, "legal.view") ? await withoutLegal(deps.statements, ledger) : ledger;
   const allCustomers = await deps.statements.customers([
     ...new Set(allEntries.map((entry) => entry.customerId)),
   ]);
@@ -121,7 +126,21 @@ export async function portfolioStatement(
   };
 }
 
-/** One customer's dated movements, their totals per campaign and the age of what they owe. */
+async function withoutLegal(
+  reader: StatementReader,
+  entries: readonly LedgerRow[],
+  customerIds?: readonly string[],
+): Promise<LedgerRow[]> {
+  const legal = new Set(
+    (await reader.legalCampaigns(customerIds)).map((row) => `${row.customerId}|${row.campaignId}`),
+  );
+  return entries.filter((entry) => !legal.has(`${entry.customerId}|${entry.campaignId}`));
+}
+
+/**
+ * One customer's dated movements, their totals per campaign and the age of what they owe. Whoever
+ * can't see legal collection gets it without the campaigns that went there (D74).
+ */
 export async function customerStatement(
   deps: StatementDeps,
   actor: Actor,
@@ -131,14 +150,19 @@ export async function customerStatement(
   assertCan(actor, "statements.view");
   const id = validateInput(z.uuid(), customerId);
   const { campaignId } = validateInput(customerStatementFilterSchema, input);
-  const [[customer], entries, campaigns, extensions, windows] = await Promise.all([
+  const [[customer], ledger, campaigns, extensions, windows, legal] = await Promise.all([
     deps.statements.customers([id]),
     deps.statements.entries({ customerId: id, campaignId }),
     deps.statements.campaigns(),
     deps.statements.extensions([id]),
     deps.statements.agreementWindows([id]),
+    deps.statements.legalCampaigns([id]),
   ]);
   if (!customer) throw new DomainError("NOT_FOUND", { entity: "customer", id });
+  const legalRates = new Map(legal.map((row) => [row.campaignId, ExchangeRate.parse(row.exchangeRate)]));
+  const entries = can(actor, "legal.view")
+    ? ledger
+    : ledger.filter((entry) => !legalRates.has(entry.campaignId));
 
   const idsOf = (type: LedgerRow["source"]["type"]) => [
     ...new Set(entries.filter((entry) => entry.source.type === type).map((entry) => entry.source.id)),
@@ -279,7 +303,9 @@ export async function customerStatement(
         ...entry,
         noteId,
         paidNoteId: paidNotes.get(`${entry.source.id}|${entry.campaignId}`) ?? null,
-        rate: noteId ? parseRate(notes.get(noteId)?.exchangeRate) : null,
+        // Debt in legal collection keeps the rate agreed for it, whatever its documents say (D74).
+        rate:
+          legalRates.get(entry.campaignId) ?? (noteId ? parseRate(notes.get(noteId)?.exchangeRate) : null),
       };
     }),
     parseRate(rateInForce),
@@ -354,7 +380,8 @@ async function technicianEntries(
 
 /**
  * The ledger split among the technicians who sold it (D46), for every technician at once: each
- * piece carries its technician, null for a customer without one. Voided documents are left out.
+ * piece carries its technician, null for a customer without one, or that it is the legal
+ * department's (D74). Voided documents are left out.
  * The customers are those the entries belong to, for the technician who looks after them today.
  */
 export async function ledgerByTechnician(
@@ -371,7 +398,12 @@ export async function ledgerByTechnician(
     paymentIds: idsOf("payment"),
     chargeIds: idsOf("charge"),
   });
-  const windows = await reader.agreementWindows([...new Set(standing.map((entry) => entry.customerId))]);
+  const legal = new Map(
+    (await reader.legalCampaigns([...new Set(standing.map((entry) => entry.customerId))])).map((row) => [
+      `${row.customerId}|${row.campaignId}`,
+      row.openedOn,
+    ]),
+  );
   const currentTechnician = new Map(customers.map((customer) => [customer.id, customer.technicianId]));
   return shareByTechnician(
     standing.map((entry) => {
@@ -386,11 +418,10 @@ export async function ledgerByTechnician(
           entry.source.type === "payment"
             ? (details.paidNotes.get(`${entry.source.id}|${entry.campaignId}`) ?? null)
             : null,
-        capitalFirst:
-          entry.kind === "payment" && agreementOn(windows, entry.customerId, entry.campaignId)(entry.date),
       };
     }),
     (customerId) => currentTechnician.get(customerId) ?? null,
+    (customerId, campaignId) => legal.get(`${customerId}|${campaignId}`),
   );
 }
 

@@ -10,7 +10,12 @@ import { validateInput } from "@/shared/application/validate-input";
 import { DomainError } from "@/shared/domain/domain-error";
 import { Money } from "@/shared/domain/money";
 import { normalizeForComparison, optionalText } from "@/shared/domain/text";
-import type { CollectionLookups, OpeningBalanceRepository, OpeningBalanceView } from "./collection-ports";
+import type {
+  CollectionLookups,
+  OpeningBalanceRecord,
+  OpeningBalanceRepository,
+  OpeningBalanceView,
+} from "./collection-ports";
 import { openingBalanceSchema, openingBalanceSearchSchema, voidReasonSchema } from "./collection-schemas";
 
 export type OpeningBalanceDeps = {
@@ -60,7 +65,20 @@ export async function recordOpeningBalance(
     amount: signed,
     note: optionalText(data.note) ?? null,
   };
-  const created = await deps.openingBalances.insert(record, actor.id);
+  return saveOpeningBalance(deps, record, actor.id);
+}
+
+/** Writes an opening balance and its entry; callers check permissions and the data. */
+export async function saveOpeningBalance(
+  deps: {
+    openingBalances: Pick<OpeningBalanceRepository, "insert">;
+    ledger: LedgerRepository;
+    audit: AuditTrail;
+  },
+  record: OpeningBalanceRecord,
+  actorId: string,
+): Promise<{ id: string }> {
+  const created = await deps.openingBalances.insert(record, actorId);
   await postToLedger(
     deps.ledger,
     [
@@ -69,21 +87,21 @@ export async function recordOpeningBalance(
         campaignId: record.campaignId,
         date: record.balanceDate,
         kind: "opening_balance",
-        amount: signed,
+        amount: record.amount,
         source: { type: "opening_balance", id: created.id },
       }),
     ],
-    actor.id,
+    actorId,
   );
   await deps.audit.record({
-    actorId: actor.id,
+    actorId: actorId,
     action: "collections.record_opening_balance",
     entityType: "customer",
     entityId: record.customerId,
     payload: {
       openingBalanceId: created.id,
       campaignId: record.campaignId,
-      usdAmount: signed.toDecimalString(),
+      usdAmount: record.amount.toDecimalString(),
     },
   });
   return created;
