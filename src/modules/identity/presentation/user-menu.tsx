@@ -2,7 +2,6 @@
 
 import { ChevronsUpDownIcon, KeyRoundIcon, LogOutIcon } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { cn } from "cn";
 import {
   DropdownMenu,
@@ -36,12 +35,11 @@ export function UserMenu({
   roleLabel: string;
   placement: "sidebar" | "header";
 }) {
-  const router = useRouter();
-
   async function signOut() {
     await authClient.signOut();
-    router.replace(LOGIN_PATH);
-    router.refresh();
+    // A full load, not the router: the last screens stay mounted while hidden, and the next person
+    // on this computer must not find anything of this session in them.
+    window.location.replace(LOGIN_PATH);
   }
 
   const inSidebar = placement === "sidebar";

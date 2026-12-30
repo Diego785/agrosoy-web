@@ -3,6 +3,21 @@
 What has been done, newest first. Each working session adds an entry, so the next one can pick
 up without re-reading the whole history.
 
+## 2026-12-30 (branch `fix/login-keeps-password`, from `main` at `9197de4`)
+
+- **Signing out leaves the sign-in form empty (D31 amended).** David found the user and password still
+  typed after "Cerrar sesión". Reproduced on the old code, then checked on a production build:
+  signing out, signing in again without reloading, an expired session, and a click before the page has
+  loaded.
+- **Production and staging to be separated**, asked by the developer: David wants to try things, and
+  `staging.agrosoil.marketia.store` opened administration's real system, because nginx answers names
+  it doesn't know with its first site. The switch prepared on 15 December goes ahead: production takes
+  `agrosoil.marketia.store` with the data of that moment, and staging its own name.
+  `deploy/README.md` brought up to date; both environments now follow `main` (D14 amended).
+- **Next:** merge into `main` and push; staging's certificate (P3); the switch, after hours (S1–S7).
+  Until then nobody tries anything on either address.
+- **After the switch:** the support guide given to David names the `staging` folder as the real one.
+
 ## 2026-12-28 (branch `feature/legal-collection`, with `fix/statement-exchange-rate` merged in)
 
 Legal collection redone (D74) after administration's four images and eight audios of the 24th

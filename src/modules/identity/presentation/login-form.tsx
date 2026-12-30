@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
+import { resetOnLeave } from "@/shared/presentation/reset-on-leave";
 import { Button } from "@/shared/presentation/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/shared/presentation/ui/field";
 import { Input } from "@/shared/presentation/ui/input";
@@ -14,7 +15,8 @@ const SIGN_IN_ERRORS: Record<string, string> = {
 };
 const WRONG_CREDENTIALS = "Usuario o contraseña incorrectos.";
 
-export function LoginForm() {
+/** Starts clean on every visit: signing out must not bring back the password that was typed. */
+export const LoginForm = resetOnLeave(function LoginForm() {
   const router = useRouter();
   const [error, setError] = useState<string>();
   const [isSigningIn, startSigningIn] = useTransition();
@@ -39,7 +41,9 @@ export function LoginForm() {
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-6">
+    // post: a click before the page has loaded sends the form as plain HTML, and a get would leave the
+    // password in the address and in the server's logs.
+    <form method="post" onSubmit={submit} className="flex flex-col gap-6">
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor="username">Usuario</FieldLabel>
@@ -64,4 +68,4 @@ export function LoginForm() {
       </Button>
     </form>
   );
-}
+});

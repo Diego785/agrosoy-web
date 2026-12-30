@@ -306,7 +306,6 @@ docker compose config -q && echo ok
 
 ```
 ENVIRONMENT=production
-# Step P4 replaces it with the commit that goes live.
 IMAGE_TAG=main
 PROXY_NETWORK=server-network
 POSTGRES_PASSWORD=<new>
@@ -339,16 +338,16 @@ docker compose run --rm certbot certonly --webroot --webroot-path /var/www/certb
 - **Undo:** `rm conf/agrosoy-staging-cert.conf`, `nginx -t`, reload; then
   `docker compose run --rm certbot delete --cert-name staging.agrosoil.marketia.store`.
 
-#### P4 · Production's version
+#### P4 · Both on the same version
 
-Once `main` is pushed and CI is green, `git rev-parse origin/main` on your computer gives the
-commit: write it as `IMAGE_TAG` in production's `.env`.
+Once `main` is pushed and CI is green, production takes it with `IMAGE_TAG=main` in its `.env` and
+`docker compose pull && docker compose up -d --wait` in its folder.
 
 Staging, still the system administration works on, gets the same version with
 `docker compose pull && docker compose up -d` in its folder, after `./backup.sh`. If the version has
 migrations, each environment applies them on start.
 
-- **Check:** `grep IMAGE_TAG .env` in production's folder shows the commit.
+- **Check:** `docker compose images app` shows the same image ID in both folders.
 
 #### P5 · Rehearsal in production (recommended)
 
@@ -383,13 +382,6 @@ cp backups/agrosoy-YYYY-MM-DD.dump backups/antes-produccion.dump
 
 #### S2 · Restore it in production
 
-If `main` got a newer release after P4, put its commit in production's `.env` (`IMAGE_TAG`) first;
-`docker compose pull` below brings it. From your computer, the clean-up script for S3b:
-
-```bash
-scp deploy/cleanup-demo-data.sql root@38.242.145.246:/home/apps/www/solution/agrosoy/production/
-```
-
 ```bash
 cd ../production
 docker compose pull
@@ -411,7 +403,11 @@ diff ~/rows-staging.txt ~/rows-production.txt && echo "same rows"
 
 - **Check:** `same rows`. Any difference: stop here and look before the switch.
 
-#### S3b · Clean up the demo data in production
+#### S3b · Clean up the demo data in production (left out of the switch)
+
+Not needed to open production, and best done another day with administration: the data has changed
+since the script was written. It needs the script in production's folder
+(`scp deploy/cleanup-demo-data.sql root@38.242.145.246:/home/apps/www/solution/agrosoy/production/`).
 
 [cleanup-demo-data.sql](cleanup-demo-data.sql) removes what demos and tests left (its header lists
 it). It stops on its own if a real balance or the stock would change, or if the data isn't what it
@@ -492,17 +488,19 @@ before `./backup.sh` in that cron line.
 
 - Sign in at `https://agrosoil.marketia.store` (production has its own session secret, so everyone
   signs in again once) and compare a few balances and stock figures with staging.
-- Tell administration it's open, and that staging is the yellow one, for trying things only.
-- In staging, administration deactivates whoever shouldn't use it (the technicians, say).
+- Tell administration it's open. Staging's address is only for the developer and David: it looks the
+  same, and what is typed there stays there.
 - Write the day in [server-log.md](server-log.md).
 
 ### Releasing a version
 
 1. Merge into `main`; CI publishes the image as `:main` and `:<sha>`.
-2. Staging: `./backup.sh && docker compose pull && docker compose up -d`. Administration tries it.
-3. Production: `./backup.sh`, set `IMAGE_TAG=<that sha>` in `.env`, then
-   `docker compose pull && docker compose up -d`. A version with migrations is rehearsed first on a
+2. Staging, in its folder: `./backup.sh && docker compose pull && docker compose up -d --wait`. Try
+   it there.
+3. Production, in its folder: the same command. A version with migrations is rehearsed first on a
    copy of production's database, as always.
+4. **To go back:** `IMAGE_TAG=<earlier sha>` in that folder's `.env` and the same command. If the
+   version had migrations, the database goes back too, with the backup taken in the step before.
 
 ### Refreshing staging with production's data
 
