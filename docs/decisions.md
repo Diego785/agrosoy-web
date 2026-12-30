@@ -185,6 +185,11 @@ there is one system, the one they use; staging's address is only for the develop
 trials, so nobody at Agrosoil types into the wrong one. It also let staging, still the system
 administration works on until the switch, take each version before production opens.
 
+**Amended on 30 December 2026, both follow `main`:** production's `IMAGE_TAG` is `main` too, so both
+are updated with the same command and nobody edits `.env` for it. Nothing updates on its own: a
+version reaches production when someone runs the command there, after trying it in staging. A commit
+in `IMAGE_TAG` is still the way back to an earlier version.
+
 ## D15 · Language and time
 
 **Decision:** code, identifiers, comments, docs and commits in English; user-facing text in
@@ -461,6 +466,12 @@ select their whole value when tapped (`selectOnFocus`).
 
 **Why:** Agrosoil's staff expect a new note or product to start empty and a list to show what its
 filters say; a half-typed draft left on a hidden screen is more likely a mistake than work to keep.
+
+**Amended on 30 December 2026, signing out:** the sign-in form is wrapped too. It wasn't, so after
+"Cerrar sesión" it came back with the user and the password typed, and anyone at that computer could
+go in with one click. Signing out also loads the page in full instead of going through the router,
+which leaves none of the session's screens mounted. The form is sent as `post`, because a click
+before the page has loaded sends it as plain HTML, and the password ended up in the address.
 
 ## D32 · Lists come in pages of 20; phones keep scrolling
 
